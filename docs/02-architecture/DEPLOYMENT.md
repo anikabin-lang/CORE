@@ -1,12 +1,12 @@
 # Deployment
 
-**Owner:** Application workstream · **Status:** Phase 0B outline. Nothing is deployed yet, and the hosting provider has **not** been chosen.
+**Owner:** Application workstream · **Status:** Phase 1.0 outline, revised 2026-12-03. Nothing is deployed yet, and the hosting provider has **not** been chosen. The local stack exists (Phase 1.1, Task 01).
 
 ## 1. Environments
 
 | Environment | Purpose | When |
 |---|---|---|
-| `local` | Development on each laptop with Docker Compose | Phase 1 |
+| `local` | Development on each laptop with Docker Compose | Phase 1.1 |
 | `staging` | Shared demo and integration with the real inference service | Phase 3 |
 | `production` | Real organisations and data | After MVP validation |
 
@@ -18,14 +18,14 @@
 | `worker` | Same image, `python -m app.worker` | One or more replicas; jobs use SKIP LOCKED |
 | `frontend` | Static build (`vite build`) | Served by CDN/static host, or by the API's reverse proxy |
 | `inference` | Built by the AI workstream from `ml/` | GPU or CPU; private network; separate scaling |
-| `postgres` | Managed Postgres 16 | Daily backups and point-in-time recovery in production |
-| `object storage` | Managed S3-compatible bucket | Versioning on |
+| `postgres` | Managed PostgreSQL 18 | Daily backups and point-in-time recovery in production |
+| `object storage` | Managed S3-compatible bucket (SeaweedFS locally) | Versioning on |
 
 The frontend and API are served from **one origin** (`/` for static files, `/api` for the API). This keeps cookies `SameSite=Lax` and avoids CORS for the API.
 
-## 3. Local (Phase 1)
+## 3. Local (Phase 1.1)
 
-`infrastructure/docker-compose.yml` will run: `postgres`, `minio` (+ a bucket-init job), `mailpit`, `api`, `worker` and optionally `frontend` (or run Vite on the host for faster reloads). The inference service is **not** part of the default local stack. The backend uses the mock adapter unless `INFERENCE_ADAPTER=http` and `INFERENCE_URL` are set. See `docs/04-development/LOCAL_SETUP.md`.
+`infrastructure/docker-compose.yml` (Compose project `core-local`) runs `postgres` (PostgreSQL 18), `s3` (SeaweedFS) and the one-shot `s3-init`, which sets up the bucket and CORS. An `s3-tools` container is available for checks. `api` and `worker` are added in later Phase 1.1 tasks. Vite runs on the host. Mailpit is optional; invitation emails can go to the console. The inference service is **not** part of the default local stack. The backend uses the mock adapter unless `INFERENCE_ADAPTER=http` and `INFERENCE_URL` are set. See `docs/04-development/LOCAL_SETUP.md`.
 
 ## 4. Hosting options (decision deferred to Phase 3)
 
@@ -35,17 +35,20 @@ The frontend and API are served from **one origin** (`/` for static files, `/api
 | A container PaaS (e.g. Fly.io, Render, Railway) + managed Postgres + S3-compatible storage, inference on a GPU host | Fastest to start; check GPU and data-residency options |
 | GCP (Cloud Run + Cloud SQL + GCS, GPU on Cloud Run/GKE) | Good serverless fit; signed-URL code is S3-compatible-agnostic through the adapter |
 
-Criteria: data-residency requirements (open question in `CONTEXT.md`), GPU availability for inference, cost at low volume and the team's operational capacity. The choice is recorded in `DECISIONS.md`.
+Criteria: data residency (the first pilot is in Delhi-NCR, D-014; Indian regions such as AWS `ap-south-1` Mumbai or `ap-south-2` Hyderabad must be available if residency is required), GPU availability for inference, cost at low volume and the team's operational capacity. The choice is recorded in `DECISIONS.md`.
 
 ## 5. Configuration
 
 The twelve-factor approach: all configuration comes from environment variables, and `.env.example` documents every variable. Key variables:
 
 ```text
-DATABASE_URL
-S3_ENDPOINT_URL  S3_BUCKET  S3_ACCESS_KEY_ID  S3_SECRET_ACCESS_KEY  S3_REGION
+DATABASE_URL (core_app)  MIGRATION_DATABASE_URL (core_migrator)
+S3_ENDPOINT_URL  S3_PUBLIC_ENDPOINT_URL  S3_INTERNAL_ENDPOINT_URL  S3_ADDRESSING_STYLE
+S3_BUCKET  S3_REGION  S3_ACCESS_KEY_ID  S3_SECRET_ACCESS_KEY  S3_CORS_ALLOWED_ORIGINS
 SESSION_SECRET  SESSION_IDLE_MINUTES  SESSION_MAX_DAYS
 INFERENCE_ADAPTER=mock|http  INFERENCE_URL  INFERENCE_API_TOKEN  INFERENCE_TIMEOUT_S
+INFERENCE_MEDIA_URL_TTL_S  INFERENCE_CHUNK_SIZE  INFERENCE_RENDITION_MAX_PX
+JOB_LEASE_SECONDS  JOB_MAX_ATTEMPTS
 MEDIA_MAX_IMAGE_MB  MEDIA_MAX_VIDEO_MB
 APP_ENV=local|staging|production  LOG_LEVEL
 ```

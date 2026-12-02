@@ -1,6 +1,6 @@
 # API Contracts
 
-**Owner:** Application workstream (§1–3); **shared** with the AI workstream (§4) · **Status:** Phase 0B design
+**Owner:** Application workstream (§1–3); **shared** with the AI workstream (§4) · **Status:** Phase 1.0 architecture, revised 2026-12-03. §4 is a draft **pending Anika's agreement** (D-020, D-021)
 
 There are two contracts:
 
@@ -35,13 +35,16 @@ Prefix: `/api/v1/orgs/{org_id}`, except auth and the current user.
 | Organisation | `GET /` · `PATCH /` · `GET/POST /members` · `PATCH/DELETE /members/{membership_id}` |
 | Sites | `GET/POST /sites` · `GET/PATCH /sites/{id}` |
 | Projects | `GET/POST /projects` · `GET/PATCH /projects/{id}` |
-| Surveys | `GET/POST /projects/{id}/surveys` · `GET/PATCH /surveys/{id}` |
-| Loads | `GET/POST /loads` · `GET/PATCH /loads/{id}` · `POST /loads/{id}/weighbridge-records` |
-| Media | `POST /media/upload-intents` · `POST /media/{id}/complete` · `GET /media?subject_type=&subject_id=` · `GET /media/{id}` (includes short-lived `download_url`, `thumbnail_url`) |
-| Inference | `POST /model-runs` · `GET /model-runs?subject_type=&subject_id=` · `GET /model-runs/{id}` · `POST /model-runs/{id}/cancel` · `GET /model-runs/{id}/predictions?type=&media_asset_id=` |
+| Buildings | `GET/POST /projects/{id}/buildings` · `GET/PATCH /buildings/{id}` |
+| Surveys | `GET/POST /buildings/{id}/surveys` · `GET/PATCH /surveys/{id}` |
+| Loads | `GET/POST /loads` · `GET/PATCH /loads/{id}` (incl. origin fields) · `POST /loads/{id}/weighbridge-records` |
+| Inspections | `POST /surveys/{id}/inspections` · `POST /loads/{id}/inspections` · `GET /inspections?survey_id=&load_id=` · `GET/PATCH /inspections/{id}` |
+| Media | `POST /media/upload-intents` · `POST /media/{id}/complete` · `GET /media?inspection_id=` · `GET /media/{id}` (includes short-lived `download_url`, `thumbnail_url`) |
+| Inference | `POST /model-runs` · `GET /model-runs?inspection_id=` · `GET /model-runs/{id}` · `POST /model-runs/{id}/cancel` · `POST /model-runs/{id}/retry` (new run for failed/cancelled inputs) · `GET /model-runs/{id}/predictions?type=&media_asset_id=` |
 | Review | `GET /predictions/{id}` · `POST /predictions/{id}/reviews` · `POST /media/{id}/reviews` (missed object) · `GET /review-queue` |
-| Composition | `GET /loads/{id}/composition` · `GET /projects/{id}/composition` |
-| Passports | `POST /passports` · `GET /passports/{id}` · `POST /passports/{id}/issue` · `GET /passports/{id}/pdf` |
+| Component inventory | `GET/POST /surveys/{id}/inventory-items` · `GET/PATCH /inventory-items/{id}` · `POST /inventory-items/{id}/confirm` · `POST /inventory-items/{id}/evidence` · `GET /surveys/{id}/inventory.csv` |
+| Composition | `GET /loads/{id}/composition` (Phase 2) |
+| Passports | Phase 3: `POST /passports` · `GET /passports/{id}` · `POST /passports/{id}/issue` · `GET /passports/{id}/pdf` |
 | Audit | `GET /audit-events?entity_type=&entity_id=` |
 | Reports | `GET /reports/material-summary?project_id=&from=&to=` |
 
@@ -51,7 +54,7 @@ Prefix: `/api/v1/orgs/{org_id}`, except auth and the current user.
 
 ```http
 POST /api/v1/orgs/{org_id}/media/upload-intents
-{ "subject_type": "incoming_load", "subject_id": "…",
+{ "inspection_id": "…",
   "files": [{ "filename": "IMG_0012.jpg", "content_type": "image/jpeg", "byte_size": 4821330 }] }
 
 201 → { "items": [{ "media_asset_id": "…", "upload_url": "https://…", "method": "PUT",
@@ -69,20 +72,22 @@ POST /api/v1/orgs/{org_id}/media/{id}/complete   { "sha256": "…" }
 
 ```http
 POST /api/v1/orgs/{org_id}/model-runs
-{ "media_asset_ids": ["…", "…"],
-  "tasks": ["detection", "segmentation", "composition"],
-  "subject": { "type": "incoming_load", "id": "…" } }
+Idempotency-Key: …
+{ "inspection_id": "…",
+  "media_asset_ids": ["…", "…"],
+  "tasks": ["detection", "segmentation", "composition"] }
 
-202 → ModelRun { id, status: "queued", tasks, source: "mock" | "live", queued_at }
+202 → ModelRun { id, inspection_id, context, status: "queued", tasks, source: "mock" | "live", queued_at }
 ```
 
-`subject` links the run, and therefore all its predictions, to a project or load record. Clients do not choose a model. The backend picks the configured default for the requested tasks.
+The inspection decides the context (`pre_demolition` or `incoming_load`), and through it the subject (survey or load). Clients do not choose a model. The backend picks the configured default for the context and tasks. The backend splits the run into chunks; clients never see chunks or jobs.
 
 ### 3.3 Retrieve status
 
 ```http
 GET /api/v1/orgs/{org_id}/model-runs/{id}
-200 → { id, status, tasks, source, progress: { completed_media: 1, total_media: 2 },
+200 → { id, status: "queued" | "running" | "succeeded" | "partially_succeeded" | "failed" | "cancelled",
+        tasks, source, progress: { succeeded: 1, failed: 0, cancelled: 0, pending: 1, total: 2 },
         model: { name, version, taxonomy_version, contract_version },
         error: null | { code, message }, queued_at, started_at, finished_at }
 ```
@@ -111,7 +116,7 @@ GET /api/v1/orgs/{org_id}/model-runs/{id}/predictions?media_asset_id=…
         ] }
 ```
 
-- Coordinates are **normalised 0–1** relative to the original media dimensions, so the UI can draw them at any display size.
+- Coordinates are **normalised 0–1** relative to the upright inference rendition. That rendition has the same aspect ratio as the original after EXIF orientation is applied, so the UI can draw coordinates on the displayed image at any size.
 - Masks are served as signed URLs to single-channel PNGs (one per segment), or optionally as polygons for light overlays. The UI draws them on a `<canvas>` with a per-label colour from the taxonomy.
 - `GET /loads/{id}/composition` aggregates across media and reports values from both `predicted` and `reviewed` sources so the UI can show both.
 
@@ -128,27 +133,46 @@ POST /api/v1/orgs/{org_id}/predictions/{id}/reviews
 
 ## 4. Inference contract (shared): `contracts/inference/v1`
 
+> **Status: draft, pending Anika's agreement.** Accepted decision D-004 (the application uses only normalised types defined in `contracts/inference/v1`) is unchanged. How to mark the draft is open (D-021): keep `v1/` with `contract_version: "1.0-draft.N"` (recommended), or introduce `v0/` and amend D-004. No schemas or taxonomies exist yet. The application-side proposals for the items below are recorded here so the mock adapter can implement them. They become the contract only once Anika agrees.
+
+| Topic | Application proposal (pending) |
+|---|---|
+| Contexts | `pre_demolition_components` and `incoming_load_materials`, declared in `GET /v1/models` |
+| Taxonomies | Two, versioned separately (`taxonomy_id` + `taxonomy_version`): components and materials. Labels are stable codes. Anika also owns the content; the code → application category mapping is shared |
+| Instances vs regions | Components: instances (box, optional mask). Materials: semantic regions + composition |
+| Box / mask | Box `{x, y, w, h}` normalised 0–1, origin top-left. Mask: COCO RLE in transit (PNG and polygon optional). The application stores PNGs |
+| Coordinate frame | Pixels of the upright rendition sent (EXIF orientation applied) |
+| Rendition | JPEG, sRGB, EXIF/GPS stripped, long edge ≤ N px (N chosen by Anika), HEIC converted; `width`, `height`, `sha256` in the request |
+| Request identity | `request_id` = model-run chunk ID; `request_fingerprint`; `attempt_id` for logs only (`DATA_FLOW.md` §5.2) |
+| Replay | Idempotent POST; `GET /v1/inferences/{request_id}`; `409` on fingerprint mismatch; ≥ 7-day retention; refreshed signed URLs (`DATA_FLOW.md` §5.3–5.4) |
+| Per-media status | Each item in `results[]` has `status: ok | error`, `code`, `retryable`; overall status may be `partially_succeeded` |
+| Provenance | Model name, version and weights ID, taxonomy ID and version, preprocessing version, thresholds used |
+| Execution | Async-capable from the start (`202` + GET); `200` with the result allowed as a shortcut |
+
 The worker sends an `InferenceRequest` and receives an `InferenceResult`. JSON Schemas live in `contracts/inference/v1/` and are the single source. Pydantic models (backend) and test fixtures are generated from them. **The inference service can use any model architecture as long as it emits this shape.**
 
 ### 4.1 Transport
 
 Proposed default: HTTP.
 
-- `POST {INFERENCE_URL}/v1/infer` with `InferenceRequest`.
-- The service may reply `200` with an `InferenceResult` (sync, short jobs) or `202 {"inference_id"}`.
-- For async jobs, the worker polls `GET /v1/infer/{inference_id}`, or the service POSTs the result to a callback URL. Whether to use polling or callbacks is still open; the AI workstream decides.
+- `POST {INFERENCE_URL}/v1/inferences` with `InferenceRequest` (proposed; earlier draft: `/v1/infer`).
+- The service may reply `200` with an `InferenceResult` (sync, short jobs) or `202 {"request_id", "status"}`.
+- For async jobs, the worker polls `GET /v1/inferences/{request_id}`. The ID is chosen by the application, so a worker crash never loses it. Polling vs callbacks remains Anika's call; the application proposes polling, because callbacks need an inbound endpoint and their own idempotency.
 - `GET /v1/health` and `GET /v1/models` (available models, tasks, taxonomy version).
 
 ### 4.2 Request
 
 ```json
 {
-  "contract_version": "1.0",
-  "request_id": "model_run uuid",
+  "contract_version": "1.0-draft.1",
+  "request_id": "model_run_chunk uuid",
+  "request_fingerprint": "sha256 hex (excludes urls)",
+  "attempt_id": "job_execution uuid (logs only)",
+  "context": "incoming_load_materials",
   "tasks": ["detection", "segmentation", "composition"],
   "media": [
-    { "media_id": "uuid", "url": "signed GET url", "content_type": "image/jpeg",
-      "width": 4032, "height": 3024 }
+    { "media_id": "uuid", "url": "signed GET url (refreshed per attempt)", "url_expires_at": "…",
+      "content_type": "image/jpeg", "width": 2048, "height": 1536, "sha256": "…" }
   ],
   "options": { "model": null, "min_confidence": 0.25 }
 }
@@ -178,11 +202,11 @@ Proposed default: HTTP.
 }
 ```
 
-The worker turns each detection or segment into a `Prediction` row. It decodes masks to PNGs in object storage, stores the full raw result at `model_run.raw_result_key`, and rejects labels that aren't in the declared taxonomy version.
+The worker turns each detection or segment into a `Prediction` row. It decodes masks to PNGs and stores them and the full raw result under the execution prefix (`FILE_STORAGE_AND_MEDIA.md` §2; key on `model_run_chunk.raw_result_key`). It rejects labels that aren't in the declared taxonomy version.
 
 ### 4.4 Versioning rules
 
-- `contract_version` is `MAJOR.MINOR`. Minor versions may add optional fields; major versions break.
+- `contract_version` is `MAJOR.MINOR`. Minor versions may add optional fields; major versions break. While the contract is a draft (D-021, pending), breaking changes inside `v1/` would be marked by the `-draft.N` suffix.
 - The taxonomy is versioned separately (`taxonomy_version`) and owned by the AI workstream. The application stores labels as strings and loads display names and colours from the taxonomy file.
 - Changing either needs a schema update in `contracts/` and a `DECISIONS.md` entry.
 
