@@ -10,206 +10,30 @@ connection is used to prove anything in this module. Data is created through
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from typing import Any
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import APP_ROLE, JOB_CLAIMER_ROLE, MIGRATOR_ROLE
 from app.core.db import Database
 from app.core.tenancy import TenantContext, tenant_session
+from tests.integration.rlskit import (
+    CHECK_VIOLATION,
+    DOMAIN_TABLES,
+    FOREIGN_KEY_VIOLATION,
+    GLOBAL_TABLES,
+    INSUFFICIENT_PRIVILEGE,
+    INVALID_TEXT,
+    TENANT_TABLES,
+    World,
+    create_user,
+    expect_error,
+    plain_session,
+    user_only_session,
+)
 
 pytestmark = pytest.mark.integration
-
-TENANT_TABLES = ["organization", "membership", "invitation", "audit_event", "idempotency_key"]
-GLOBAL_TABLES = ["user", "session", "auth_event", "auth_throttle"]
-INSUFFICIENT_PRIVILEGE = "42501"
-FOREIGN_KEY_VIOLATION = "23503"
-CHECK_VIOLATION = "23514"
-INVALID_TEXT = "22P02"
-
-
-def sqlstate(exc: DBAPIError) -> str | None:
-    orig = exc.orig
-    return getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
-
-
-@asynccontextmanager
-async def plain_session(db: Database) -> AsyncIterator[AsyncSession]:
-    """A transaction with **no** tenant context."""
-    async with db.sessionmaker() as session, session.begin():
-        yield session
-
-
-@asynccontextmanager
-async def user_only_session(db: Database, user_id: uuid.UUID) -> AsyncIterator[AsyncSession]:
-    """Only ``app.user_id`` set (the ``/me`` case); no organisation."""
-    async with db.sessionmaker() as session, session.begin():
-        await session.execute(
-            text("SELECT set_config('app.user_id', :u, true)"), {"u": str(user_id)}
-        )
-        yield session
-
-
-async def expect_error(
-    db: Database,
-    sql: str,
-    params: dict[str, Any] | None = None,
-    *,
-    code: str,
-    ctx: TenantContext | None = None,
-    setup: tuple[str, ...] = (),
-) -> None:
-    """Run ``setup`` then ``sql`` in one transaction; require PostgreSQL error ``code``."""
-
-    async def run() -> None:
-        session_cm = plain_session(db) if ctx is None else tenant_session(db, ctx)
-        async with session_cm as s:
-            for statement in setup:
-                await s.execute(text(statement))
-            await s.execute(text(sql), params or {})
-
-    with pytest.raises(DBAPIError) as info:
-        await run()
-    assert sqlstate(info.value) == code, f"{sql!r}: expected {code}, got {sqlstate(info.value)}"
-
-
-# --------------------------------------------------------------------------- data
-
-
-@dataclass(frozen=True)
-class Tenant:
-    org: uuid.UUID
-    membership: uuid.UUID  # of `member`
-    member: uuid.UUID
-    invitation: uuid.UUID
-    audit_event: uuid.UUID
-    idempotency_key: uuid.UUID
-
-
-@dataclass(frozen=True)
-class World:
-    a: Tenant
-    b: Tenant
-    shared_user: uuid.UUID  # active member of both A and B
-    shared_in_a: uuid.UUID  # shared_user's membership in A
-    shared_in_b: uuid.UUID
-    invited_user: uuid.UUID  # invited (not active) to A
-    invited_in_a: uuid.UUID
-
-
-def _tail(u: uuid.UUID) -> str:
-    return u.hex[-12:]
-
-
-async def create_user(db: Database, label: str) -> uuid.UUID:
-    user_id = uuid.uuid7()
-    async with plain_session(db) as s:
-        await s.execute(
-            text('INSERT INTO core."user" (id, email, display_name) VALUES (:id, :email, :name)'),
-            {"id": user_id, "email": f"{label}-{_tail(user_id)}@example.test", "name": label},
-        )
-    return user_id
-
-
-async def create_membership(
-    s: AsyncSession, org: uuid.UUID, user: uuid.UUID, status: str = "active"
-) -> uuid.UUID:
-    membership_id = uuid.uuid7()
-    await s.execute(
-        text(
-            "INSERT INTO core.membership (id, organization_id, user_id, role, status) "
-            "VALUES (:id, :org, :user, 'operator', :status)"
-        ),
-        {"id": membership_id, "org": org, "user": user, "status": status},
-    )
-    return membership_id
-
-
-async def create_tenant(db: Database, label: str, extra_members: list[uuid.UUID]) -> Tenant:
-    org = uuid.uuid7()
-    member = await create_user(db, f"{label}-member")
-    async with tenant_session(db, TenantContext(org, member)) as s:
-        await s.execute(
-            text(
-                "INSERT INTO core.organization (id, name, slug, kind) "
-                "VALUES (:id, :name, :slug, 'recovery_facility')"
-            ),
-            {"id": org, "name": f"Test org {label}", "slug": f"test-{label}-{_tail(org)}"},
-        )
-        membership = await create_membership(s, org, member)
-        for user in extra_members:
-            await create_membership(s, org, user)
-        invitation = uuid.uuid7()
-        await s.execute(
-            text(
-                "INSERT INTO core.invitation (id, organization_id, membership_id, email, "
-                "token_hash, invited_by, expires_at) VALUES (:id, :org, :m, :email, :tok, "
-                ":by, now() + interval '7 days')"
-            ),
-            {
-                "id": invitation,
-                "org": org,
-                "m": membership,
-                "email": f"invitee-{_tail(invitation)}@example.test",
-                "tok": uuid.uuid4().bytes * 2,
-                "by": member,
-            },
-        )
-        audit = uuid.uuid7()
-        await s.execute(
-            text(
-                "INSERT INTO core.audit_event (id, organization_id, actor_user_id, action, "
-                "entity_type, entity_id) VALUES (:id, :org, :actor, 'membership.created', "
-                "'membership', :m)"
-            ),
-            {"id": audit, "org": org, "actor": member, "m": membership},
-        )
-        idem = uuid.uuid7()
-        await s.execute(
-            text(
-                "INSERT INTO core.idempotency_key (id, organization_id, user_id, key, "
-                "request_hash) VALUES (:id, :org, :user, :key, :hash)"
-            ),
-            {
-                "id": idem,
-                "org": org,
-                "user": member,
-                "key": f"k-{_tail(idem)}",
-                "hash": uuid.uuid4().bytes * 2,
-            },
-        )
-    return Tenant(org, membership, member, invitation, audit, idem)
-
-
-@pytest.fixture
-async def world(app_db: Database) -> World:
-    shared = await create_user(app_db, "shared")
-    a = await create_tenant(app_db, "a", [shared])
-    b = await create_tenant(app_db, "b", [shared])
-    invited = await create_user(app_db, "invited")
-    async with tenant_session(app_db, TenantContext(a.org)) as s:
-        invited_in_a = await create_membership(s, a.org, invited, status="invited")
-    async with tenant_session(app_db, TenantContext(a.org)) as s:
-        shared_in_a = (
-            await s.execute(
-                text("SELECT id FROM core.membership WHERE organization_id = :o AND user_id = :u"),
-                {"o": a.org, "u": shared},
-            )
-        ).scalar_one()
-    async with tenant_session(app_db, TenantContext(b.org)) as s:
-        shared_in_b = (
-            await s.execute(
-                text("SELECT id FROM core.membership WHERE organization_id = :o AND user_id = :u"),
-                {"o": b.org, "u": shared},
-            )
-        ).scalar_one()
-    return World(a, b, shared, shared_in_a, shared_in_b, invited, invited_in_a)
 
 
 def _org_column(table: str) -> str:
@@ -276,12 +100,17 @@ async def test_tenant_sees_only_its_own_rows(app_db: Database, world: World, tab
         ("invitation", "invitation"),
         ("audit_event", "audit_event"),
         ("idempotency_key", "idempotency_key"),
+        *[(t, f"domain:{t}") for t in DOMAIN_TABLES],
     ],
 )
 async def test_other_tenants_row_is_invisible_by_id(
     app_db: Database, world: World, table: str, attr: str
 ) -> None:
-    target = getattr(world.b, attr)
+    target = (
+        world.b.domain[attr.split(":", 1)[1]]
+        if attr.startswith("domain:")
+        else getattr(world.b, attr)
+    )
     async with tenant_session(app_db, TenantContext(world.a.org)) as s:
         found = (
             await s.execute(
@@ -498,6 +327,18 @@ async def test_archivable_tables_cannot_be_deleted_from(
     )
 
 
+@pytest.mark.parametrize("table", DOMAIN_TABLES)
+async def test_domain_rows_cannot_be_deleted(app_db: Database, world: World, table: str) -> None:
+    """Domain records are archived or change status; weighbridge records are append-only."""
+    await expect_error(
+        app_db,
+        f"DELETE FROM core.{table} WHERE id = :id",
+        {"id": world.a.domain[table]},
+        code=INSUFFICIENT_PRIVILEGE,
+        ctx=TenantContext(world.a.org),
+    )
+
+
 async def test_alembic_version_is_not_readable(app_db: Database) -> None:
     await expect_error(app_db, "SELECT * FROM core.alembic_version", code=INSUFFICIENT_PRIVILEGE)
 
@@ -693,6 +534,8 @@ EXPECTED_TABLE_PRIVILEGES = {
     "idempotency_key": {"SELECT", "INSERT", "UPDATE", "DELETE"},
     "auth_event": {"INSERT"},  # append-only, not readable by the app
     "auth_throttle": {"SELECT", "INSERT", "UPDATE", "DELETE"},
+    # Task 05: UPDATE is granted per column only (never ownership columns).
+    **{t: {"SELECT", "INSERT"} for t in DOMAIN_TABLES},
     "alembic_version": set(),
 }
 ALL_PRIVILEGES = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]
