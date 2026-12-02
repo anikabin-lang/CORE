@@ -1,8 +1,8 @@
 # Status
 
-**Last updated:** 2026-12-02 · **Current phase:** Phase 0A and Phase 0B (application) completed locally, not yet published to GitHub
+**Last updated:** 2026-12-02 · **Current phase:** Phase 0A and Phase 0B (application) completed and published to GitHub
 
-## Done (local commits, not yet pushed to `origin/main`)
+## Done (published to `origin/main`)
 - **Phase 0A (shared foundation):** root docs, ownership, decision log, roadmap. Written from the Phase 0B brief because the repository started empty. Assumptions are marked in `CONTEXT.md`.
 - **Phase 0B (application foundation):** architecture, database, API and draft inference contract, auth, media and deployment docs; development guidelines; directory skeleton. Summary: [`docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md`](docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md).
 
@@ -15,7 +15,6 @@
 - Open product questions in `CONTEXT.md`.
 
 ## Next
-- Publish to `origin/main`.
 - Phase 1 walking skeleton (see `ROADMAP.md`).
 
 ## Application code
