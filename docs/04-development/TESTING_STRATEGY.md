@@ -1,13 +1,14 @@
 # Testing Strategy
 
-**Owner:** Application workstream (ML tests are owned by the AI workstream in `ml/tests/`) · **Status:** Phase 0B
+**Owner:** Application workstream (ML tests are owned by the AI workstream in `ml/tests/`) · **Status:** Phase 1.0, revised 2026-12-03
 
 ## 1. Layers
 
 | Layer | Where | Tools | What |
 |---|---|---|---|
 | Backend unit | `backend/tests/unit/` | pytest | Services with fakes, permission mapping, schema validation, mock adapter determinism |
-| Backend integration | `backend/tests/integration/` | pytest + real Postgres (Compose or CI service) + MinIO | Repositories, migrations, API endpoints through `httpx.AsyncClient`, worker job lifecycle |
+| Infrastructure | `infrastructure/scripts/check-local-env.sh` | POSIX sh + boto3 | PostgreSQL 18, S3 compatibility (presign, CORS, multipart, internal/public endpoints), image architectures |
+| Backend integration | `backend/tests/integration/` | pytest + real Postgres 18 + S3 (Compose or CI service) | Repositories, migrations, API endpoints through `httpx.AsyncClient`, worker job lifecycle |
 | Frontend unit/component | `frontend/src/**/*.test.tsx` | Vitest + Testing Library + MSW | Forms, tables, overlay coordinate maths, review interactions |
 | Contract | `tests/contract/` | pytest + jsonschema | `contracts/inference/v1/examples/*` validate against the schemas; backend normalisation accepts every example; OpenAPI snapshot diff |
 | End-to-end | `tests/e2e/` | Playwright | Key journeys against the Compose stack with the mock adapter |
@@ -17,18 +18,29 @@ The database is never mocked in integration tests. Postgres-specific behaviour (
 ## 2. Must-have tests (MVP)
 
 - **Tenant isolation:** for each org-scoped resource, a user from org B gets `404` for org A's records, in both list and get.
+- **RLS and roles** (`AUTH_AND_ACCESS_CONTROL.md` §5.6): fail-closed with no tenant set; cross-tenant reads and writes blocked as `core_app`; composite FKs reject cross-org parents; the claim function sees all orgs while `core_app` does not; `EXECUTE` revoked from `PUBLIC`; hardened `search_path`.
 - **Permissions:** each role × each protected action matches the matrix in `AUTH_AND_ACCESS_CONTROL.md`.
 - **Prediction immutability:** no code path updates a `prediction`, and reviews append.
-- **Model run lifecycle:** queued → running → succeeded/failed, retry, lease expiry and cancellation.
+- **Job and model-run lifecycle** (`DATA_FLOW.md` §4–6):
+  - job claim, heartbeat, lease expiry and reclaim (old execution `lost`), attempts exhausted;
+  - a stale lease token can neither heartbeat nor finalise;
+  - rollup precedence: all succeeded, partial, cancelled with none succeeded, failed;
+  - cancel while queued and while submitted;
+  - user retry creates a new run;
+  - a crash after submission does not duplicate predictions;
+  - same request ID with a different fingerprint gives `409`;
+  - a repeated request with refreshed URLs is replayed, not re-run;
+  - typed job targets: the `CHECK` constraint rejects a mismatched kind and target.
+- **Component inventory:** evidence requires an accepted or corrected review; a survey can't complete with draft items.
 - **Mock labelling:** mock runs persist `source="mock"`, and the UI renders the badge.
 - **Upload flow:** intent → PUT → complete, rejecting wrong type or size or a missing object.
 - **Migrations:** `alembic upgrade head` on an empty database, and `downgrade -1` and back up for the latest migration.
 
-## 3. E2E journeys (Phase 2)
+## 3. E2E journeys (Phase 1.1 for 1–2)
 
-1. Log in → create a project → create a load with weighbridge values.
-2. Upload two images → run inspection (mock) → see boxes and masks → accept one prediction, correct one, reject one.
-3. View load composition (predicted vs reviewed).
+1. **Post-demolition:** log in → create a load with origin and weighbridge values → start an inspection → upload two images → run AI (mock) → see boxes and masks → accept one prediction, correct one, reject one.
+2. **Pre-demolition:** create project → building → survey → inspection by floor → upload → run AI (mock) → review → create an inventory item from reviewed detections → confirm → export CSV.
+3. Load composition, predicted vs reviewed (Phase 2).
 4. Issue a material passport (Phase 3) → print view.
 
 ## 4. Test data

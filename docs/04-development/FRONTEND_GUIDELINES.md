@@ -1,10 +1,10 @@
 # Frontend Guidelines
 
-**Owner:** Application workstream · **Status:** Phase 0B (stack proposed in D-007)
+**Owner:** Application workstream · **Status:** Phase 1.0, revised 2026-12-03 (stack proposed in D-007)
 
 ## 1. Stack
 
-React 18 + TypeScript (strict) + Vite · React Router · TanStack Query (server state) · react-hook-form + zod (forms) · `openapi-typescript` + `openapi-fetch` (typed API client) · MSW (mocks) · Vitest + Testing Library · Playwright (e2e) · ESLint + Prettier.
+React 19 + TypeScript 6.0 (strict; TypeScript 7 later, once lint tooling supports it) + Vite 8 · React Router 8 in data/declarative SPA mode (fall back to 7.x if Task 10 finds SPA mode unsupported) · TanStack Query 5 (server state) · Node.js 24 LTS · pnpm 12 · react-hook-form + zod (forms) · `openapi-typescript` + `openapi-fetch` (typed API client) · MSW (mocks) · Vitest + Testing Library · Playwright (e2e) · ESLint + Prettier.
 
 Styling is plain CSS modules with a small set of CSS variables for spacing and colour. There is no component library in Phase 1. A minimal headless library (e.g. Radix primitives) can be added for dialogs and menus if needed, with a decision entry. Don't add 3D, animation or charting libraries until the roadmap calls for them. Simple tables and bar charts can be plain HTML/SVG.
 
@@ -17,8 +17,10 @@ frontend/src/
 ├── features/
 │   ├── auth/
 │   ├── organizations/   members, settings
-│   ├── projects/        sites, projects, surveys
-│   ├── loads/           load list/detail, weighbridge form
+│   ├── projects/        sites, projects, buildings
+│   ├── surveys/         surveys, component inventory
+│   ├── loads/           load list/detail, origin + weighbridge form
+│   ├── inspections/     inspection sessions (survey or load)
 │   ├── media/           uploader, gallery
 │   ├── inspection/      model runs, viewer, overlays, composition table
 │   ├── review/          review queue, review panel
@@ -36,21 +38,25 @@ Each feature contains its routes, components, queries (`useLoads`, `useCreateLoa
 | Screen | Notes |
 |---|---|
 | Login, org switcher | |
-| Projects list / detail | Sites inline; tabs: Loads, Surveys, Composition, Passports |
-| Load list / detail | Weighbridge values, media gallery, model runs, composition, review status |
+| Projects list / detail | Sites inline; tabs: Buildings, Surveys |
+| Building / survey detail | Inspections by level/zone, component inventory table (draft/confirmed), CSV export |
+| Component inventory item | Category, quantity, location, condition, reuse potential, dimensions with basis; evidence photos and reviewed detections |
+| Load list / detail | Origin (marked **declared**), weighbridge values (**measured**), inspections, model runs, review status |
 | Media upload | Drag-and-drop + file picker; progress per file; works on tablet browsers (camera capture via `<input capture>`) |
 | Inspection viewer | Image with toggleable layers: boxes, masks, labels; confidence threshold slider; per-label legend from taxonomy |
-| Review panel | Next to the viewer: list of predictions, accept/correct/reject, edit label, adjust box, add missed object; keyboard shortcuts (A/C/R, ←/→) |
+| Review panel | Next to the viewer: list of predictions, accept/correct/reject, edit label, adjust box, add missed object; keyboard shortcuts (A/C/R, ←/→). In survey inspections: "Add to inventory" from reviewed detections only |
 | Review queue | Predictions awaiting review across loads |
-| Composition table | Material × fraction/mass, with **Predicted** vs **Reviewed** columns and source labels |
-| Material passport | Read-only document view + print stylesheet; issue button |
-| Reports | Simple tables: tonnage by material, review rate |
+| Composition table (Phase 2) | Material × fraction/mass, with **Predicted** vs **Reviewed** columns and source labels |
+| Material passport (Phase 3) | Read-only document view + print stylesheet; issue button |
+| Reports (Phase 3) | Simple tables: tonnage by material, review rate |
 | Members / settings | org_admin only |
 
 ## 4. Rendering overlays
 
 - Draw on a `<canvas>` layered over the `<img>`. Coordinates from the API are normalised (0–1), so multiply by the rendered size and redraw on resize.
+- Coordinates are relative to the upright inference rendition, which has the same aspect ratio as the displayed image.
 - Masks are PNGs. Draw them with a per-label tint at about 40% opacity. Load mask images lazily, only for visible predictions.
+- Always show the value basis: **AI-predicted**, **reviewed**, **measured** or **declared**. Never present an AI prediction as a reviewed or measured value.
 - Label colours and display names come from the taxonomy file, not from hard-coded label lists.
 - **No model-specific logic.** The UI only knows `detection`, `segmentation` and `composition`.
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-Phases are capability milestones, not dates.
+Phases are capability milestones, not dates. Phase 1 has numbered sub-phases (D-022). Tasks inside a sub-phase are numbered `Task 01`, `Task 02`, ….
 
 ## Phase 0A — Shared foundation ✅
 Root docs, product context, workstream ownership, decision log, repository layout.
@@ -8,30 +8,44 @@ Root docs, product context, workstream ownership, decision log, repository layou
 ## Phase 0B — Application foundation ✅
 Application architecture, database design, API and inference contract design, auth model, media storage, deployment outline, development guidelines and the directory skeleton. **No application implementation.**
 
-## Phase 0B (AI) — AI foundation (Krish, in parallel)
-Material taxonomy v0, dataset strategy, model candidates, inference-service shape, first version of `contracts/inference/v1` schemas.
+## Phase 0B (AI) — AI foundation (Krish, in progress)
+Component and material taxonomies v0, dataset strategy, model candidates, inference-service shape, first draft of `contracts/inference/v1` schemas.
 
-## Phase 1 — Walking skeleton
-- Docker Compose stack: Postgres, MinIO, API, worker, frontend.
-- Backend: auth (session), organisations, memberships, sites, projects; Alembic baseline migration.
-- Media: presigned upload, completion, thumbnails.
-- Inference: `ModelRun` job lifecycle against a **mock inference adapter** (labelled mock data).
-- Frontend: navigation, login, project CRUD, load list/detail, media upload, inspection screen with mock detections and masks.
-- CI: lint, type-check, unit and integration tests.
+## Phase 1 — Walking skeleton (both workflows, mock inference)
 
-## Phase 2 — Inspection and review MVP
-- Real inference service connected through the v1 contract.
-- Human review: accept, correct or reject; correction editing for labels and boxes; review queue.
-- Incoming loads with manual weighbridge records.
-- Material composition tables per load and per project.
-- Audit events for every state change.
-- Correction export for the AI workstream (dataset feedback loop).
+### Phase 1.0 — Architecture alignment
+Final application architecture: inspection-centred data model; job, execution, chunk and input model; idempotency and recovery; RLS and roles; component inventory; India as the first jurisdiction; technology baselines. Recorded in `DECISIONS.md` (D-006 to D-022) and `docs/02-architecture/`. **Open:** agreement with Krish on the shared inference items (D-020 service behaviour, D-021 draft marking) and confirmation of D-017.
+
+### Phase 1.1 — Application walking skeleton
+
+| Task | Scope | Exit check |
+|---|---|---|
+| 01 ✅ | Compose: PostgreSQL 18, SeaweedFS, bucket/CORS init, `.env.example`, S3 compatibility checks | Checks pass natively on macOS/ARM64 ✅ and on Windows/AMD64 (pending Krish) |
+| 02 | Backend skeleton: uv project, app factory, config, logging, `/healthz`, `tenant_session`, problem+json errors; CI (ruff, mypy, pytest) | CI green on `main` |
+| 03 | Migration 1: roles, identity tables, audit_event, idempotency_key, RLS helpers | RLS fail-closed and cross-tenant tests; upgrade/downgrade/upgrade |
+| 04 | Auth: sessions, CSRF, Argon2, permissions, `/me` | Role × action matrix tests |
+| 05 | Migration 2: site, project, building, survey, incoming_load (with origin), weighbridge_record, inspection, media_asset + CRUD | Cross-org FK rejected; 404 tests per endpoint |
+| 06 | Migration 3: job, job_execution, `core.claim_next_job`; worker loop with lease and heartbeat | Cross-org claim, lease reclaim, stale finalise rejected |
+| 07 | Media: upload intent → PUT → complete → rendition and thumbnail job | Upload tests incl. wrong type, size and missing object |
+| 08 | Migration 4: model_run, input, chunk, prediction, human_review; mock adapter with request ID, fingerprint and replay; normaliser; finalise; rollup | Lifecycle tests in `TESTING_STRATEGY.md` §2 |
+| 09 | Review API + migration 5: component_inventory_item, component_evidence | Evidence and survey-completion rules |
+| 10 | Frontend skeleton: Vite, React 19, router, Query, generated client, login, org switcher, **MOCK DATA** badge | Typecheck, lint and Vitest green |
+| 11 | Frontend flows: load → inspection → review; building → survey → inspection → review → inventory | Both Playwright journeys pass |
+| 12 | Draft contract schemas and examples, with Krish (shared) + contract tests | Examples validate; the normaliser accepts every example |
+
+Tasks 10–11 may be split into a Phase 1.2 if 1.1 grows too large.
+
+## Phase 2 — Real inference and review MVP
+- Real inference service connected through the agreed contract (freeze `1.0`).
+- Review queue, correction editing for labels and boxes.
+- Load composition tables, predicted vs reviewed.
+- Resumable or multipart uploads, if the pilot's networks need them earlier.
+- Correction export for the AI workstream (dataset feedback loop, with organisation consent).
 
 ## Phase 3 — Traceability MVP
-- Pre-demolition surveys (basic).
-- Material passport v0 (generated from load, review and project data; printable).
+- Material passport v0 (from load, review and inventory data; printable).
 - Basic reporting: tonnage by material, review rates, model performance against human review.
-- First staging deployment.
+- First staging deployment (hosting region chosen with data residency in mind).
 
 ## Phase 4+ — Extensions
-Component assets and reuse inventory, demolition events, processing batches, recovered output lots, laboratory tests, dispatch, buyer acceptance, external buyer access, weighbridge integrations, final visual identity, richer visualisation.
+Controlled linking between organisations (`cross_org_link`), demolition events, processing batches, recovered output lots (recyclable materials, reusable components, other recovered outputs), laboratory tests, dispatch, buyer acceptance, external buyer access, weighbridge integrations, final visual identity, richer visualisation.

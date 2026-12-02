@@ -1,21 +1,23 @@
-# Local Setup (macOS)
+# Local Setup
 
-**Owner:** Application workstream · **Status:** Phase 0B. These are the requirements and the intended workflow. The commands in §4 become runnable in Phase 1, when the Compose file and app scaffolds exist.
+**Owner:** Application workstream · **Status:** Phase 1.1. The infrastructure part (§4) works now (Task 01). The backend and frontend commands (§5) become runnable in later Phase 1.1 tasks.
 
-Primary target: **macOS on Apple Silicon** (Anika). Windows/Git Bash notes are in §6 (Krish).
+Targets: **macOS on Apple Silicon** (Anika) and **Windows 11 with Docker Desktop + Git Bash** (Krish, §7).
 
 ## 1. Required tools
+
+Versions were checked against the official release pages on 2026-12-03 (D-006 to D-009).
 
 | Tool | Version | Install (macOS) |
 |---|---|---|
 | Homebrew | latest | https://brew.sh |
 | Git | ≥ 2.40 | `brew install git` |
-| Docker runtime | Docker Desktop ≥ 4.30 **or** OrbStack | `brew install --cask orbstack` (lighter on Apple Silicon) or Docker Desktop |
-| Python | 3.12 | managed by `uv`: `brew install uv` then `uv python install 3.12` |
-| Node.js | 22 LTS | `brew install fnm` then `fnm install 22` (repo will pin with `.nvmrc`) |
-| pnpm | 9.x | `corepack enable && corepack prepare pnpm@9 --activate` |
-| PostgreSQL client (optional) | 16 | `brew install libpq` (for `psql`) |
-| MinIO client (optional) | latest | `brew install minio/stable/mc` |
+| Docker runtime | Docker Desktop (Compose v2) **or** OrbStack | Docker Desktop, or `brew install --cask orbstack` |
+| uv | current | `brew install uv` |
+| Python | 3.14 (managed by uv) | `uv python install 3.14` |
+| Node.js | 24 LTS | `brew install fnm` then `fnm install 24` (the repo will pin it with `.nvmrc`) |
+| pnpm | 12.x | `corepack enable`, then use the version in `package.json#packageManager` (Node 24 still bundles corepack) |
+| PostgreSQL client (optional) | 18 | `brew install libpq` (for `psql`) |
 
 Editors: Antigravity IDE (or VS Code) with the Python, Ruff, ESLint and Prettier extensions. Claude Code reads `CLAUDE.md` automatically.
 
@@ -32,18 +34,52 @@ git config pull.rebase true
 ## 3. Environment
 
 ```bash
-cp infrastructure/.env.example infrastructure/.env     # Phase 1
+cp infrastructure/.env.example infrastructure/.env
 ```
 
-Defaults in `.env.example` work for local use, with the mock inference adapter on.
+Fill in the blank values in `infrastructure/.env`: `POSTGRES_PASSWORD`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. They are local-only random strings, for example from `python3 -c "import secrets; print(secrets.token_hex(16))"`. `.env` is git-ignored. Never commit it.
 
-## 4. Run the stack (Phase 1 target)
+If port 5432 or 8333 is already used on your machine, change `POSTGRES_PORT` or `S3_PORT` in `.env`. If you change `S3_PORT`, also change `S3_ENDPOINT_URL` and `S3_PUBLIC_ENDPOINT_URL`.
+
+## 4. Infrastructure (works now)
 
 ```bash
-# infrastructure: postgres, minio, mailpit (+ api, worker)
-docker compose -f infrastructure/docker-compose.yml up -d
+# start postgres (18) and s3 (SeaweedFS), create the bucket and CORS,
+# then run all environment and S3 compatibility checks
+sh infrastructure/scripts/check-local-env.sh
 
-# backend (if running on host instead of in compose)
+# or manage the stack directly
+docker compose -f infrastructure/docker-compose.yml up -d postgres s3
+docker compose -f infrastructure/docker-compose.yml run --rm s3-init
+docker compose -f infrastructure/docker-compose.yml down        # keep data
+docker compose -f infrastructure/docker-compose.yml down -v     # delete local data
+```
+
+| Service | Address |
+|---|---|
+| Postgres | `localhost:${POSTGRES_PORT}` (default 5432), db/user `core`, password from `.env` |
+| S3 API | `http://localhost:8333` from the host, `http://s3:8333` from containers |
+
+`check-local-env.sh` prints `[PASS]`, `[WARN]` or `[FAIL]` per check and exits non-zero if an essential check fails. What it checks:
+
+- PostgreSQL major version 18;
+- containers running on the native CPU architecture;
+- amd64 and arm64 manifests for every image;
+- bucket and CORS initialisation;
+- CORS preflight for allowed and unlisted origins;
+- presigned PUT with a signed `Content-Type` (and rejection of a different type);
+- `HEAD` content length;
+- presigned GET from the host;
+- host-bound signatures;
+- multipart create, presigned upload part, complete and abort;
+- presigned GET from a second container through the internal endpoint.
+
+The browser part is simulated with HTTP requests that carry `Origin` headers. A real-browser upload is checked when the frontend uploader exists.
+
+## 5. Backend and frontend (later Phase 1.1 tasks)
+
+```bash
+# backend
 cd backend
 uv sync
 uv run alembic -c ../database/alembic.ini upgrade head
@@ -58,26 +94,38 @@ pnpm gen:api                         # regenerate TS client from OpenAPI
 pnpm dev                             # http://localhost:5173 (proxies /api → :8000)
 ```
 
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:5173 |
-| API + docs | http://localhost:8000/api/v1/docs |
-| MinIO console | http://localhost:9001 |
-| Mailpit (emails) | http://localhost:8025 |
-| Postgres | `localhost:5432` (user/pass/db `core`) |
-
-## 5. Connecting to a real inference service (optional)
-
-When the AI workstream has a local inference service running:
+## 6. Connecting to a real inference service (optional, Phase 2)
 
 ```bash
 INFERENCE_ADAPTER=http
 INFERENCE_URL=http://localhost:8100
 ```
 
-MinIO URLs must be reachable from the inference container. See `TROUBLESHOOTING.md` → *Inference service can't fetch media*.
+The inference container must be on the Compose network, and it receives URLs signed for `S3_INTERNAL_ENDPOINT_URL` (`http://s3:8333`). See `TROUBLESHOOTING.md` → *Inference service can't fetch media*.
 
-## 6. Notes for Windows (Git Bash)
+## 7. Windows (Krish): running the Task 01 checks
 
-- Use Docker Desktop with the WSL2 backend. `.gitattributes` enforces LF line endings, so don't change `core.autocrlf` behaviour per file.
+The Windows/AMD64 result is still **pending**. Please run the following once and send Anika the output.
+
+1. **Docker Desktop** with the WSL2 backend, Compose v2 (`docker compose version`). Leave Docker Desktop running.
+2. **Git for Windows** (provides Git Bash) and **uv**: in PowerShell, `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`, then open a new Git Bash window and check `uv --version`.
+3. In **Git Bash**:
+
+   ```bash
+   cd /c/path/to/CORE            # your clone
+   git pull --rebase
+   cp infrastructure/.env.example infrastructure/.env
+   # edit infrastructure/.env: fill POSTGRES_PASSWORD, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
+   # (any random strings; e.g. python -c "import secrets; print(secrets.token_hex(16))")
+   sh infrastructure/scripts/check-local-env.sh 2>&1 | tee check-local-env-windows.log
+   ```
+
+4. Expected result: every line is `[PASS]`, including `postgres container runs natively on amd64` and `s3 container runs natively on amd64`. The last line should be `All essential checks passed on amd64.` Send `check-local-env-windows.log`. It contains no secrets, but delete the file afterwards rather than committing it.
+5. If port 5432 is taken (a local PostgreSQL install, for example), set `POSTGRES_PORT=5433` in `.env` and run it again.
+
+Notes for Windows:
+
+- `.gitattributes` enforces LF line endings, so don't change `core.autocrlf` per file. If the script fails with `\r: command not found`, see `TROUBLESHOOTING.md`.
+- The script sets `MSYS_NO_PATHCONV=1`, so Git Bash doesn't rewrite container paths.
+- For speed, a clone inside the WSL filesystem (`\\wsl$\...`) is faster for bind mounts than one under `C:\`. Either works for these checks.
 - `uv`, `fnm` and `pnpm` all support Windows. Use the same commands from Git Bash.

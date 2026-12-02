@@ -2,11 +2,11 @@
 
 **Construction Material Intelligence & Recovery Platform**
 
-CORE helps construction, demolition and material-recovery teams find out what materials a building or a waste load contains. It records how those materials are recovered, processed, tested and dispatched, and gives the recovered output a traceable **material passport**.
+CORE helps construction, demolition and material-recovery teams find out what reusable components a building contains before demolition (**pre-demolition**), and what materials an incoming C&D waste load contains (**post-demolition**). It records how those materials are recovered, processed, tested and dispatched, and gives the recovered output a traceable **material passport**.
 
 AI inspection, meaning detection, segmentation and material-composition estimates from photos and video, is a core capability. People always review the AI output, and the platform keeps both the prediction and the human decision.
 
-> **Status:** Phase 0B (foundation). No application code has been written yet. See [`STATUS.md`](STATUS.md).
+> **Status:** Phase 1.1 (walking skeleton), Task 01 done: local infrastructure (PostgreSQL 18 + SeaweedFS). No backend or frontend code yet. See [`STATUS.md`](STATUS.md).
 
 ## Start here
 

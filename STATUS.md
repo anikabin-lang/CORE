@@ -1,21 +1,32 @@
 # Status
 
-**Last updated:** 2026-12-02 · **Current phase:** Phase 0A and Phase 0B (application) completed and published to GitHub
+**Last updated:** 2026-12-03 · **Current phase:** Phase 1.1 (application walking skeleton), Task 01 done. Phase 1.0 is recorded, with shared items pending Krish.
 
 ## Done (published to `origin/main`)
-- **Phase 0A (shared foundation):** root docs, ownership, decision log, roadmap. Written from the Phase 0B brief because the repository started empty. Assumptions are marked in `CONTEXT.md`.
-- **Phase 0B (application foundation):** architecture, database, API and draft inference contract, auth, media and deployment docs; development guidelines; directory skeleton. Summary: [`docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md`](docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md).
+- **Phase 0A (shared foundation)** and **Phase 0B (application foundation):** see [`docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md`](docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md).
+- **Phase 1.0 (architecture alignment), application side:**
+  - decisions D-006 to D-011 revised; D-014 to D-022 added;
+  - architecture docs reconciled: inspection-centred model; job, execution, chunk and input model; RLS and roles; component inventory; India as the first jurisdiction; PostgreSQL 18; SeaweedFS.
+- **Phase 1.1 Task 01 (local infrastructure):**
+  - `infrastructure/docker-compose.yml` (PostgreSQL 18.7, SeaweedFS 4.56, bucket/CORS init);
+  - `.env.example`;
+  - `infrastructure/scripts/check-local-env.sh`. All essential checks pass natively on macOS/ARM64.
+
+## Pending Krish
+- **Windows/AMD64 native run** of `check-local-env.sh` ([`docs/04-development/LOCAL_SETUP.md`](docs/04-development/LOCAL_SETUP.md) §7).
+- **D-021:** how to mark the inference contract as a draft (keep `v1/` with `1.0-draft.N`, recommended, or `v0/` with an amended D-004).
+- **D-020 (service side):** request ID and fingerprint behaviour, `GET` replay, `409` on mismatch, retention, refreshed signed URLs.
+- **D-017:** confirm moving pre-demolition and component inventory into Phase 1.
+- Contract topics in `docs/02-architecture/API_CONTRACTS.md` §4 (contexts, taxonomies, instances vs regions, box/mask format, coordinate frame, rendition size, per-media status, provenance, sync vs async). These are needed before Phase 2, not for Phase 1.1, because the mock adapter uses the application's proposed defaults.
 
 ## In progress
-- Phase 0B (AI workstream): taxonomy, dataset strategy and inference-service design (Krish).
+- Phase 0B (AI workstream): taxonomies, dataset strategy and inference-service design (Krish).
 
 ## Open items
-- Inference contract details (`docs/02-architecture/API_CONTRACTS.md` §4). This is an evolving shared reference and is refined as the AI design develops.
-- Technology decisions D-006 to D-013 remain **Proposed** and are the working defaults.
-- Open product questions in `CONTEXT.md`.
+- Product and pilot questions in `CONTEXT.md`: pilot customer type; obligations under the C&D Rules 2025 and the DPDP Act; GPS and photo privacy; training consent; data residency; component categories; resumable uploads; Hindi UI.
 
 ## Next
-- Phase 1 walking skeleton (see `ROADMAP.md`).
+- Phase 1.1 Task 02: backend skeleton and CI (`ROADMAP.md`).
 
 ## Application code
-None yet. This is intentional, because Phase 0A/0B are foundation only.
+Local infrastructure only (Task 01). No backend, frontend, migrations or inference code yet.

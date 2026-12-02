@@ -1,31 +1,37 @@
 # Data Flow
 
-**Owner:** Application workstream · **Status:** Phase 0B design
+**Owner:** Application workstream · **Status:** Phase 1.0 architecture (revised 2026-12-03)
 
-## 1. End-to-end material chain
+Entities are defined in [`DATABASE.md`](DATABASE.md). Items marked **[pending Krish]** describe the shared inference boundary. They are application proposals until both workstreams agree them (D-020, D-021).
+
+## 1. The two workflows
 
 ```mermaid
 flowchart LR
-    S[Site] --> P[Project]
-    P --> PDS[PreDemolitionSurvey]
-    PDS --> CA[ComponentAsset]
-    P --> DE[DemolitionEvent]
-    DE --> IL[IncomingLoad]
-    P --> IL
-    IL --> WB[WeighbridgeRecord]
-    IL --> MA[MediaAsset]
-    MA --> MR[ModelRun] --> PR[Prediction] --> HR[HumanReview]
-    IL --> PB[ProcessingBatch] --> ROL[RecoveredOutputLot]
-    ROL --> LT[LaboratoryTest]
-    ROL --> DR[DispatchRecord] --> BA[BuyerAcceptance]
-    IL --> MP[MaterialPassport]
-    ROL --> MP
-    CA --> MP
+    subgraph Pre["Pre-demolition"]
+        S1[Site] --> P[Project] --> B[Building] --> PDS[PreDemolitionSurvey]
+    end
+    subgraph Post["Post-demolition"]
+        S2[Site: facility] --> IL[IncomingLoad]
+        IL --> WB[WeighbridgeRecord]
+    end
+    PDS --> I[Inspection]
+    IL --> I
+    I --> MA[MediaAsset] --> MR[ModelRun] --> PR[Prediction] --> HR[HumanReview]
+    HR --> CI[ComponentInventoryItem]
+    PDS --> CI
+    IL -.Phase 3.-> MP[MaterialPassport]
+    CI -.later.-> MP
 ```
 
-The **MVP covers** Site → Project → IncomingLoad → WeighbridgeRecord / MediaAsset → ModelRun → Prediction → HumanReview → MaterialPassport (v0). The rest is later work (see `DATABASE.md` §2).
+Phase 1.1 covers both workflows end to end with mock inference:
 
-## 2. Load inspection flow (MVP core)
+- **Pre-demolition:** building → survey → inspection → media → AI prediction → human review → component inventory.
+- **Post-demolition:** incoming load (origin + weighbridge) → inspection → media → AI prediction → human review.
+
+Processing, lots, lab tests, dispatch and passports are later phases (`ROADMAP.md`).
+
+## 2. Load inspection sequence
 
 ```mermaid
 sequenceDiagram
@@ -37,62 +43,203 @@ sequenceDiagram
     participant WK as Worker
     participant INF as Inference service
 
-    Op->>FE: Create load (project, vehicle ref, weighbridge values)
+    Op->>FE: Create load (origin, vehicle, weighbridge values)
     FE->>API: POST /loads
     API->>DB: insert incoming_load, weighbridge_record, audit_event
-    Op->>FE: Select photos
-    FE->>API: POST /media/upload-intents
-    API->>DB: insert media_asset (status=pending)
-    API-->>FE: presigned PUT URL(s)
+    Op->>FE: Start inspection, select photos
+    FE->>API: POST /inspections, POST /media/upload-intents
+    API->>DB: insert inspection, media_asset(pending), job(media_pending_expiry, +24h)
+    API-->>FE: presigned PUT URL(s) (public endpoint)
     FE->>OBJ: PUT file
     FE->>API: POST /media/{id}/complete (sha256)
     API->>OBJ: HEAD (verify size/type)
-    API->>DB: media_asset status=uploaded
-    Op->>FE: Run inspection
-    FE->>API: POST /model-runs {media_asset_ids, tasks}
-    API->>DB: insert model_run (status=queued)
-    WK->>DB: claim job (FOR UPDATE SKIP LOCKED)
-    WK->>INF: InferenceRequest (signed media URLs)
-    INF->>OBJ: GET media
-    INF-->>WK: InferenceResult
-    WK->>OBJ: store mask PNGs (if any)
-    WK->>DB: insert predictions; model_run status=succeeded
-    FE->>API: GET /model-runs/{id} (poll)
-    FE->>API: GET /model-runs/{id}/predictions
+    API->>DB: media_asset uploaded; job(media_rendition) queued
+    WK->>DB: claim rendition job; write rendition + thumbnail
+    Op->>FE: Run AI inspection
+    FE->>API: POST /model-runs (Idempotency-Key)
+    API->>DB: insert model_run, inputs, chunks (request_id + fingerprint), jobs
+    WK->>DB: T1 claim chunk job (core.claim_next_job)
+    WK->>INF: POST /v1/inferences (request_id, fingerprint, fresh signed URLs, internal endpoint)
+    INF->>OBJ: GET renditions
+    INF-->>WK: 202 / 200 result
+    WK->>OBJ: raw result + masks under executions/{execution_id}/
+    WK->>DB: T2 finalise (lease check, predictions, inputs, chunk, rollup)
+    FE->>API: GET /model-runs/{id} (poll), GET predictions
     Op->>FE: Accept / correct / reject
     FE->>API: POST /predictions/{id}/reviews
     API->>DB: insert human_review, audit_event
 ```
 
-## 3. Model run states
+The pre-demolition sequence is the same from "Start inspection" onwards, with a survey instead of a load as the subject. After review, the reviewer creates or extends a `component_inventory_item` from reviewed detections (§6).
+
+## 3. Inference work: model run, input, chunk, job, execution
+
+| Record | Responsibility |
+|---|---|
+| `model_run` | What the user asked for; the status rollup the UI shows |
+| `model_run_input` | The outcome for one media item |
+| `model_run_chunk` | One inference request. Its `id` is the stable `request_id`; it holds an immutable fingerprint |
+| `job` | Queue mechanics for one chunk (or one media task): status, attempts, lease |
+| `job_execution` | One attempt. Its `id` is the lease token |
+
+When a run is created, the API writes the run, its inputs, its chunks (each with `request_id` and fingerprint) and one `job` per chunk **in one transaction**, before any network call. Chunk size is configurable (default 8 media; to be agreed with Krish).
+
+## 4. State machines
+
+### 4.1 Job
 
 ```mermaid
 stateDiagram-v2
     [*] --> queued
-    queued --> running: worker claims
-    running --> succeeded
-    running --> failed: error / timeout
-    failed --> queued: retry (attempts < max)
-    queued --> cancelled: user cancels
+    queued --> running: claim (new execution, lease)
+    running --> succeeded: finalise ok
+    running --> queued: transient error, attempts < max (available_at = backoff)
+    running --> queued: lease expired, reclaimed (old execution = lost)
+    running --> failed: permanent error, or attempts exhausted
+    running --> cancelled: cancel observed before submission
+    queued --> cancelled: run cancelled
     succeeded --> [*]
     failed --> [*]
     cancelled --> [*]
 ```
 
-`attempts`, `last_error`, `started_at` and `finished_at` are stored on `model_run`. If a worker dies, a job left in `running` past its lease timeout returns to `queued`.
+- Final states never reopen.
+- `max_attempts` defaults to 3, with exponential backoff.
+- An expired lease is reclaimed by the next claim, which marks the old execution `lost`.
 
-## 4. Human correction feedback loop (to the AI workstream)
+### 4.2 Job execution
 
-1. A `HumanReview` with decision `corrected` stores `corrected_payload` in the same normalised shape as the prediction.
-2. A periodic export (Phase 2), run by a backend CLI command, writes accepted and corrected annotations with media references to a dataset manifest (JSONL) in an agreed bucket prefix (`exports/training/…`).
-3. The AI workstream ingests the manifests into `datasets/`. Only media the organisation has agreed may be used for training is exported. This needs an organisation-level setting and is an open question in `CONTEXT.md`.
+`running → succeeded | failed | lost`. Only the execution whose `id` equals `job.current_execution_id` can heartbeat or finalise.
 
-## 5. Material passport generation (Phase 3, v0)
+### 4.3 Chunk and input
 
-A passport is a **snapshot**. When it is issued, the service gathers the subject (a load, or later a lot or component), its project and site, weighbridge mass, **reviewed** composition (human-accepted or corrected values, never raw predictions alone), media references and model versions. It then stores the result as a versioned JSON document. Later changes to the source data produce a new passport version and never silently change an issued one.
+- **Chunk:** `pending → in_progress → completed | failed | cancelled`. `completed` means the inference service gave an answer for every input, even if some items failed.
+- **Input:** `pending → succeeded | failed | cancelled`.
+  - `succeeded` with zero predictions is valid.
+  - A per-item error is final **for that run**.
+  - Only whole-request transient failures (timeout, connection error, 5xx, `503 busy`) are retried automatically, at the job level, with the same `request_id` and fingerprint.
 
-## 6. Data provenance rules
+### 4.4 Model run rollup
 
-- Every prediction records `model_run_id` and, through it, the model name, model version, contract version and taxonomy version.
-- Every reported material quantity must say whether it comes from **predicted**, **reviewed** or **measured** values (e.g. weighbridge or lab).
-- An `audit_event` is written for creates, updates, status changes, reviews, passport issue and exports.
+The run's status is recalculated inside every chunk's finalise transaction, with the `model_run` row locked:
+
+| Condition | Status |
+|---|---|
+| No chunk has started | `queued` |
+| At least one chunk started and not every input is final | `running` |
+
+Once **every input is final**, the run gets exactly one terminal status, evaluated in this order:
+
+1. **All** inputs `succeeded` → `succeeded`. This applies even if a cancel arrived too late to stop anything.
+2. **Some** inputs `succeeded` and some `failed` or `cancelled` → `partially_succeeded`.
+3. **None** succeeded and `cancel_requested_at` is set → `cancelled`.
+4. **None** succeeded and no cancellation was requested → `failed`.
+
+A run always has at least one input (enforced when it is created).
+
+### 4.5 Cancellation, retry and append-only predictions
+
+- **Cancel:**
+  1. Sets `cancel_requested_at`.
+  2. Moves queued jobs to `cancelled`, and their inputs to `cancelled`, immediately.
+  3. A chunk already submitted to the inference service is allowed to finish, and its results are stored, because the work is done.
+  - A cancel endpoint on the inference service is deferred.
+- **Automatic retry** (whole request, transient errors): same job, new execution, same `request_id` and fingerprint (§5).
+- **User retry:** creates a **new** `model_run` with `retry_of_model_run_id`. It covers only the failed or cancelled inputs and gets new chunks, so new request IDs. Terminal runs never reopen.
+- **Append-only (D-003, D-016):** no retry deletes or replaces earlier predictions. "Current results" for a media item in a context are those of the latest run in which that item succeeded, chosen at query time.
+
+## 5. Idempotency and recovery
+
+### 5.1 Application API
+
+`POST /model-runs` and `POST /media/upload-intents` accept an `Idempotency-Key` header, stored in `idempotency_key`:
+
+- same key and same request hash → the stored response;
+- same key and a different hash → `409`.
+
+### 5.2 Request ID and fingerprint (D-020)
+
+- `request_id` = `model_run_chunk.id`. It is written when the run is created, before any network call, and never changes.
+- `request_fingerprint` = SHA-256 of the canonical JSON (sorted keys, no whitespace) of the **content** of the request:
+  - **Included:** `contract_version`, `context`, `tasks`, `options`, the model selector, and for each media item `(media_id, rendition_sha256, rendition_width, rendition_height)`, in input order.
+  - **Excluded:** signed URLs, their expiry times and `attempt_id`, because these change on every attempt.
+- `attempt_id` = `job_execution.id`. It is sent for logs and tracing only and is never part of the request's identity.
+
+### 5.3 Refreshed signed URLs on repeated requests **[pending Krish]**
+
+Every execution signs **fresh** GET URLs for the renditions. The URLs use the internal endpoint and a lifetime of `INFERENCE_MEDIA_URL_TTL_S` (default 3600 s). A repeated request therefore has the same `request_id` and the same fingerprint, but different URLs. Proposed service behaviour:
+
+| Service-side state of `request_id` | On a repeated POST with the same fingerprint and new URLs |
+|---|---|
+| Unknown | Accept as new |
+| Accepted, media **not yet fetched** | Replace the stored URLs with the new ones; no new work |
+| Media fetched or inference running | Ignore the new URLs; return the current status (`202`) |
+| Succeeded, or failed for a non-media reason | Return the stored result or failure; ignore the URLs |
+| Failed **only** with retryable media-access errors (`media_fetch_failed`, `media_url_expired`) | Re-fetch with the new URLs and continue under the same `request_id`. This is not duplicate inference, because none ran |
+
+- The service must check the SHA-256 of each downloaded rendition against the value in the request. A mismatch is a non-retryable per-item error, `media_integrity_mismatch`. This guarantees that refreshed URLs can never point at different content under the same fingerprint.
+- The service should fetch media promptly after accepting a request.
+- The URL lifetime must exceed the service's expected queueing time.
+
+### 5.4 Required inference-service behaviour **[pending Krish]**
+
+| Request | Response |
+|---|---|
+| `POST /v1/inferences`, new `request_id` | `202 {request_id, status}`, or `200` with the result if it ran synchronously |
+| Same `request_id`, same fingerprint | **No new inference work.** The current state: `202` while running, `200` with the stored result, the stored failure, or the URL refresh in §5.3 |
+| Same `request_id`, different fingerprint | `409` problem+json, `code: request_fingerprint_mismatch` |
+| `GET /v1/inferences/{request_id}` | Status, plus the result when done. This is the replay endpoint; no separate replay API is needed |
+| Lookup after the retention period | `410 Gone`. The application fails the chunk with `inference_result_expired`; the user retries as a new run |
+| Retention | Request records and results kept for at least 7 days |
+
+**What happens when a worker crashes after submitting but before saving.** The request ID is chosen by the application and stored before submission, so no service-issued ID can be lost. When the lease expires, the next execution POSTs again, which is safe, or GETs by `request_id`, and receives the stored result. No inference work is repeated.
+
+**What still holds if the service can't deduplicate yet.** The application stays correct, because finalisation is lease-guarded and prediction inserts are insert-once. Duplicate *predictions* are impossible. Without the service behaviour above, duplicate *work*, and its cost, is possible. The mock adapter implements §5.2–5.4 exactly, so these paths are tested in Phase 1.1.
+
+### 5.5 Object keys and stale workers
+
+Raw results and masks are written under a prefix that includes the attempt (execution) ID:
+
+```text
+orgs/{org}/model-runs/{run}/chunks/{chunk}/executions/{execution}/raw_result.json
+orgs/{org}/model-runs/{run}/chunks/{chunk}/executions/{execution}/masks/{media}/{result_index}.png
+```
+
+- A worker that has lost its lease can only write under its own execution prefix, so it can never overwrite authoritative output.
+- **Authoritative** output is whatever `model_run_chunk.finalized_execution_id` and the prediction payloads point to.
+- Prefixes of executions that never became the finalised one are removed by a later clean-up task.
+- No S3 conditional writes are needed.
+
+## 6. Transaction boundaries
+
+No database transaction is held open during an S3 or inference call.
+
+| Step | Transaction |
+|---|---|
+| **T1 claim** | `core.claim_next_job(...)` (see `AUTH_AND_ACCESS_CONTROL.md` §5.4). Creates the execution and lease, and returns the job's IDs and organisation. Then, in a tenant transaction, the chunk is marked `in_progress` if the lease token still matches. Commit |
+| **Network (no transaction)** | Sign URLs, POST/GET the inference service, write raw result and masks to the execution prefix |
+| **Heartbeat** | `UPDATE core.job SET lease_expires_at = now() + :lease WHERE id = :job AND current_execution_id = :token AND status = 'running'`. Zero rows means the lease was lost: stop and discard |
+| **T2 finalise** | Tenant transaction. `SELECT … FROM core.job WHERE id = :job FOR UPDATE`. If `status <> 'running'` or `current_execution_id <> :token`, abort without writing. Otherwise: insert predictions (a conflict on the unique key is a no-op), update inputs, the chunk (`finalized_execution_id`), the job and the execution; lock `model_run` and recalculate its status (§4.4); write audit events. Commit |
+
+## 7. Pre-demolition inventory flow
+
+1. The reviewer opens a survey inspection and reviews predictions (accept, correct, reject, add missed object).
+2. From one or more **reviewed** detections, or plain photos, the reviewer creates a `component_inventory_item` (draft) or adds evidence to an existing one. The same door seen in three photos becomes one item with three evidence rows.
+3. The reviewer sets condition, quantity, location, dimensions and `reuse_potential`, with the basis for dimensions (`measured`, `estimated`, `from_drawing`, `ai_estimated`).
+4. The reviewer confirms items. The survey can complete when no draft items remain. The inventory can be exported as a table or CSV.
+
+## 8. Human correction feedback loop (to the AI workstream)
+
+1. A `corrected` review stores `corrected_payload` in the same normalised shape as the prediction.
+2. A periodic export (Phase 2, backend CLI) writes accepted and corrected annotations with media references to a JSONL manifest under `exports/training/…`.
+3. Only media from organisations with `allow_training_export = true` (default `false`) is exported. Consent wording and DPDP obligations are open product questions (`CONTEXT.md`).
+
+## 9. Material passport generation (Phase 3, v0)
+
+A passport is a **snapshot** of the subject, its origin, mass (measured), **reviewed** composition (never raw predictions alone), media references and model versions. Later changes produce a new passport version and never silently change an issued one.
+
+## 10. Data provenance rules
+
+- Every prediction records its run, chunk, input and execution, and through the run, the model, contract and taxonomy versions.
+- Every reported quantity or attribute states its value basis: `predicted`, `reviewed`, `measured` or `declared` (D-019).
+- An `audit_event` is written for creates, updates, status changes, reviews, inventory changes, passport issue and exports.

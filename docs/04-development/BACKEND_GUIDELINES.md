@@ -1,10 +1,12 @@
 # Backend Guidelines
 
-**Owner:** Application workstream · **Status:** Phase 0B (stack proposed in D-006)
+**Owner:** Application workstream · **Status:** Phase 1.0, revised 2026-12-03 (stack proposed in D-006)
 
 ## 1. Stack
 
-Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2.x (async, `asyncpg`) · Alembic · boto3 / aioboto3 (S3) · httpx (inference client) · Argon2 (`argon2-cffi`) · structlog · uv (deps) · ruff (lint and format) · mypy (strict on `app/`) · pytest.
+Python 3.14 · FastAPI 0.165.x · Pydantic v2 · SQLAlchemy 2.1.x (async, `asyncpg`) · Alembic 1.20.x · boto3 (S3, through one storage module) · httpx (inference client) · Argon2 (`argon2-cffi`) · Pillow + `pillow-heif` (renditions) · structlog · uv (deps and lock file) · ruff (lint and format) · mypy (strict on `app/`) · pytest. PostgreSQL 18.
+
+Versions were checked against the official release pages on 2026-12-03 (D-006). Task 02 confirms that every dependency installs on Python 3.14 on macOS/ARM64 and Windows/AMD64. If one doesn't, the baseline drops to 3.13 and D-006 is updated. Exact versions are pinned in `uv.lock`.
 
 ## 2. Layout
 
@@ -30,6 +32,8 @@ Migrations live in `database/migrations/`, and `database/alembic.ini` points `sc
 - **Routers** parse input, resolve the `TenantContext`, call one service function and return a schema. They contain no SQL and no business rules.
 - **Services** hold business rules and transactions, write audit events and call other modules' services.
 - **Repositories** run SQL only and take a `TenantContext`. Every query is filtered by `organization_id`. A repository method without tenant scoping is a bug.
+- **Tenant transactions.** All tenant database work goes through `core.db.tenant_session(ctx)`. It begins a transaction and sets `app.org_id` (and `app.user_id`) with `set_config(..., true)`, which is transaction-local. RLS then enforces the same scoping in the database (`AUTH_AND_ACCESS_CONTROL.md` §5). No code opens a tenant transaction any other way.
+- **Database roles.** The API and worker connect as `core_app`. Alembic connects as `core_migrator`. No runtime process ever uses the migrator role.
 - **Schemas** (Pydantic) are the API shape. Don't return ORM objects from routers.
 
 ## 4. Inference integration
@@ -45,14 +49,21 @@ class HttpInferenceClient: ...   # talks to contracts/inference/v1 over HTTP
 
 - The adapter is selected by `INFERENCE_ADAPTER`. Domain code depends only on the protocol.
 - `InferenceRequest` and `InferenceResult` Pydantic models are **generated** from `contracts/inference/v1/*.schema.json` (`datamodel-code-generator`), never hand-written.
-- The worker validates every result against the schema and the declared taxonomy, stores the raw result, then normalises it into `prediction` rows in one transaction.
-- Timeouts, retries (maximum 3, exponential backoff) and errors are recorded on `model_run`.
+- The client sends `request_id` = chunk ID, `request_fingerprint` and `attempt_id` = execution ID. It handles both `200` (sync) and `202` followed by `GET /v1/inferences/{request_id}` (`DATA_FLOW.md` §5). The exact service behaviour is **pending Krish's agreement**. Until then, `MockInferenceClient` implements the proposed behaviour exactly, including fingerprint conflicts and replays.
+- The worker validates every result against the schema and the declared taxonomy. It writes the raw result and masks under its execution prefix (no transaction open), then normalises the result into `prediction` rows in the finalise transaction.
+- Timeouts and whole-request transient errors are retried at the job level (maximum 3 attempts, exponential backoff). Per-item errors are recorded on `model_run_input`.
 
 ## 5. Job worker
 
-- One loop: claim the oldest `queued` job with `FOR UPDATE SKIP LOCKED`, set `running` with a lease, run the handler, then commit the result.
-- Handlers are idempotent. A retried job deletes or ignores partial predictions from the previous attempt (writes are keyed by `model_run_id`).
-- Job types (MVP): `model_run`, `thumbnail`, `pending_media_cleanup`. A small `job` table may generalise this if more types appear.
+- **Data model:** `job` (queue) and `job_execution` (attempts), with typed target foreign keys (`DATABASE.md` §4.5). Kinds in Phase 1.1: `inference_chunk`, `media_rendition`, `media_pending_expiry`.
+- **Loop:**
+  1. Call `core.claim_next_job(worker_id, kinds, lease_seconds)`. This SECURITY DEFINER function returns identifiers only.
+  2. Open `tenant_session(org_id)`.
+  3. Run the handler. Network and S3 calls happen outside any transaction, with heartbeats that extend the lease.
+  4. Finalise in one short transaction that first re-checks the lease token under `FOR UPDATE` (`DATA_FLOW.md` §6).
+- **Stale workers.** A worker that loses its lease (heartbeat updates zero rows, or the finalise check fails) stops without writing to the database. Its object-storage writes are confined to its own execution prefix.
+- **Idempotent finalisation, never by deletion.** Predictions are inserted with a unique key (`model_run_chunk_id, media_asset_id, result_index`), so a repeated finalisation is a no-op. **No handler updates or deletes a prediction** (D-003, D-016). A user retry is a new model run.
+- **No separate scheduler or broker.** Delayed work uses `available_at`. Expired leases are reclaimed by the claim function itself.
 
 ## 6. Errors, logging, audit
 
