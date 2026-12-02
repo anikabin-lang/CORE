@@ -1,6 +1,6 @@
 # backend/
 
-**Owner:** Application workstream (Anika) · **Status:** Phase 1.1 Task 02. Application skeleton only: no domain models, migrations, auth or worker yet.
+**Owner:** Application workstream (Anika) · **Status:** Phase 1.1 Task 03. Application skeleton plus database roles, the identity schema (migration `0001`, in `database/`) and RLS. No auth endpoints, business entities or worker yet.
 
 Python 3.14 + FastAPI modular monolith (D-006). Dependencies are managed with uv and locked in `uv.lock`.
 
@@ -11,7 +11,8 @@ backend/
 ├── app/
 │   ├── __main__.py         `python -m app`: runs uvicorn with the factory
 │   ├── main.py             create_app(): settings, logging, middleware, errors, routers, lifespan
-│   ├── api/health.py       GET /healthz (liveness), GET /readyz (database readiness)
+│   ├── admin/bootstrap.py  `python -m app.admin.bootstrap`: roles, database privileges, schema core
+│   ├── api/health.py       GET /healthz (liveness), GET /readyz (database readiness + role safety)
 │   └── core/
 │       ├── config.py       Settings (pydantic-settings); the only module that reads the environment
 │       ├── db.py           Database: async SQLAlchemy engine + session factory
@@ -20,8 +21,9 @@ backend/
 │       ├── request_context.py  X-Request-ID correlation + access log middleware
 │       └── errors.py       domain errors + RFC 9457 problem+json handlers
 └── tests/
-    ├── unit/               config, app factory, health, Problem Details, request IDs, logging
-    └── integration/        real PostgreSQL 18: version, tenant_session isolation, readiness
+    ├── testdb.py           test-database config, safety guard, recreate + bootstrap
+    ├── unit/               config, test-DB guard, app factory, health, Problem Details, logging
+    └── integration/        real PostgreSQL 18 test DB: RLS as core_app, migrations, bootstrap, readiness
 ```
 
 ## Run
@@ -32,7 +34,9 @@ docker compose -f infrastructure/docker-compose.yml up -d postgres s3
 
 cd backend
 uv sync
-uv run python -m app                      # http://127.0.0.1:8000
+uv run python -m app.admin.bootstrap      # once, as the Compose superuser: roles + schema core
+uv run alembic -c ../database/alembic.ini upgrade head   # as core_migrator
+uv run python -m app                      # http://127.0.0.1:8000, as core_app
 # or, with auto-reload:
 uv run uvicorn --factory app.main:create_app --reload
 ```
@@ -40,16 +44,22 @@ uv run uvicorn --factory app.main:create_app --reload
 | URL | Purpose |
 |---|---|
 | `GET /healthz` | Liveness. Never touches the database |
-| `GET /readyz` | `200` when PostgreSQL answers `SELECT 1`; `503` problem+json when it is not configured or not reachable |
+| `GET /readyz` | `200` when PostgreSQL answers through a restricted role; `503` problem+json when it is not configured (`database_not_configured`), not reachable (`database_unavailable`), or the role is a superuser, has BYPASSRLS or owns the tables (`database_role_unsafe`) |
 | `/api/v1/docs`, `/api/v1/openapi.json` | API docs and schema |
 
 ## Configuration
 
-Settings are environment variables (see `app/core/config.py`). For `APP_ENV=local` (the default) and `test`, the backend also reads `infrastructure/.env`. It builds the database URL from `POSTGRES_HOST` (default `localhost`), `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`, so the password lives in one file only. An explicit `DATABASE_URL` (`postgresql+asyncpg://…`) overrides them. `staging` and `production` ignore `infrastructure/.env` and refuse to start without a database.
+Settings are environment variables (see `app/core/config.py`). For `APP_ENV=local` (the default) and `test`, the backend also reads `infrastructure/.env`, so every password lives in one file only. `staging` and `production` ignore that file and refuse to start without a database.
+
+| Identity | Used by | Configured by |
+|---|---|---|
+| `core_app` (no BYPASSRLS, owns nothing) | API, later the worker | `DATABASE_URL`, or `POSTGRES_HOST/PORT/DB` + `CORE_APP_PASSWORD` |
+| `core_migrator` (owns schema `core`) | Alembic only | `MIGRATION_DATABASE_URL`, or `POSTGRES_HOST/PORT/DB` + `CORE_MIGRATOR_PASSWORD` |
+| PostgreSQL superuser | `app.admin.bootstrap` only | `POSTGRES_USER` + `POSTGRES_PASSWORD` |
+
+`POSTGRES_PASSWORD` alone never configures the API. URLs must use `postgresql+asyncpg`; invalid values are rejected without echoing them.
 
 Other settings: `LOG_LEVEL` (INFO), `LOG_FORMAT` (`json` | `console`), `API_HOST` (127.0.0.1), `API_PORT` (8000), `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT_S`, `DB_CONNECT_TIMEOUT_S`, `READINESS_TIMEOUT_S`.
-
-Until Task 03 creates the `core_app` and `core_migrator` roles, the backend connects as the Compose `core` user, which is a superuser and therefore bypasses RLS.
 
 ## Checks (same as CI)
 
@@ -57,7 +67,7 @@ Until Task 03 creates the `core_app` and `core_migrator` roles, the backend conn
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
 
-Integration tests need the Compose PostgreSQL. Without it they are **skipped** locally, but they **fail** in CI (`CI=true`) or with `CORE_REQUIRE_DB_TESTS=1`.
+Integration tests need the Compose PostgreSQL. They run against a dedicated test database (`core_test`, from `CORE_TEST_*` URLs or derived from `infrastructure/.env`) that they drop and recreate each run; a guard fails the run if that could be the development database. Security tests connect as `core_app`. Without PostgreSQL the tests are **skipped** locally, but they **fail** in CI (`CI=true`) or with `CORE_REQUIRE_DB_TESTS=1`. See `docs/04-development/TESTING_STRATEGY.md`.
 
 - Conventions: [`docs/04-development/BACKEND_GUIDELINES.md`](../docs/04-development/BACKEND_GUIDELINES.md)
 - Architecture: [`docs/02-architecture/SYSTEM_ARCHITECTURE.md`](../docs/02-architecture/SYSTEM_ARCHITECTURE.md)

@@ -17,6 +17,22 @@ from sqlalchemy.ext.asyncio import (
 
 from app.core.config import Settings
 
+# Problems that make a connection unfit for the API or worker: they would
+# bypass row-level security (AUTH_AND_ACCESS_CONTROL.md §5.2).
+_ROLE_SAFETY = text(
+    """
+    SELECT r.rolsuper,
+           r.rolbypassrls,
+           EXISTS (
+             SELECT 1 FROM pg_catalog.pg_class c
+             WHERE c.relowner = r.oid
+               AND c.relnamespace = pg_catalog.to_regnamespace('core')
+           ) AS owns_core_objects
+    FROM pg_catalog.pg_roles r
+    WHERE r.rolname = current_user
+    """
+)
+
 
 class Database:
     """Owns one async engine (connection pool) and its session factory."""
@@ -64,6 +80,23 @@ class Database:
         """Run ``SELECT 1``. Raises if the database cannot be reached."""
         async with self.engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
+
+    async def role_problems(self) -> list[str]:
+        """Return why the connected role must not serve requests (empty when safe).
+
+        The API and worker must connect as a role that is not a superuser, has
+        no BYPASSRLS and owns nothing in schema ``core`` (i.e. ``core_app``).
+        """
+        async with self.engine.connect() as conn:
+            row = (await conn.execute(_ROLE_SAFETY)).one()
+        problems = []
+        if row.rolsuper:
+            problems.append("superuser")
+        if row.rolbypassrls:
+            problems.append("bypassrls")
+        if row.owns_core_objects:
+            problems.append("owns_core_objects")
+        return problems
 
     async def dispose(self) -> None:
         await self.engine.dispose()

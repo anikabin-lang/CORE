@@ -4,7 +4,7 @@ import pytest
 
 from app.core.config import Settings
 
-# Every variable Settings reads. Tests clear them so a developer's shell or
+# Every variable Settings and AdminSettings read. Tests clear them so a developer's shell or
 # infrastructure/.env can never make a test pass by accident.
 SETTINGS_ENV_VARS = [
     "APP_ENV",
@@ -13,6 +13,9 @@ SETTINGS_ENV_VARS = [
     "API_HOST",
     "API_PORT",
     "DATABASE_URL",
+    "MIGRATION_DATABASE_URL",
+    "CORE_APP_PASSWORD",
+    "CORE_MIGRATOR_PASSWORD",
     "POSTGRES_HOST",
     "POSTGRES_PORT",
     "POSTGRES_DB",

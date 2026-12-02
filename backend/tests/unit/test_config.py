@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.core import config as config_module
-from app.core.config import Settings, load_settings
+from app.core.config import AdminSettings, Settings, load_settings
 
 
 def test_defaults_without_database(clean_env: pytest.MonkeyPatch) -> None:
@@ -16,22 +16,61 @@ def test_defaults_without_database(clean_env: pytest.MonkeyPatch) -> None:
     assert s.database_display == "not configured"
 
 
-def test_database_url_from_postgres_variables(clean_env: pytest.MonkeyPatch) -> None:
+def test_app_database_is_core_app(clean_env: pytest.MonkeyPatch) -> None:
     clean_env.setenv("POSTGRES_PORT", "5435")
-    clean_env.setenv("POSTGRES_PASSWORD", "s3cr3t-value")
+    clean_env.setenv("CORE_APP_PASSWORD", "s3cr3t-value")
     s = Settings(_env_file=None)
     assert s.database is not None
     assert s.database.drivername == "postgresql+asyncpg"
     assert s.database.port == 5435
     assert s.database.host == "localhost"
-    assert s.database.username == "core"
+    assert s.database.username == "core_app"
     assert s.database.database == "core"
     assert "s3cr3t-value" not in s.database_display
     assert "s3cr3t-value" not in repr(s)
 
 
+def test_superuser_password_never_configures_the_app(clean_env: pytest.MonkeyPatch) -> None:
+    # POSTGRES_USER/POSTGRES_PASSWORD belong to the bootstrap only.
+    clean_env.setenv("POSTGRES_PASSWORD", "superuser-secret")
+    s = Settings(_env_file=None)
+    assert s.database is None
+    assert s.migration_database is None
+
+
+def test_migration_database_is_core_migrator(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("CORE_MIGRATOR_PASSWORD", "m1grator-secret")
+    s = Settings(_env_file=None)
+    assert s.database is None
+    assert s.migration_database is not None
+    assert s.migration_database.username == "core_migrator"
+    assert "m1grator-secret" not in repr(s)
+
+
+def test_explicit_migration_url_wins_and_is_validated(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("CORE_MIGRATOR_PASSWORD", "ignored")
+    clean_env.setenv("MIGRATION_DATABASE_URL", "postgresql+asyncpg://m:pw@db.internal/x")
+    s = Settings(_env_file=None)
+    assert s.migration_database is not None
+    assert s.migration_database.host == "db.internal"
+    clean_env.setenv("MIGRATION_DATABASE_URL", "postgresql://m:leak789@db.internal/x")
+    with pytest.raises(ValidationError) as info:
+        Settings(_env_file=None)
+    assert "leak789" not in str(info.value)
+
+
+def test_admin_settings_are_separate(clean_env: pytest.MonkeyPatch) -> None:
+    with pytest.raises(ValueError, match="POSTGRES_PASSWORD"):
+        AdminSettings(_env_file=None).admin_url()
+    clean_env.setenv("POSTGRES_PASSWORD", "admin-secret")
+    admin = AdminSettings(_env_file=None)
+    assert admin.admin_url().username == "core"
+    assert admin.admin_url("postgres").database == "postgres"
+    assert "admin-secret" not in repr(admin)
+
+
 def test_explicit_database_url_wins(clean_env: pytest.MonkeyPatch) -> None:
-    clean_env.setenv("POSTGRES_PASSWORD", "ignored")
+    clean_env.setenv("CORE_APP_PASSWORD", "ignored")
     clean_env.setenv("DATABASE_URL", "postgresql+asyncpg://app:pw@db.internal:6543/coredb")
     s = Settings(_env_file=None)
     assert s.database is not None
@@ -79,7 +118,7 @@ def test_load_settings_reads_infrastructure_env_locally(
 ) -> None:
     env_file = tmp_path / ".env"
     env_file.write_text(
-        "POSTGRES_PORT=5999\nPOSTGRES_PASSWORD=from-file\nS3_BUCKET=ignored-extra\n",
+        "POSTGRES_PORT=5999\nCORE_APP_PASSWORD=from-file\nS3_BUCKET=ignored-extra\n",
         encoding="utf-8",
     )
     clean_env.setattr(config_module, "INFRASTRUCTURE_ENV_FILE", env_file)
@@ -92,7 +131,7 @@ def test_load_settings_ignores_infrastructure_env_in_production(
     clean_env: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     env_file = tmp_path / ".env"
-    env_file.write_text("POSTGRES_PASSWORD=from-file\n", encoding="utf-8")
+    env_file.write_text("CORE_APP_PASSWORD=from-file\n", encoding="utf-8")
     clean_env.setattr(config_module, "INFRASTRUCTURE_ENV_FILE", env_file)
     clean_env.setenv("APP_ENV", "production")
     with pytest.raises(ValidationError, match="requires DATABASE_URL"):

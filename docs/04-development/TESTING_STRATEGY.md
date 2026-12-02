@@ -15,6 +15,10 @@
 
 The database is never mocked in integration tests. Postgres-specific behaviour (SKIP LOCKED, jsonb, constraints) has to be tested for real.
 
+**Test database (Task 03).** Integration tests run against a dedicated database, never the development one. `CORE_TEST_DATABASE_URL` (`core_app`), `CORE_TEST_MIGRATION_DATABASE_URL` (`core_migrator`) and `CORE_TEST_ADMIN_DATABASE_URL` (superuser, used only to recreate and bootstrap the test database) name it; locally they are derived from `infrastructure/.env` as `<POSTGRES_DB>_test`. A guard (`backend/tests/testdb.py`) fails the run unless the name ends in `_test`, differs from the development database and all three URLs agree. Each session drops and recreates that database (via the maintenance database `postgres`), runs the bootstrap and `alembic upgrade head`. Migration-cycle tests use a second scratch database, `<name>_migrations_test`.
+
+**Security tests run as `core_app`.** Fixtures assert `current_user` and `session_user` are `core_app` and that it is neither superuser nor BYPASSRLS. Seed data is written by `core_app` inside the right tenant context. Superuser connections are used only for setup and for tests of the bootstrap and of `/readyz` refusing unsafe roles.
+
 ## 2. Must-have tests (MVP)
 
 - **Tenant isolation:** for each org-scoped resource, a user from org B gets `404` for org A's records, in both list and get.
@@ -51,7 +55,7 @@ The database is never mocked in integration tests. Postgres-specific behaviour (
 
 ## 5. CI gates
 
-Every push to `main` that touches `backend/` runs `.github/workflows/backend.yml`: `uv sync --locked`, ruff (lint and format), mypy and pytest, against a PostgreSQL 18.7 service container. In CI, integration tests **fail** rather than skip if the database is unavailable (`CORE_REQUIRE_DB_TESTS=1`). Contract and frontend workflows follow in later tasks. E2E runs on push once it exists (Phase 2). A red `main` is fixed before new feature work.
+Every push to `main` that touches `backend/` runs `.github/workflows/backend.yml`: `uv sync --locked`, ruff (lint and format), mypy and pytest, against a throwaway PostgreSQL 18.7 container whose superuser and role passwords are generated (and masked) per run, so no credential is committed. In CI, integration tests **fail** rather than skip if the database is unavailable (`CORE_REQUIRE_DB_TESTS=1`), and an unsafe test-database configuration always fails. Contract and frontend workflows follow in later tasks. E2E runs on push once it exists (Phase 2). A red `main` is fixed before new feature work.
 
 ## 6. Coverage
 
