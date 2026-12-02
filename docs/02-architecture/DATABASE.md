@@ -1,6 +1,6 @@
 # Database Design
 
-**Owner:** Application workstream · **Status:** Phase 1.0 architecture (revised 2026-12-03). Migration `0001` (Task 03) implements §4.1 and AuditEvent; `0002` (Task 04) adds AuthEvent, AuthThrottle and the invitation token policy. The rest is not migrated yet. **Engine:** PostgreSQL 18 (D-008)
+**Owner:** Application workstream · **Status:** Phase 1.0 architecture (revised 2026-12-03). Migration `0001` (Task 03) implements §4.1 and AuditEvent; `0002` (Task 04) adds AuthEvent, AuthThrottle and the invitation token policy; `0003` (Task 05) implements §4.2–4.4 (D-024). Jobs, inference, review and inventory are not migrated yet. **Engine:** PostgreSQL 18 (D-008)
 
 Decisions: D-008, D-010, D-011, D-015 to D-020. Behaviour over time (state machines, transactions) is in [`DATA_FLOW.md`](DATA_FLOW.md). Roles and RLS are in [`AUTH_AND_ACCESS_CONTROL.md`](AUTH_AND_ACCESS_CONTROL.md) §5.
 
@@ -92,7 +92,7 @@ erDiagram
 
 **Building**: `id, organization_id, project_id, name, address_or_reference, use_type (residential | commercial | industrial | institutional | mixed | other, nullable), storeys (nullable), year_built (nullable), gross_floor_area_m2 (nullable), notes, archived_at`
 
-**PreDemolitionSurvey**: `id, organization_id, building_id, status (draft | in_progress | completed), surveyor_user_id (nullable), surveyor_name, started_on, completed_on, summary`. A survey can move to `completed` only when it has no `draft` inventory items (service rule).
+**PreDemolitionSurvey**: `id, organization_id, building_id, status (draft | in_progress | completed), surveyor_user_id (nullable; composite FK to a membership of the same organisation), surveyor_name, started_on, completed_on, summary`. Project and site are derived through the building. A survey can move to `completed` only when it has no `draft` inventory items (service rule).
 
 ### 4.3 Loads and weighing
 
@@ -110,21 +110,23 @@ erDiagram
 | `declared_material`, `declared_source_activity` | Declared by the sender; `declared_source_activity` is `demolition | construction | renovation | unknown` |
 | `origin_declared_by`, `origin_recorded_by`, `origin_recorded_at` | Who stated the origin, and who recorded it when |
 
-Origin values have value basis `declared`. Supporting documents (challan photos) are `media_asset(kind = document)` on an inspection of the load. Every edit writes an `audit_event` with before and after values. There is **never** a foreign key to another organisation's rows. Controlled linking between organisations is a future `cross_org_link` (§4.7).
+Origin values have value basis `declared`. Supporting documents (challan photos) are `media_asset(kind = document)`, owned by the load or by an inspection of it (D-024). Every edit writes an `audit_event` with before and after values. There is **never** a foreign key to another organisation's rows. Controlled linking between organisations is a future `cross_org_link` (§4.7).
 
-**WeighbridgeRecord** (append-only): `id, organization_id, incoming_load_id, gross_kg, tare_kg, net_kg (generated), measured_at, source (manual | import | integration), supersedes_id (nullable)`. Corrections add a new record that supersedes the old one.
+**WeighbridgeRecord** (append-only): `id, organization_id, incoming_load_id, gross_kg, tare_kg, net_kg, entered_unit (kg | t), ticket_reference, measured_at, source (manual | import | integration), supersedes_id (nullable), correction_reason, recorded_by, created_at`. Either gross and tare are both set and `net_kg = gross_kg − tare_kg`, or only `net_kg` is (a net-only ticket). Values are kg; `entered_unit` is the ticket's unit. A correction adds a new record that supersedes one earlier record of the **same load** (composite FK on `(organization_id, incoming_load_id, supersedes_id)`), at most once, with a required `correction_reason`. The current values of a load are the records nobody supersedes (D-024).
 
 ### 4.4 Inspections and media
 
 **Inspection** (D-015): one inspection session of one subject. It joins both workflows to the same media, AI and review pipeline.
 
-`id, organization_id, context (pre_demolition | incoming_load), pre_demolition_survey_id (nullable), incoming_load_id (nullable), level (text, nullable), zone_or_room (text, nullable), location_note, status (open | closed), created_by, created_at`
+`id, organization_id, context (pre_demolition | incoming_load), pre_demolition_survey_id (nullable), incoming_load_id (nullable), level (text, nullable), zone_or_room (text, nullable), location_note, status (open | completed | void), completed_at, voided_at, void_reason, created_by, created_at, updated_at`
 
 - `CHECK`: exactly one of `pre_demolition_survey_id` and `incoming_load_id` is set, and it matches `context`.
-- Both FKs are composite tenant FKs.
+- Both FKs are composite tenant FKs. `core_app` cannot update the subject or `context` after insert.
+- A survey or load can have many inspections (floors, zones, revisits). Only `open` inspections accept media (D-024).
 
-**MediaAsset**: `id, organization_id, inspection_id, kind (image | video | document), storage_key, original_filename, content_type, byte_size, sha256, width, height, duration_ms, captured_at, gps_lat, gps_lon (only if the org allows GPS), status (pending | uploaded | rejected | deleted), rendition_key, rendition_sha256, rendition_width, rendition_height, thumbnail_key, uploaded_by, created_at`
+**MediaAsset**: `id, organization_id, inspection_id (nullable), incoming_load_id (nullable; documents only), kind (image | video | document), storage_key, original_filename, content_type, byte_size, sha256, width, height, duration_ms, captured_at, gps_lat, gps_lon (only if the org allows GPS), status (pending | uploaded | rejected | deleted), rendition_key, rendition_sha256, rendition_width, rendition_height, thumbnail_key, uploaded_by, created_at`
 
+- **Exactly one owner** (`CHECK num_nonnulls(inspection_id, incoming_load_id) = 1`): photos and videos belong to an inspection; loose load documents (challans, delivery notes) may belong to the load directly. `storage_key` is fixed to `orgs/{organization_id}/media/{id}/original.{ext}` by a CHECK (D-024).
 - The **inference rendition** (upright JPEG, EXIF and GPS stripped; see `FILE_STORAGE_AND_MEDIA.md` §5) and the thumbnail are object keys on the asset, not separate rows.
 - Mask PNGs are not media rows. Their keys live in the prediction payload.
 

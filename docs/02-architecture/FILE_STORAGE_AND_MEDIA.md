@@ -29,7 +29,7 @@ Model-run outputs are written under the **execution** (attempt) that produced th
 
 ## 3. Upload flow
 
-1. The client asks for an upload intent for an **inspection** (`API_CONTRACTS.md` §3.1). The API checks permission, content type and size. It then creates a `media_asset(status=pending)` and a `job(kind=media_pending_expiry, available_at=+24h)`, and returns a presigned `PUT` URL. The URL is signed with the **public** endpoint, with the `Content-Type` included in the signature, and expires in 15 minutes.
+1. The client asks for an upload intent for an **inspection**, or for a document of a **load** (`API_CONTRACTS.md` §3.1; one owner per asset, D-024). The API checks permission, content type and size. It then creates a `media_asset(status=pending)` and a `job(kind=media_pending_expiry, available_at=+24h)`, and returns a presigned `PUT` URL. The URL is signed with the **public** endpoint, with the `Content-Type` included in the signature, and expires in 15 minutes.
 2. The browser uploads directly to storage. Single PUTs are capped at 100 MB in Phase 1.1. Multipart upload through presigned part URLs has passed the local compatibility checks. It will be enabled when large files, or resumable uploads over patchy mobile networks, require it (likely early for the Delhi-NCR pilot; a product decision).
 3. The client calls `complete` with the SHA-256 it computed. The API checks with `HEAD` that the object exists and that its size and type match, then sets `status=uploaded` and queues a `media_rendition` job.
 4. The `media_pending_expiry` job deletes the asset if it is still `pending` when the job runs.
