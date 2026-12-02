@@ -36,6 +36,8 @@ TENANT_TABLES = [
     *DOMAIN_TABLES,
 ]
 GLOBAL_TABLES = ["user", "session", "auth_event", "auth_throttle"]
+# Task 06: tenant tables that also carry core_job_claimer policies (test_jobs_db.py).
+JOB_TABLES = ["job", "job_execution"]
 INSUFFICIENT_PRIVILEGE = "42501"
 FOREIGN_KEY_VIOLATION = "23503"
 CHECK_VIOLATION = "23514"

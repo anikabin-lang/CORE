@@ -25,6 +25,7 @@ from tests.integration.rlskit import (
     GLOBAL_TABLES,
     INSUFFICIENT_PRIVILEGE,
     INVALID_TEXT,
+    JOB_TABLES,
     TENANT_TABLES,
     World,
     create_user,
@@ -453,21 +454,38 @@ async def test_tables_have_rls_enabled_and_forced(app_db: Database) -> None:
         "AND relname <> 'alembic_version'",
     )
     flags = {r.relname: (r.relrowsecurity, r.relforcerowsecurity) for r in rows}
-    assert set(flags) == set(TENANT_TABLES) | set(GLOBAL_TABLES)
-    for table in TENANT_TABLES:
+    assert set(flags) == set(TENANT_TABLES) | set(JOB_TABLES) | set(GLOBAL_TABLES)
+    for table in [*TENANT_TABLES, *JOB_TABLES]:
         assert flags[table] == (True, True), table
     for table in GLOBAL_TABLES:
         assert flags[table] == (False, False), table
 
 
+# The only policies for another role: core_job_claimer on the two queue tables,
+# limited to unfinished rows (the claim function's view; test_jobs_db.py).
+CLAIMER_POLICIES = {
+    ("job", "claimer_select", "SELECT"),
+    ("job", "claimer_update", "UPDATE"),
+    ("job_execution", "claimer_select", "SELECT"),
+    ("job_execution", "claimer_insert", "INSERT"),
+    ("job_execution", "claimer_update", "UPDATE"),
+}
+
+
 async def test_policies_apply_to_core_app_only(app_db: Database) -> None:
     rows = await _rows(
         app_db,
-        "SELECT tablename, policyname, roles FROM pg_catalog.pg_policies WHERE schemaname = 'core'",
+        "SELECT tablename, policyname, cmd, roles FROM pg_catalog.pg_policies "
+        "WHERE schemaname = 'core'",
     )
-    assert {r.tablename for r in rows} == set(TENANT_TABLES)
+    assert {r.tablename for r in rows} == set(TENANT_TABLES) | set(JOB_TABLES)
+    claimer = {(r.tablename, r.policyname, r.cmd) for r in rows if list(r.roles) != [APP_ROLE]}
+    assert claimer == CLAIMER_POLICIES
     for r in rows:
-        assert list(r.roles) == [APP_ROLE], (r.tablename, r.policyname)
+        if (r.tablename, r.policyname, r.cmd) in CLAIMER_POLICIES:
+            assert list(r.roles) == [JOB_CLAIMER_ROLE], (r.tablename, r.policyname)
+    for table in JOB_TABLES:
+        assert (table, "tenant_isolation") in {(r.tablename, r.policyname) for r in rows}
 
 
 async def test_ownership(app_db: Database) -> None:
@@ -536,6 +554,10 @@ EXPECTED_TABLE_PRIVILEGES = {
     "auth_throttle": {"SELECT", "INSERT", "UPDATE", "DELETE"},
     # Task 05: UPDATE is granted per column only (never ownership columns).
     **{t: {"SELECT", "INSERT"} for t in DOMAIN_TABLES},
+    # Task 06: INSERT on job and UPDATE on both are per column; no INSERT on
+    # job_execution (only the claim function starts an execution), no DELETE.
+    "job": {"SELECT"},
+    "job_execution": {"SELECT"},
     "alembic_version": set(),
 }
 ALL_PRIVILEGES = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]
