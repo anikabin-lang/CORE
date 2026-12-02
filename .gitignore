@@ -1,0 +1,41 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Local infrastructure data
+infrastructure/.data/
+
+# AI / data (never commit raw data or weights)
+datasets/raw/
+datasets/processed/
+ml/weights/
+ml/runs/
+*.pt
+*.onnx
+*.ckpt
+*.safetensors
