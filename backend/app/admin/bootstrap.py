@@ -9,9 +9,10 @@ It creates or corrects the three roles from AUTH_AND_ACCESS_CONTROL.md §5.2:
 
 * ``core_migrator``: LOGIN, BYPASSRLS, owns schema ``core``. Alembic only.
 * ``core_app``: LOGIN, no BYPASSRLS, owns nothing. API and worker.
-* ``core_job_claimer``: NOLOGIN, NOINHERIT. Owner of the job claim function,
-  which arrives with the jobs task (Task 06) together with its grants and the
-  ``core_migrator`` membership needed to hand the function over.
+* ``core_job_claimer``: NOLOGIN, NOINHERIT. Owner of the job claim function
+  (migration ``0004``). ``core_migrator`` is its only member, ``WITH INHERIT
+  FALSE, SET TRUE, ADMIN FALSE``: enough to hand the function over (and drop
+  it in a later migration) without ever holding the claimer's privileges.
 
 Role attributes are re-asserted on every run, so a role that drifted (for
 example someone granted ``BYPASSRLS`` to ``core_app``) is corrected. Roles are
@@ -201,6 +202,9 @@ async def bootstrap_database(
                 rotate_password=rotate_passwords,
             )
 
+    async with conn.transaction():
+        await ensure_claimer_membership(conn)
+
     db = _ident(database)
     statements = [
         # Only the two login roles may connect; no temporary tables for anyone.
@@ -221,6 +225,35 @@ async def bootstrap_database(
         for statement in statements:
             await conn.execute(statement)
     return actions
+
+
+async def ensure_claimer_membership(conn: asyncpg.Connection) -> None:
+    """Exactly one member of ``core_job_claimer``: ``core_migrator``, with
+    INHERIT FALSE, SET TRUE, ADMIN FALSE. Any other membership (or the right
+    member with other options) is drift and is revoked first."""
+    claimer, migrator = _ident(JOB_CLAIMER_ROLE), _ident(MIGRATOR_ROLE)
+    rows = await conn.fetch(
+        "SELECT pg_catalog.pg_get_userbyid(m.member) AS member, "
+        "pg_catalog.pg_get_userbyid(m.grantor) AS grantor, m.admin_option, m.inherit_option, "
+        "m.set_option FROM pg_catalog.pg_auth_members m "
+        "WHERE m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = $1)",
+        JOB_CLAIMER_ROLE,
+    )
+    wanted = [r for r in rows if r["member"] == MIGRATOR_ROLE]
+    exact = (
+        len(rows) == 1
+        and len(wanted) == 1
+        and (wanted[0]["admin_option"], wanted[0]["inherit_option"], wanted[0]["set_option"])
+        == (False, False, True)
+    )
+    if exact:
+        return
+    for row in rows:
+        await conn.execute(
+            f"REVOKE {claimer} FROM {_ident(row['member'])} "
+            f"GRANTED BY {_ident(row['grantor'])} CASCADE"
+        )
+    await conn.execute(f"GRANT {claimer} TO {migrator} WITH INHERIT FALSE, SET TRUE, ADMIN FALSE")
 
 
 def _secret(value: SecretStr | None) -> str | None:

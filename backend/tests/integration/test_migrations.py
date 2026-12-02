@@ -62,13 +62,18 @@ _SNAPSHOT_QUERIES = {
     "column_grants": """
         SELECT table_name, column_name, grantee, privilege_type
         FROM information_schema.column_privileges
-        WHERE table_schema = 'core' AND grantee = 'core_app'
-          AND (table_name, privilege_type) NOT IN (
-            SELECT table_name, privilege_type FROM information_schema.role_table_grants
-            WHERE table_schema = 'core' AND grantee = 'core_app')
+        WHERE table_schema = 'core' AND grantee IN ('core_app', 'core_job_claimer')
+          AND (table_name, grantee, privilege_type) NOT IN (
+            SELECT table_name, grantee, privilege_type FROM information_schema.role_table_grants
+            WHERE table_schema = 'core')
         ORDER BY 1, 2, 3, 4""",
     "schema_usage": """
-        SELECT has_schema_privilege('core_app', 'core', 'USAGE') AS app_usage""",
+        SELECT has_schema_privilege('core_app', 'core', 'USAGE') AS app_usage,
+               has_schema_privilege('core_job_claimer', 'core', 'USAGE') AS claimer_usage,
+               has_schema_privilege('core_job_claimer', 'core', 'CREATE') AS claimer_create""",
+    "function_owners": """
+        SELECT p.proname, pg_catalog.pg_get_userbyid(p.proowner), p.prosecdef
+        FROM pg_catalog.pg_proc p WHERE p.pronamespace = 'core'::regnamespace ORDER BY 1""",
     "version": """
         SELECT version_num FROM core.alembic_version""",
 }
@@ -137,7 +142,8 @@ DOMAIN_TABLES = {  # revision 0003
     "inspection",
     "media_asset",
 }
-HEAD = "0003"
+JOB_TABLES = {"job", "job_execution"}  # revision 0004
+HEAD = "0004"
 
 
 def _tables(snap: dict[str, list[tuple[Any, ...]]]) -> set[str]:
@@ -150,14 +156,14 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
 
     empty = snapshot(db)
     assert empty["tables"] == []
-    assert empty["schema_usage"] == [(False,)]
+    assert empty["schema_usage"] == [(False, False, False)]
 
     # Revision 0001 alone.
     command.upgrade(cfg, "0001")
     at_0001 = snapshot(db)
     assert _tables(at_0001) == IDENTITY_TABLES | {"alembic_version"}
     assert at_0001["version"] == [("0001",)]
-    assert at_0001["schema_usage"] == [(True,)]
+    assert at_0001["schema_usage"] == [(True, False, False)]
     assert {row[0] for row in at_0001["policies"]} == IDENTITY_TABLES - {"user", "session"}
     assert {row[0] for row in at_0001["functions"]} == {
         "current_org_id",
@@ -172,17 +178,38 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     assert ("invitation", "invitation_by_token") in {(r[0], r[1]) for r in at_0002["policies"]}
     assert "current_invitation_token_hash" in {row[0] for row in at_0002["functions"]}
 
-    # Head.
+    # Revision 0003.
+    command.upgrade(cfg, "0003")
+    at_0003 = snapshot(db)
+    assert _tables(at_0003) == IDENTITY_TABLES | AUTH_TABLES | DOMAIN_TABLES | {"alembic_version"}
+    assert {row[0] for row in at_0003["policies"]} >= DOMAIN_TABLES
+    assert "media_asset_requires_open_inspection" in {row[0] for row in at_0003["functions"]}
+    assert at_0003["triggers"]
+    assert at_0003["indexes"]
+
+    # Head (0004): the job queue and the claim function.
     command.upgrade(cfg, "head")
     first = snapshot(db)
-    assert _tables(first) == IDENTITY_TABLES | AUTH_TABLES | DOMAIN_TABLES | {"alembic_version"}
+    assert _tables(first) == (
+        IDENTITY_TABLES | AUTH_TABLES | DOMAIN_TABLES | JOB_TABLES | {"alembic_version"}
+    )
     assert first["version"] == [(HEAD,)]
-    assert {row[0] for row in first["policies"]} >= DOMAIN_TABLES
-    assert "media_asset_requires_open_inspection" in {row[0] for row in first["functions"]}
-    assert first["triggers"]
-    assert first["indexes"]
+    # The claimer can use the schema but not create in it once the migration is done.
+    assert first["schema_usage"] == [(True, True, False)]
+    owners = {name: (owner, definer) for name, owner, definer in first["function_owners"]}
+    assert owners["claim_next_job"] == (JOB_CLAIMER_ROLE, True)
+    assert {n for n, (o, _) in owners.items() if o == JOB_CLAIMER_ROLE} == {"claim_next_job"}
+    assert not any(definer for n, (_, definer) in owners.items() if n != "claim_next_job")
+    # Nothing in the schema but that function belongs to the claimer.
+    assert {row[4] for row in first["tables"]} == {MIGRATOR_ROLE}
+    acl = {row[0]: row[2] for row in first["functions"]}
+    assert sorted(acl["claim_next_job"]) == sorted(
+        [f"{APP_ROLE}=X/{JOB_CLAIMER_ROLE}", f"{JOB_CLAIMER_ROLE}=X/{JOB_CLAIMER_ROLE}"]
+    )
 
     # Downgrade one revision at a time: exactly the earlier catalogs again.
+    command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0003
     command.downgrade(cfg, "-1")
     assert snapshot(db) == at_0002
     command.downgrade(cfg, "-1")
@@ -195,7 +222,7 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     for key in ("policies", "functions", "triggers", "table_grants", "column_grants"):
         assert down[key] == [], key
     assert [i for i in down["indexes"] if i[0] != "alembic_version_pkc"] == []
-    assert down["schema_usage"] == [(False,)]
+    assert down["schema_usage"] == [(False, False, False)]
     assert down["version"] == []
     # Roles and the schema belong to the bootstrap and survive a downgrade.
     assert asyncio.run(_roles(db)) == EXPECTED_ROLES
@@ -244,6 +271,48 @@ def test_bootstrap_is_idempotent_and_corrects_drift(migration_test_database: Tes
     # The passwords it set (as SCRAM verifiers) work: both login roles can connect.
     for url in (db.app_url, db.migrator_url):
         assert asyncio.run(_current_user(url)) == url.username
+
+
+async def _claimer_members(db: TestDatabase) -> list[tuple[str, bool, bool, bool]]:
+    conn = await _connect(db.migrator_url)
+    try:
+        rows = await conn.fetch(
+            "SELECT pg_catalog.pg_get_userbyid(member) AS member, admin_option, "
+            "inherit_option, set_option FROM pg_catalog.pg_auth_members "
+            "WHERE roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = $1) "
+            "ORDER BY 1",
+            JOB_CLAIMER_ROLE,
+        )
+        return [tuple(r) for r in rows]
+    finally:
+        await conn.close()
+
+
+# core_migrator may SET ROLE core_job_claimer (to hand over and drop the claim
+# function) but never inherits its privileges; nobody else is a member.
+EXPECTED_CLAIMER_MEMBERS = [(MIGRATOR_ROLE, False, False, True)]
+
+
+@pytest.mark.parametrize(
+    "drift",
+    [
+        f'GRANT "{JOB_CLAIMER_ROLE}" TO "{APP_ROLE}"',
+        f'REVOKE "{JOB_CLAIMER_ROLE}" FROM "{MIGRATOR_ROLE}"',
+        f'GRANT "{JOB_CLAIMER_ROLE}" TO "{MIGRATOR_ROLE}" WITH INHERIT TRUE',
+        f'GRANT "{JOB_CLAIMER_ROLE}" TO "{MIGRATOR_ROLE}" WITH ADMIN TRUE',
+    ],
+)
+def test_bootstrap_sets_exactly_one_claimer_membership(
+    migration_test_database: TestDatabase, drift: str
+) -> None:
+    db = migration_test_database
+    assert asyncio.run(_claimer_members(db)) == EXPECTED_CLAIMER_MEMBERS
+    try:
+        asyncio.run(_bootstrap_again(db, drift=drift))
+        corrected = asyncio.run(_claimer_members(db))
+    finally:
+        asyncio.run(_bootstrap_again(db))
+    assert corrected == EXPECTED_CLAIMER_MEMBERS
 
 
 async def _current_user(url: Any) -> str:
