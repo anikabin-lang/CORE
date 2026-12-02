@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Backend unit | `backend/tests/unit/` | pytest | Services with fakes, permission mapping, schema validation, mock adapter determinism |
 | Infrastructure | `infrastructure/scripts/check-local-env.sh` | POSIX sh + boto3 | PostgreSQL 18, S3 compatibility (presign, CORS, multipart, internal/public endpoints), image architectures |
-| Backend integration | `backend/tests/integration/` | pytest + real Postgres 18 + S3 (Compose or CI service) | Repositories, migrations, API endpoints through `httpx.AsyncClient`, worker job lifecycle |
+| Backend integration | `backend/tests/integration/` | pytest + real Postgres 18 + S3 (Compose or CI service) | Repositories, migrations, API endpoints through FastAPI's `TestClient` (Starlette 1.10 uses `httpx2` as its transport; `httpx` with TestClient is deprecated), worker job lifecycle |
 | Frontend unit/component | `frontend/src/**/*.test.tsx` | Vitest + Testing Library + MSW | Forms, tables, overlay coordinate maths, review interactions |
 | Contract | `tests/contract/` | pytest + jsonschema | `contracts/inference/v1/examples/*` validate against the schemas; backend normalisation accepts every example; OpenAPI snapshot diff |
 | End-to-end | `tests/e2e/` | Playwright | Key journeys against the Compose stack with the mock adapter |
