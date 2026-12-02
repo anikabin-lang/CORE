@@ -1,22 +1,36 @@
-"""Integration tests against a real PostgreSQL 18.
+"""Integration tests against a real, dedicated PostgreSQL 18 **test** database.
 
-Connection settings come from the same place as the app: ``DATABASE_URL``, or
-the ``POSTGRES_*`` values in ``infrastructure/.env`` (start the Compose stack
-first). Without a reachable database these tests are skipped locally, but they
-**fail** in CI (``CI=true``) or when ``CORE_REQUIRE_DB_TESTS=1``, so a green CI
-run always includes them.
+Once per session the guarded test database (see ``tests/testdb.py``) is
+dropped, recreated, bootstrapped and migrated to ``head`` as ``core_migrator``.
+Tests then connect as ``core_app``, the role the API uses; the ``app_db``
+fixtures verify that identity before any test runs.
+
+Without a reachable database these tests are skipped locally, but they
+**fail** in CI (``CI=true``) or when ``CORE_REQUIRE_DB_TESTS=1``. An unsafe
+test configuration always fails, never skips.
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import AsyncIterator
 
 import pytest
-from sqlalchemy.engine import URL
+from alembic import command
+from sqlalchemy import text
 
-from app.core.config import load_settings
+from app.core.config import APP_ROLE, Settings, load_admin_settings, load_settings
 from app.core.db import Database
+from tests.testdb import (
+    TestDatabase,
+    TestDatabaseNotConfiguredError,
+    UnsafeTestDatabaseError,
+    alembic_config,
+    check_test_database,
+    recreate_and_bootstrap,
+    resolve_test_database,
+)
 
 
 def _db_tests_required() -> bool:
@@ -31,23 +45,79 @@ def _unavailable(reason: str) -> None:
     pytest.skip(f"PostgreSQL not available ({reason}); start infrastructure/ Compose stack")
 
 
-@pytest.fixture
-def database_url() -> URL:
-    url = load_settings().database
-    if url is None:
-        _unavailable("no DATABASE_URL or POSTGRES_PASSWORD configured")
-    assert url is not None
-    return url
+@pytest.fixture(scope="session")
+def dev_settings() -> Settings:
+    """The development settings, used only so the guard can refuse them."""
+    return load_settings()
 
 
-@pytest.fixture
-async def single_connection_db(database_url: URL) -> AsyncIterator[Database]:
-    """A pool of exactly one connection, so consecutive sessions reuse it."""
-    db = Database(database_url, pool_size=1, max_overflow=0, application_name="core-tests")
+@pytest.fixture(scope="session")
+def test_database_config(dev_settings: Settings) -> TestDatabase:
     try:
-        await db.ping()
-    except Exception as exc:
-        await db.dispose()
+        test_db = resolve_test_database(os.environ, dev_settings, load_admin_settings())
+        check_test_database(test_db, dev_settings)
+    except UnsafeTestDatabaseError as exc:
+        pytest.fail(f"unsafe test database configuration: {exc}")
+    except TestDatabaseNotConfiguredError as exc:
+        _unavailable(str(exc))
+    return test_db
+
+
+@pytest.fixture(scope="session")
+def test_database(test_database_config: TestDatabase, dev_settings: Settings) -> TestDatabase:
+    """The test database, freshly recreated, bootstrapped and migrated to head."""
+    try:
+        asyncio.run(recreate_and_bootstrap(test_database_config, dev_settings))
+    except (OSError, TimeoutError) as exc:
         _unavailable(f"{type(exc).__name__}: cannot connect")
+    command.upgrade(alembic_config(test_database_config.migrator_url), "head")
+    return test_database_config
+
+
+async def assert_connected_as_core_app(db: Database) -> None:
+    """Fail unless ``db`` is the restricted application role (never a bypass)."""
+    async with db.engine.connect() as conn:
+        row = (
+            await conn.execute(
+                text(
+                    "SELECT current_user, session_user, r.rolsuper, r.rolbypassrls "
+                    "FROM pg_catalog.pg_roles r WHERE r.rolname = current_user"
+                )
+            )
+        ).one()
+    assert row.current_user == APP_ROLE
+    assert row.session_user == APP_ROLE
+    assert row.rolsuper is False
+    assert row.rolbypassrls is False
+
+
+@pytest.fixture
+async def app_db(test_database: TestDatabase) -> AsyncIterator[Database]:
+    """A small pool connected as ``core_app`` to the test database."""
+    db = Database(test_database.app_url, pool_size=2, max_overflow=0, application_name="core-tests")
+    await assert_connected_as_core_app(db)
     yield db
     await db.dispose()
+
+
+@pytest.fixture
+async def single_connection_db(test_database: TestDatabase) -> AsyncIterator[Database]:
+    """``core_app`` with a pool of exactly one connection, so sessions reuse it."""
+    db = Database(test_database.app_url, pool_size=1, max_overflow=0, application_name="core-tests")
+    await assert_connected_as_core_app(db)
+    yield db
+    await db.dispose()
+
+
+@pytest.fixture
+def migration_test_database(
+    test_database_config: TestDatabase, dev_settings: Settings
+) -> TestDatabase:
+    """A second, empty (bootstrapped, unmigrated) database for migration tests."""
+    base = test_database_config.name.removesuffix("_test")
+    scratch = test_database_config.with_database(f"{base}_migrations_test")
+    try:
+        asyncio.run(recreate_and_bootstrap(scratch, dev_settings))
+    except (OSError, TimeoutError) as exc:
+        _unavailable(f"{type(exc).__name__}: cannot connect")
+    return scratch

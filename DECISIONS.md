@@ -95,6 +95,7 @@ Every tenant-owned row has `organization_id`. Access is granted through `Members
   | `core_job_claimer` | no | no (owns only the claim function) | no | Nobody directly. It owns the claim function and has narrow privileges on `job` and `job_execution` only |
 
 - The claim function has a fixed `search_path` (`pg_catalog, pg_temp`), schema-qualified objects, `EXECUTE` revoked from `PUBLIC` and granted to `core_app` only.
+- Implementation note (Task 03): the three roles exist with these attributes. `core_job_claimer`'s schema and table grants, and `core_migrator`'s membership of it, are added with the claim function in Task 06.
 
 Details: `AUTH_AND_ACCESS_CONTROL.md` §5.
 

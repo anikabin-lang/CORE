@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-03 · **Current phase:** Phase 1.1 (application walking skeleton), Tasks 01–02 done. Phase 1.0 is recorded, with shared items pending Krish.
+**Last updated:** 2026-12-03 · **Current phase:** Phase 1.1 (application walking skeleton), Tasks 01–03 done. Phase 1.0 is recorded, with shared items pending Krish.
 
 ## Done (published to `origin/main`)
 - **Phase 0A (shared foundation)** and **Phase 0B (application foundation):** see [`docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md`](docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md).
@@ -13,6 +13,7 @@
   - `infrastructure/scripts/check-local-env.sh`. All essential checks pass natively on macOS/ARM64.
 
 - **Phase 1.1 Task 02 (backend skeleton):** FastAPI app factory, settings, async SQLAlchemy engine, `tenant_session` (transaction-local tenant context, verified against PostgreSQL 18), JSON logging with request IDs, RFC 9457 errors, `/healthz` and `/readyz`, ruff/mypy/pytest, and the `backend` GitHub Actions workflow.
+- **Phase 1.1 Task 03 (identity database, roles, RLS):** bootstrap for the `core_migrator`, `core_app` and `core_job_claimer` roles (`python -m app.admin.bootstrap`); Alembic in `database/`; migration `0001` with organization, user, session, membership, invitation, audit_event and idempotency_key; forced RLS on tenant tables; composite tenant keys; minimal `core_app` grants; append-only audit. Tested as `core_app` on a dedicated test database; `/readyz` refuses roles that bypass RLS.
 
 ## Pending Krish
 - **Windows/AMD64 native run** of `check-local-env.sh` ([`docs/04-development/LOCAL_SETUP.md`](docs/04-development/LOCAL_SETUP.md) §7).
@@ -28,7 +29,7 @@
 - Product and pilot questions in `CONTEXT.md`: pilot customer type; obligations under the C&D Rules 2025 and the DPDP Act; GPS and photo privacy; training consent; data residency; component categories; resumable uploads; Hindi UI.
 
 ## Next
-- Phase 1.1 Task 03: roles, identity tables, audit_event, idempotency_key and RLS (`ROADMAP.md`).
+- Phase 1.1 Task 04: authentication (sessions, CSRF, Argon2id, permissions, `/me`) (`ROADMAP.md`).
 
 ## Application code
-Local infrastructure (Task 01) and the backend skeleton (Task 02). No migrations, domain models, auth, worker, frontend or inference code yet.
+Local infrastructure (Task 01), the backend skeleton (Task 02) and the identity schema with roles and RLS (Task 03). No auth endpoints, business entities, worker, frontend or inference code yet.

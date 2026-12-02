@@ -74,6 +74,8 @@ Tenant isolation has three layers, each of which would stop a cross-tenant leak 
 
 All three roles are `NOSUPERUSER NOCREATEDB NOCREATEROLE`. `core_job_claimer` is also `NOINHERIT`. `core_migrator` is granted membership of `core_job_claimer` only so that it can `ALTER FUNCTION … OWNER TO core_job_claimer` in migrations.
 
+**Implemented in Task 03:** the bootstrap (`python -m app.admin.bootstrap`, run as the PostgreSQL superuser, idempotent) creates the three roles and re-asserts their attributes on every run, sets the login passwords as SCRAM-SHA-256 verifiers computed client-side, revokes `CONNECT`/`TEMP` on the database from `PUBLIC` (granting `CONNECT` to `core_app` and `core_migrator`), revokes `CREATE` on `public`, creates schema `core` owned by `core_migrator` with nothing granted to `PUBLIC`, and removes `PUBLIC`'s default `EXECUTE` on functions `core_migrator` creates. Migration `0001` grants `USAGE` on `core` to `core_app`. **Deferred to Task 06** (they have no purpose before the claim function exists): `USAGE` for `core_job_claimer`, its table grants, and `core_migrator`'s membership of it (to be granted `WITH INHERIT FALSE, SET TRUE`). Alembic refuses to run as a superuser or as `core_app`, and `/readyz` returns `503 database_role_unsafe` if the API's role is a superuser, has `BYPASSRLS` or owns objects in `core`.
+
 **FORCE ROW LEVEL SECURITY and BYPASSRLS:**
 
 - Every tenant table has `ENABLE ROW LEVEL SECURITY` **and** `FORCE ROW LEVEL SECURITY`. FORCE means that **owning a table never implies bypassing its policies**. The only bypass anywhere is the explicit `BYPASSRLS` attribute of `core_migrator`, a single, auditable role that no runtime process uses.
@@ -92,7 +94,9 @@ CREATE POLICY tenant_isolation ON core.<table> TO core_app
 
 - `tenant_session(ctx)` opens a transaction and runs `SELECT set_config('app.org_id', :org_id, true)` first. The third argument `true` makes the setting **transaction-local**. It disappears at commit or rollback, so a pooled connection can never carry one tenant's context into the next transaction, with or without a pooler in transaction mode.
 - **Fail closed:** if `app.org_id` is unset or empty, the policy compares with `NULL` and the query returns **no rows**.
-- `membership` additionally allows `user_id = NULLIF(current_setting('app.user_id', true), '')::uuid`, so `/me` can list a user's organisations.
+- `membership` additionally allows `user_id = NULLIF(current_setting('app.user_id', true), '')::uuid` for `SELECT` only, so `/me` can list a user's organisations. Inserts and updates stay tenant-only.
+- `organization` is keyed on `id`: a row is visible when it is the current tenant or the current user has an **active** membership in it. Inserts and updates require `id` to be the current tenant.
+- Migration `0001` wraps both settings in `core.current_org_id()` and `core.current_user_id()` (SQL functions, `STABLE`, inlined by the planner); a malformed value raises an error rather than matching rows.
 - `user` and `session` are global tables without tenant RLS. They are reached only by the authentication code.
 
 ### 5.4 Claiming jobs across organisations

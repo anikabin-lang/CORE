@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "database/**"
       - ".github/workflows/backend.yml"
   pull_request:
     paths:
       - "backend/**"
+      - "database/**"
       - ".github/workflows/backend.yml"
   workflow_dispatch:
 
@@ -28,26 +30,9 @@ jobs:
       run:
         working-directory: backend
 
-    services:
-      postgres:
-        image: postgres:18.7
-        env:
-          POSTGRES_DB: core
-          POSTGRES_USER: core
-          # CI-only throwaway database with no password; nothing secret here.
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U core -d core"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-
     env:
       APP_ENV: test
-      DATABASE_URL: postgresql+asyncpg://core@localhost:5432/core
-      # Integration tests fail (never skip) when the database is missing.
+      # Integration and security tests fail (never skip) without PostgreSQL.
       CORE_REQUIRE_DB_TESTS: "1"
 
     steps:
@@ -61,6 +46,34 @@ jobs:
           python-version: "3.14"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
+
+      # PostgreSQL is started here rather than as a service container so that its
+      # superuser password can be generated per run: no credential is committed.
+      # The three CORE_TEST_* URLs name a dedicated core_test database; the test
+      # guard refuses anything else.
+      - name: Start PostgreSQL 18.7 (isolated, throwaway credentials)
+        run: |
+          set -eu
+          admin_pw="$(openssl rand -hex 24)"
+          app_pw="$(openssl rand -hex 24)"
+          migrator_pw="$(openssl rand -hex 24)"
+          echo "::add-mask::${admin_pw}"
+          echo "::add-mask::${app_pw}"
+          echo "::add-mask::${migrator_pw}"
+          docker run -d --name core-ci-postgres -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=core -e POSTGRES_DB=core -e POSTGRES_PASSWORD="${admin_pw}" \
+            postgres:18.7 >/dev/null
+          for _ in $(seq 1 60); do
+            if docker exec core-ci-postgres pg_isready -h 127.0.0.1 -U core -d core -q; then break; fi
+            sleep 1
+          done
+          docker exec core-ci-postgres pg_isready -h 127.0.0.1 -U core -d core
+          base="postgresql+asyncpg://%s:%s@127.0.0.1:5432/core_test"
+          {
+            printf 'CORE_TEST_ADMIN_DATABASE_URL=%s\n' "$(printf "$base" core "$admin_pw")"
+            printf 'CORE_TEST_MIGRATION_DATABASE_URL=%s\n' "$(printf "$base" core_migrator "$migrator_pw")"
+            printf 'CORE_TEST_DATABASE_URL=%s\n' "$(printf "$base" core_app "$app_pw")"
+          } >> "$GITHUB_ENV"
 
       - name: Install dependencies (locked)
         run: uv sync --locked

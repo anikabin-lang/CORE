@@ -37,7 +37,9 @@ git config pull.rebase true
 cp infrastructure/.env.example infrastructure/.env
 ```
 
-Fill in the blank values in `infrastructure/.env`: `POSTGRES_PASSWORD`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. They are local-only random strings, for example from `python3 -c "import secrets; print(secrets.token_hex(16))"`. `.env` is git-ignored. Never commit it.
+Fill in the blank values in `infrastructure/.env`: `POSTGRES_PASSWORD`, `CORE_APP_PASSWORD`, `CORE_MIGRATOR_PASSWORD`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. They are local-only random strings, for example from `python3 -c "import secrets; print(secrets.token_hex(16))"`. `.env` is git-ignored. Never commit it.
+
+**Existing clones:** if your `.env` was created before Task 03, add `CORE_APP_PASSWORD` and `CORE_MIGRATOR_PASSWORD` (random strings), then run the bootstrap and `alembic upgrade head` (§5). Without them the API reports `database_not_configured` and local integration tests are skipped.
 
 If port 5432 or 8333 is already used on your machine, change `POSTGRES_PORT` or `S3_PORT` in `.env`. If you change `S3_PORT`, also change `S3_ENDPOINT_URL` and `S3_PUBLIC_ENDPOINT_URL`.
 
@@ -81,17 +83,24 @@ The browser part is simulated with HTTP requests that carry `Origin` headers. A 
 ```bash
 cd backend
 uv sync                              # Python 3.14 + locked dependencies
-uv run python -m app                 # API on http://127.0.0.1:8000
+
+# database roles and schema (superuser, once; safe to re-run), then migrations (core_migrator)
+uv run python -m app.admin.bootstrap
+uv run alembic -c ../database/alembic.ini upgrade head
+
+uv run python -m app                 # API on http://127.0.0.1:8000, connects as core_app
 curl http://127.0.0.1:8000/healthz   # {"status":"ok"}
-curl http://127.0.0.1:8000/readyz    # {"status":"ready",...} when PostgreSQL is up
+curl http://127.0.0.1:8000/readyz    # {"status":"ready",...}; 503 if the role could bypass RLS
 
 # checks, as in CI
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
 
-The backend reads the PostgreSQL settings from `infrastructure/.env`, so no second copy of the password is needed. See `backend/README.md`.
+The backend reads the PostgreSQL settings from `infrastructure/.env`, so no second copy of any password is needed. Three identities are used: the Compose superuser (`POSTGRES_USER`) only for the bootstrap, `core_migrator` for Alembic, and `core_app` for the API. See `backend/README.md`.
 
-Later Phase 1.1 tasks add `alembic upgrade head` (Task 03), the seed, the worker (`python -m app.worker`, Task 06) and the frontend (`pnpm install`, `pnpm gen:api`, `pnpm dev` on http://localhost:5173 proxying `/api` → `:8000`, Task 10).
+Integration tests use a separate database, `<POSTGRES_DB>_test` (`core_test`), which they drop and recreate on every run; they never touch `core`. Roles are cluster-wide, so the test database shares `core_app`/`core_migrator` with the development database, and the test bootstrap re-applies their passwords from `.env`.
+
+Later Phase 1.1 tasks add the seed, the worker (`python -m app.worker`, Task 06) and the frontend (`pnpm install`, `pnpm gen:api`, `pnpm dev` on http://localhost:5173 proxying `/api` → `:8000`, Task 10).
 
 ## 6. Connecting to a real inference service (optional, Phase 2)
 
@@ -114,7 +123,8 @@ The Windows/AMD64 result is still **pending**. Please run the following once and
    cd /c/path/to/CORE            # your clone
    git pull --rebase
    cp infrastructure/.env.example infrastructure/.env
-   # edit infrastructure/.env: fill POSTGRES_PASSWORD, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
+   # edit infrastructure/.env: fill POSTGRES_PASSWORD, CORE_APP_PASSWORD, CORE_MIGRATOR_PASSWORD,
+   #   S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
    # (any random strings; e.g. python -c "import secrets; print(secrets.token_hex(16))")
    sh infrastructure/scripts/check-local-env.sh 2>&1 | tee check-local-env-windows.log
    ```
