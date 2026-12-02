@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-03 · **Current phase:** Phase 1.1 (application walking skeleton), Task 01 done. Phase 1.0 is recorded, with shared items pending Anika.
+**Last updated:** 2026-12-03 · **Current phase:** Phase 1.1 (application walking skeleton), Tasks 01–02 done. Phase 1.0 is recorded, with shared items pending Anika.
 
 ## Done (published to `origin/main`)
 - **Phase 0A (shared foundation)** and **Phase 0B (application foundation):** see [`docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md`](docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md).
@@ -11,6 +11,8 @@
   - `infrastructure/docker-compose.yml` (PostgreSQL 18.7, SeaweedFS 4.56, bucket/CORS init);
   - `.env.example`;
   - `infrastructure/scripts/check-local-env.sh`. All essential checks pass natively on macOS/ARM64.
+
+- **Phase 1.1 Task 02 (backend skeleton):** FastAPI app factory, settings, async SQLAlchemy engine, `tenant_session` (transaction-local tenant context, verified against PostgreSQL 18), JSON logging with request IDs, RFC 9457 errors, `/healthz` and `/readyz`, ruff/mypy/pytest, and the `backend` GitHub Actions workflow.
 
 ## Pending Anika
 - **Windows/AMD64 native run** of `check-local-env.sh` ([`docs/04-development/LOCAL_SETUP.md`](docs/04-development/LOCAL_SETUP.md) §7).
@@ -26,7 +28,7 @@
 - Product and pilot questions in `CONTEXT.md`: pilot customer type; obligations under the C&D Rules 2025 and the DPDP Act; GPS and photo privacy; training consent; data residency; component categories; resumable uploads; Hindi UI.
 
 ## Next
-- Phase 1.1 Task 02: backend skeleton and CI (`ROADMAP.md`).
+- Phase 1.1 Task 03: roles, identity tables, audit_event, idempotency_key and RLS (`ROADMAP.md`).
 
 ## Application code
-Local infrastructure only (Task 01). No backend, frontend, migrations or inference code yet.
+Local infrastructure (Task 01) and the backend skeleton (Task 02). No migrations, domain models, auth, worker, frontend or inference code yet.

@@ -6,7 +6,7 @@ CORE helps construction, demolition and material-recovery teams find out what re
 
 AI inspection, meaning detection, segmentation and material-composition estimates from photos and video, is a core capability. People always review the AI output, and the platform keeps both the prediction and the human decision.
 
-> **Status:** Phase 1.1 (walking skeleton), Task 01 done: local infrastructure (PostgreSQL 18 + SeaweedFS). No backend or frontend code yet. See [`STATUS.md`](STATUS.md).
+> **Status:** Phase 1.1 (walking skeleton), Tasks 01–02 done: local infrastructure (PostgreSQL 18 + SeaweedFS) and the backend skeleton. No domain models, migrations or frontend yet. See [`STATUS.md`](STATUS.md).
 
 ## Start here
 
