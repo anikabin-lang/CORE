@@ -16,6 +16,6 @@ Rules:
 
 - Both workstreams generate code from these files. Never hand-copy the shapes.
 - A minor version adds optional fields only. A major version (`v2/`) is for breaking changes.
-- Any change needs a `DECISIONS.md` entry and a `shared change:` commit message.
+- These schemas are an evolving shared reference. Either workstream can change them; record the change in `DECISIONS.md` and use a `shared change:` commit message.
 
 Draft shape and rationale: [`docs/02-architecture/API_CONTRACTS.md`](../docs/02-architecture/API_CONTRACTS.md) §4.

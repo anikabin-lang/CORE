@@ -1,6 +1,6 @@
 # Decision Log
 
-Newest decisions go at the bottom. A decision is **Accepted** once both workstreams agree. Until then it is **Proposed** and can be changed freely.
+Newest decisions go at the bottom. **Accepted** entries describe current practice. **Proposed** entries are the working default: either workstream can revise one by updating its entry, with no separate approval step.
 
 Format: `D-NNN — Title` · status · owner · date, then context, decision and consequences.
 

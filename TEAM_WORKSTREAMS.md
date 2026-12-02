@@ -14,7 +14,7 @@ The two workstreams meet at the **inference contract** in `contracts/inference/`
 
 - The AI workstream owns the material taxonomy, model internals and the inference service implementation.
 - The application workstream owns jobs, storage, persistence, review workflow and UI.
-- Both own the request and result schemas. Changing them is a **shared change**: update the schema and its version, and note it in `DECISIONS.md`.
+- Both own the request and result schemas. They are an **evolving shared reference**: either workstream can change them by updating the schema and its version and noting the change in `DECISIONS.md`.
 
 See [`docs/02-architecture/API_CONTRACTS.md`](docs/02-architecture/API_CONTRACTS.md) §4.
 
