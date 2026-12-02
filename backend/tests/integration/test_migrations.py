@@ -127,7 +127,17 @@ EXPECTED_ROLES = {
 
 
 AUTH_TABLES = {"auth_event", "auth_throttle"}  # revision 0002
-HEAD = "0002"
+DOMAIN_TABLES = {  # revision 0003
+    "site",
+    "project",
+    "building",
+    "pre_demolition_survey",
+    "incoming_load",
+    "weighbridge_record",
+    "inspection",
+    "media_asset",
+}
+HEAD = "0003"
 
 
 def _tables(snap: dict[str, list[tuple[Any, ...]]]) -> set[str]:
@@ -155,17 +165,26 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
         "reject_append_only_change",
     }
 
+    # Revision 0002.
+    command.upgrade(cfg, "0002")
+    at_0002 = snapshot(db)
+    assert _tables(at_0002) == IDENTITY_TABLES | AUTH_TABLES | {"alembic_version"}
+    assert ("invitation", "invitation_by_token") in {(r[0], r[1]) for r in at_0002["policies"]}
+    assert "current_invitation_token_hash" in {row[0] for row in at_0002["functions"]}
+
     # Head.
     command.upgrade(cfg, "head")
     first = snapshot(db)
-    assert _tables(first) == IDENTITY_TABLES | AUTH_TABLES | {"alembic_version"}
+    assert _tables(first) == IDENTITY_TABLES | AUTH_TABLES | DOMAIN_TABLES | {"alembic_version"}
     assert first["version"] == [(HEAD,)]
-    assert ("invitation", "invitation_by_token") in {(r[0], r[1]) for r in first["policies"]}
-    assert "current_invitation_token_hash" in {row[0] for row in first["functions"]}
+    assert {row[0] for row in first["policies"]} >= DOMAIN_TABLES
+    assert "media_asset_requires_open_inspection" in {row[0] for row in first["functions"]}
     assert first["triggers"]
     assert first["indexes"]
 
-    # Downgrade one revision: exactly the 0001 catalog again.
+    # Downgrade one revision at a time: exactly the earlier catalogs again.
+    command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0002
     command.downgrade(cfg, "-1")
     assert snapshot(db) == at_0001
 
