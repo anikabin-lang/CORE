@@ -21,7 +21,7 @@ Final application architecture: inspection-centred data model; job, execution, c
 | Task | Scope | Exit check |
 |---|---|---|
 | 01 ✅ | Compose: PostgreSQL 18, SeaweedFS, bucket/CORS init, `.env.example`, S3 compatibility checks | Checks pass natively on macOS/ARM64 ✅ and on Windows/AMD64 (pending Krish) |
-| 02 | Backend skeleton: uv project, app factory, config, logging, `/healthz`, `tenant_session`, problem+json errors; CI (ruff, mypy, pytest) | CI green on `main` |
+| 02 ✅ | Backend skeleton: uv project, app factory, config, logging, `/healthz`, `tenant_session`, problem+json errors; CI (ruff, mypy, pytest) | CI green on `main` |
 | 03 | Migration 1: roles, identity tables, audit_event, idempotency_key, RLS helpers | RLS fail-closed and cross-tenant tests; upgrade/downgrade/upgrade |
 | 04 | Auth: sessions, CSRF, Argon2, permissions, `/me` | Role × action matrix tests |
 | 05 | Migration 2: site, project, building, survey, incoming_load (with origin), weighbridge_record, inspection, media_asset + CRUD | Cross-org FK rejected; 404 tests per endpoint |

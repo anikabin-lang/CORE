@@ -51,7 +51,7 @@ The database is never mocked in integration tests. Postgres-specific behaviour (
 
 ## 5. CI gates
 
-Every push to `main` runs lint, type-check, unit, integration and contract tests. E2E runs on push once it exists (Phase 2). A red `main` is fixed before new feature work.
+Every push to `main` that touches `backend/` runs `.github/workflows/backend.yml`: `uv sync --locked`, ruff (lint and format), mypy and pytest, against a PostgreSQL 18.7 service container. In CI, integration tests **fail** rather than skip if the database is unavailable (`CORE_REQUIRE_DB_TESTS=1`). Contract and frontend workflows follow in later tasks. E2E runs on push once it exists (Phase 2). A red `main` is fixed before new feature work.
 
 ## 6. Coverage
 

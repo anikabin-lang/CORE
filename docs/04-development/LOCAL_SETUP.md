@@ -1,6 +1,6 @@
 # Local Setup
 
-**Owner:** Application workstream · **Status:** Phase 1.1. The infrastructure part (§4) works now (Task 01). The backend and frontend commands (§5) become runnable in later Phase 1.1 tasks.
+**Owner:** Application workstream · **Status:** Phase 1.1. Infrastructure (§4, Task 01) and the backend skeleton (§5, Task 02) work now. Migrations, seed data, the worker and the frontend come in later Phase 1.1 tasks.
 
 Targets: **macOS on Apple Silicon** (Anika) and **Windows 11 with Docker Desktop + Git Bash** (Krish, §7).
 
@@ -14,7 +14,7 @@ Versions were checked against the official release pages on 2026-12-03 (D-006 to
 | Git | ≥ 2.40 | `brew install git` |
 | Docker runtime | Docker Desktop (Compose v2) **or** OrbStack | Docker Desktop, or `brew install --cask orbstack` |
 | uv | current | `brew install uv` |
-| Python | 3.14 (managed by uv) | `uv python install 3.14` |
+| Python | 3.14 (uv uses an installed 3.14 or downloads one) | `uv python install 3.14` |
 | Node.js | 24 LTS | `brew install fnm` then `fnm install 24` (the repo will pin it with `.nvmrc`) |
 | pnpm | 12.x | `corepack enable`, then use the version in `package.json#packageManager` (Node 24 still bundles corepack) |
 | PostgreSQL client (optional) | 18 | `brew install libpq` (for `psql`) |
@@ -76,23 +76,22 @@ docker compose -f infrastructure/docker-compose.yml down -v     # delete local d
 
 The browser part is simulated with HTTP requests that carry `Origin` headers. A real-browser upload is checked when the frontend uploader exists.
 
-## 5. Backend and frontend (later Phase 1.1 tasks)
+## 5. Backend (works now) and frontend (later)
 
 ```bash
-# backend
 cd backend
-uv sync
-uv run alembic -c ../database/alembic.ini upgrade head
-uv run python -m app.seed            # demo org, users, mock runs
-uv run uvicorn app.main:app --reload --port 8000
-uv run python -m app.worker          # separate terminal
+uv sync                              # Python 3.14 + locked dependencies
+uv run python -m app                 # API on http://127.0.0.1:8000
+curl http://127.0.0.1:8000/healthz   # {"status":"ok"}
+curl http://127.0.0.1:8000/readyz    # {"status":"ready",...} when PostgreSQL is up
 
-# frontend
-cd frontend
-pnpm install
-pnpm gen:api                         # regenerate TS client from OpenAPI
-pnpm dev                             # http://localhost:5173 (proxies /api → :8000)
+# checks, as in CI
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
+
+The backend reads the PostgreSQL settings from `infrastructure/.env`, so no second copy of the password is needed. See `backend/README.md`.
+
+Later Phase 1.1 tasks add `alembic upgrade head` (Task 03), the seed, the worker (`python -m app.worker`, Task 06) and the frontend (`pnpm install`, `pnpm gen:api`, `pnpm dev` on http://localhost:5173 proxying `/api` → `:8000`, Task 10).
 
 ## 6. Connecting to a real inference service (optional, Phase 2)
 
