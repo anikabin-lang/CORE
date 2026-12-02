@@ -100,6 +100,8 @@ The backend reads the PostgreSQL settings from `infrastructure/.env`, so no seco
 
 Integration tests use a separate database, `<POSTGRES_DB>_test` (`core_test`), which they drop and recreate on every run; they never touch `core`. Roles are cluster-wide, so the test database shares `core_app`/`core_migrator` with the development database, but test setup **never changes their passwords**. If a password in `.env` no longer matches the role, the tests fail with a hint. Changing a role password is an explicit step: `uv run python -m app.admin.bootstrap --rotate-passwords` (it affects every database on the server).
 
+To sign in locally, create an organisation and its first admin with `uv run python -m app.admin.create_organization …` (see `backend/README.md`); it prints an invitation link, and accepting it sets the admin's password. There is no sign-up page.
+
 Later Phase 1.1 tasks add the seed, the worker (`python -m app.worker`, Task 06) and the frontend (`pnpm install`, `pnpm gen:api`, `pnpm dev` on http://localhost:5173 proxying `/api` → `:8000`, Task 10).
 
 ## 6. Connecting to a real inference service (optional, Phase 2)

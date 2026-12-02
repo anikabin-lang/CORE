@@ -1,0 +1,101 @@
+"""Authentication: CSRF bootstrap, login, logout, current user, invitation acceptance."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response, status
+
+from app.api.deps import (
+    CurrentUser,
+    Identity,
+    OptionalUser,
+    clear_session_cookies,
+    client_info,
+    csrf_cookie_name,
+    get_settings,
+    new_anonymous_csrf,
+    presented_session_token,
+    set_csrf_cookie,
+    set_session_cookies,
+)
+from app.core.config import Settings
+from app.core.security import is_csrf_shaped
+from app.modules.identity.schemas import (
+    CsrfResponse,
+    InvitationAccept,
+    LoginRequest,
+    MeResponse,
+    SessionResponse,
+)
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+@router.get("/csrf", summary="Get a CSRF token (sets the CSRF cookie)")
+async def csrf(request: Request, response: Response, settings: SettingsDep) -> CsrfResponse:
+    """Call before login. Returns the token already in the cookie, or issues one."""
+    existing = request.cookies.get(csrf_cookie_name(settings), "")
+    token = existing if is_csrf_shaped(existing) else new_anonymous_csrf()
+    set_csrf_cookie(response, settings, token)
+    response.headers["Cache-Control"] = "no-store"
+    return CsrfResponse(csrf_token=token)
+
+
+@router.post("/login", summary="Sign in with email and password")
+async def login(
+    body: LoginRequest,
+    request: Request,
+    response: Response,
+    identity: Identity,
+    settings: SettingsDep,
+) -> SessionResponse:
+    issued = await identity.login(
+        body.email, body.password, client_info(request), presented_session_token(request)
+    )
+    csrf_token = set_session_cookies(response, settings, issued.token)
+    me = await identity.me(issued.user_id)
+    response.headers["Cache-Control"] = "no-store"
+    return SessionResponse(**me.model_dump(), csrf_token=csrf_token)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Sign out")
+async def logout(
+    request: Request,
+    response: Response,
+    identity: Identity,
+    settings: SettingsDep,
+    _user: OptionalUser,  # when signed in, also enforces the session-bound CSRF token
+) -> None:
+    await identity.logout(presented_session_token(request), client_info(request))
+    clear_session_cookies(response, settings)
+
+
+@router.get("/me", summary="The signed-in user and their active memberships")
+async def me(user: CurrentUser, identity: Identity, response: Response) -> MeResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await identity.me(user.user_id)
+
+
+@router.post("/invitations/accept", summary="Accept an invitation")
+async def accept_invitation(
+    body: InvitationAccept,
+    request: Request,
+    response: Response,
+    identity: Identity,
+    settings: SettingsDep,
+    user: OptionalUser,
+) -> SessionResponse:
+    issued = await identity.accept_invitation(
+        token=body.token,
+        password=body.password,
+        display_name=body.display_name,
+        current_user=user,
+        client=client_info(request),
+        presented_token=presented_session_token(request),
+    )
+    csrf_token = set_session_cookies(response, settings, issued.token)
+    me = await identity.me(issued.user_id)
+    response.headers["Cache-Control"] = "no-store"
+    return SessionResponse(**me.model_dump(), csrf_token=csrf_token)

@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-03 · **Current phase:** Phase 1.1 (application walking skeleton), Tasks 01–03 done. Phase 1.0 is recorded, with shared items pending Anika.
+**Last updated:** 2026-12-03 · **Current phase:** Phase 1.1 (application walking skeleton), Tasks 01–04 done. Phase 1.0 is recorded, with shared items pending Anika.
 
 ## Done (published to `origin/main`)
 - **Phase 0A (shared foundation)** and **Phase 0B (application foundation):** see [`docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md`](docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md).
@@ -14,6 +14,7 @@
 
 - **Phase 1.1 Task 02 (backend skeleton):** FastAPI app factory, settings, async SQLAlchemy engine, `tenant_session` (transaction-local tenant context, verified against PostgreSQL 18), JSON logging with request IDs, RFC 9457 errors, `/healthz` and `/readyz`, ruff/mypy/pytest, and the `backend` GitHub Actions workflow.
 - **Phase 1.1 Task 03 (identity database, roles, RLS):** bootstrap for the `core_migrator`, `core_app` and `core_job_claimer` roles (`python -m app.admin.bootstrap`); Alembic in `database/`; migration `0001` with organization, user, session, membership, invitation, audit_event and idempotency_key; forced RLS on tenant tables; composite tenant keys; minimal `core_app` grants; append-only audit. Tested as `core_app` on a dedicated test database; `/readyz` refuses roles that bypass RLS.
+- **Phase 1.1 Task 04 (authentication, sessions, permissions):** the bootstrap no longer rotates the shared role passwords (explicit `--rotate-passwords`); Argon2id login with uniform failures and PostgreSQL-backed throttling; server-side sessions (hashed tokens, idle and absolute expiry, rotation); CSRF; `/api/v1/auth/*`; permission matrix; members and invitations with token-scoped RLS acceptance; `create_organization` CLI; migration `0002` (`auth_event`, `auth_throttle`). D-023.
 
 ## Pending Anika
 - **Windows/AMD64 native run** of `check-local-env.sh` ([`docs/04-development/LOCAL_SETUP.md`](docs/04-development/LOCAL_SETUP.md) §7).
@@ -29,7 +30,8 @@
 - Product and pilot questions in `CONTEXT.md`: pilot customer type; obligations under the C&D Rules 2025 and the DPDP Act; GPS and photo privacy; training consent; data residency; component categories; resumable uploads; Hindi UI.
 
 ## Next
-- Phase 1.1 Task 04: authentication (sessions, CSRF, Argon2id, permissions, `/me`) (`ROADMAP.md`).
+- Phase 1.1 Task 05: site, project, building, survey, incoming_load, weighbridge_record, inspection, media_asset + CRUD (`ROADMAP.md`).
+- Decisions needed before the pilot: password reset, platform-admin powers, retention of auth data (AUTH §4).
 
 ## Application code
-Local infrastructure (Task 01), the backend skeleton (Task 02) and the identity schema with roles and RLS (Task 03). No auth endpoints, business entities, worker, frontend or inference code yet.
+Local infrastructure (Task 01), the backend skeleton (Task 02) the identity schema with roles and RLS (Task 03), and authentication with sessions, CSRF, permissions and invitations (Task 04). No business entities, worker, frontend or inference code yet.

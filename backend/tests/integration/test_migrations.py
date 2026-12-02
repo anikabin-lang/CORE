@@ -126,6 +126,14 @@ EXPECTED_ROLES = {
 }
 
 
+AUTH_TABLES = {"auth_event", "auth_throttle"}  # revision 0002
+HEAD = "0002"
+
+
+def _tables(snap: dict[str, list[tuple[Any, ...]]]) -> set[str]:
+    return {row[0] for row in snap["tables"] if row[1] == "r"}
+
+
 def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) -> None:
     db = migration_test_database
     cfg = alembic_config(db.migrator_url)
@@ -134,23 +142,35 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     assert empty["tables"] == []
     assert empty["schema_usage"] == [(False,)]
 
-    command.upgrade(cfg, "head")
-    first = snapshot(db)
-    tables = {row[0] for row in first["tables"] if row[1] == "r"}
-    assert tables == IDENTITY_TABLES | {"alembic_version"}
-    assert first["version"] == [("0001",)]
-    assert first["schema_usage"] == [(True,)]
-    assert {row[0] for row in first["policies"]} == IDENTITY_TABLES - {"user", "session"}
-    assert {row[0] for row in first["functions"]} == {
+    # Revision 0001 alone.
+    command.upgrade(cfg, "0001")
+    at_0001 = snapshot(db)
+    assert _tables(at_0001) == IDENTITY_TABLES | {"alembic_version"}
+    assert at_0001["version"] == [("0001",)]
+    assert at_0001["schema_usage"] == [(True,)]
+    assert {row[0] for row in at_0001["policies"]} == IDENTITY_TABLES - {"user", "session"}
+    assert {row[0] for row in at_0001["functions"]} == {
         "current_org_id",
         "current_user_id",
         "reject_append_only_change",
     }
+
+    # Head.
+    command.upgrade(cfg, "head")
+    first = snapshot(db)
+    assert _tables(first) == IDENTITY_TABLES | AUTH_TABLES | {"alembic_version"}
+    assert first["version"] == [(HEAD,)]
+    assert ("invitation", "invitation_by_token") in {(r[0], r[1]) for r in first["policies"]}
+    assert "current_invitation_token_hash" in {row[0] for row in first["functions"]}
     assert first["triggers"]
     assert first["indexes"]
 
-    # Downgrade one revision: everything the revision created is gone.
+    # Downgrade one revision: exactly the 0001 catalog again.
     command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0001
+
+    # Downgrade to base: everything the revisions created is gone.
+    command.downgrade(cfg, "base")
     down = snapshot(db)
     assert {row[0] for row in down["tables"]} == {"alembic_version", "alembic_version_pkc"}
     for key in ("policies", "functions", "triggers", "table_grants", "column_grants"):
@@ -166,11 +186,6 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     assert snapshot(db) == first
 
     # Repeated upgrade is a no-op.
-    command.upgrade(cfg, "head")
-    assert snapshot(db) == first
-
-    # Full round trip through base as well.
-    command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")
     assert snapshot(db) == first
 

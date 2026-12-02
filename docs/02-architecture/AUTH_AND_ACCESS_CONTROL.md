@@ -45,6 +45,12 @@ Permissions are code constants (`Permission.LOAD_WRITE`, …) mapped to roles in
 - **CSRF:** double-submit token (`X-CSRF-Token` header) on POST/PUT/PATCH/DELETE.
 - Sessions have a 12-hour idle timeout and a 7-day absolute limit (configurable). Logout deletes the session.
 - **Invitations:** an `org_admin` invites by email, which creates a `membership(status=invited)` and a single-use token. Locally, emails go to the console or Mailpit.
+- **Implemented in Task 04** (details and the choices the bullets above left open: D-023):
+  - endpoints: `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `POST /api/v1/auth/invitations/accept`; members and invitations under `/api/v1/orgs/{org_id}`;
+  - every login failure (wrong password, unknown e-mail, no password yet, disabled account) gets the same `401 invalid_credentials` after exactly one Argon2id verification; throttled attempts get `429` with `Retry-After`;
+  - only `org_admin` (`Permission.MEMBERS_MANAGE`) invites, changes roles and revokes members; the last active `org_admin` cannot be demoted or revoked;
+  - organisations are created by an operator: `python -m app.admin.create_organization` (no self-service sign-up).
+- **Open decisions** (not implemented, not invented): password reset and change (needed before the pilot); what a platform admin may do; whether only `org_admin` may grant `org_admin`; final lockout thresholds; retention of `session`, `auth_event` and `auth_throttle` rows; trusted proxy headers for client IPs once hosted.
 - **Later:** OIDC (Google, Microsoft Entra) through a managed identity provider. Users then authenticate externally, while memberships and roles stay in CORE.
 
 ## 5. Enforcement

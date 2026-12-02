@@ -33,10 +33,23 @@ class AppError(Exception):
     code: ClassVar[str] = "internal_error"
     title: ClassVar[str] = "Internal Server Error"
 
-    def __init__(self, detail: str | None = None, *, errors: list[dict[str, str]] | None = None):
+    def __init__(
+        self,
+        detail: str | None = None,
+        *,
+        errors: list[dict[str, str]] | None = None,
+        headers: dict[str, str] | None = None,
+    ):
         super().__init__(detail or self.title)
         self.detail = detail
         self.errors = errors
+        self.headers = headers
+
+
+class NotAuthenticated(AppError):
+    status = 401
+    code = "not_authenticated"
+    title = "Unauthorized"
 
 
 class NotFound(AppError):
@@ -111,6 +124,7 @@ async def _app_error_handler(request: Request, exc: Exception) -> JSONResponse:
         detail=exc.detail,
         code=exc.code,
         errors=exc.errors,
+        headers=exc.headers,
     )
 
 

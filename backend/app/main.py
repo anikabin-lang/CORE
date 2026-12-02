@@ -9,28 +9,38 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from app.api import health
+from app.api.deps import csrf_protect
+from app.api.v1 import auth, organizations
 from app.core.config import Settings, load_settings
 from app.core.db import Database
+from app.core.email import EmailSender, email_sender_from_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.request_context import RequestContextMiddleware
+from app.core.security import PasswordHashing
+from app.modules.identity.service import IdentityService
 
 API_PREFIX = "/api/v1"
 log = get_logger("app.main")
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, email: EmailSender | None = None) -> FastAPI:
     """Build the application. Settings are validated here, so bad config fails at startup."""
     settings = settings or load_settings()
     configure_logging(settings.log_level, settings.log_format)
+    passwords = PasswordHashing.from_settings(settings)
+    email_sender = email or email_sender_from_settings(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         db = Database.from_settings(settings) if settings.database is not None else None
         app.state.db = db
+        app.state.identity = (
+            IdentityService(db, settings, passwords, email_sender) if db is not None else None
+        )
         log.info(
             "app.started",
             app_env=settings.app_env,
@@ -50,11 +60,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=f"{API_PREFIX}/docs",
         redoc_url=None,
         lifespan=lifespan,
+        # CSRF for every unsafe method, on every route (see app.api.deps).
+        dependencies=[Depends(csrf_protect)],
     )
     app.state.settings = settings
     app.state.db = None
+    app.state.identity = None
 
     app.add_middleware(RequestContextMiddleware)
     register_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(auth.router, prefix=API_PREFIX)
+    app.include_router(organizations.router, prefix=API_PREFIX)
     return app

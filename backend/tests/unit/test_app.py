@@ -133,7 +133,13 @@ def test_domain_errors(client: TestClient) -> None:
 
 
 def test_validation_error_lists_fields_without_echoing_input(client: TestClient) -> None:
-    r = client.post("/_test/items", json={"name": "door", "quantity": "lots-of-secret"})
+    csrf = "c" * 43  # double-submit CSRF token: cookie and header must match
+    client.cookies.set("core_csrf", csrf)
+    r = client.post(
+        "/_test/items",
+        json={"name": "door", "quantity": "lots-of-secret"},
+        headers={"X-CSRF-Token": csrf},
+    )
     assert r.status_code == 422
     assert r.headers["content-type"] == PROBLEM_JSON
     body = r.json()

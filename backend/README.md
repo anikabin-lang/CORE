@@ -46,7 +46,18 @@ uv run uvicorn --factory app.main:create_app --reload
 |---|---|
 | `GET /healthz` | Liveness. Never touches the database |
 | `GET /readyz` | `200` when PostgreSQL answers through a restricted role; `503` problem+json when it is not configured (`database_not_configured`), not reachable (`database_unavailable`), or the role is a superuser, has BYPASSRLS or owns the tables (`database_role_unsafe`) |
+| `/api/v1/auth/*` | CSRF token, login, logout, current user, invitation acceptance (D-023) |
+| `/api/v1/orgs/{org_id}/…` | Organisation, members, invitations (permission-checked) |
 | `/api/v1/docs`, `/api/v1/openapi.json` | API docs and schema |
+
+There is no sign-up. To create an organisation and invite its first admin (as `core_app`; the invitation link is printed, the token is not stored):
+
+```bash
+uv run python -m app.admin.create_organization --name "Demo Recovery" --slug demo-recovery \
+  --kind recovery_facility --admin-email admin@example.test --admin-name "Demo Admin"
+```
+
+Locally, e-mails (invitations) are printed to the console, marked as not delivered; hosted environments have no e-mail backend yet, so invitations answer `503 email_unavailable` there.
 
 ## Configuration
 
@@ -61,6 +72,8 @@ Settings are environment variables (see `app/core/config.py`). For `APP_ENV=loca
 `POSTGRES_PASSWORD` alone never configures the API. URLs must use `postgresql+asyncpg`; invalid values are rejected without echoing them.
 
 Other settings: `LOG_LEVEL` (INFO), `LOG_FORMAT` (`json` | `console`), `API_HOST` (127.0.0.1), `API_PORT` (8000), `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT_S`, `DB_CONNECT_TIMEOUT_S`, `READINESS_TIMEOUT_S`.
+
+Auth settings (defaults in brackets): `SESSION_IDLE_TIMEOUT_S` (43200), `SESSION_ABSOLUTE_TIMEOUT_S` (604800), `SESSION_COOKIE_SECURE` (on except `local`/`test`; must stay on when hosted), `PASSWORD_HASH_TIME_COST` (3), `PASSWORD_HASH_MEMORY_KIB` (65536), `PASSWORD_HASH_PARALLELISM` (4), `LOGIN_WINDOW_S` (900), `LOGIN_MAX_ATTEMPTS_PER_ACCOUNT` (5), `LOGIN_MAX_ATTEMPTS_PER_IP` (50), `INVITATION_TTL_S` (7 days), `PUBLIC_APP_URL` (http://localhost:5173), `EMAIL_BACKEND` (`console` locally, otherwise `disabled`; `console` is refused when hosted).
 
 ## Checks (same as CI)
 
