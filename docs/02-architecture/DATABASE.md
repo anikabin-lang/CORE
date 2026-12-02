@@ -1,6 +1,6 @@
 # Database Design
 
-**Owner:** Application workstream · **Status:** Phase 1.0 architecture (revised 2026-12-03). Migration `0001` (Task 03) implements §4.1 and AuditEvent; the rest is not migrated yet. **Engine:** PostgreSQL 18 (D-008)
+**Owner:** Application workstream · **Status:** Phase 1.0 architecture (revised 2026-12-03). Migration `0001` (Task 03) implements §4.1 and AuditEvent; `0002` (Task 04) adds AuthEvent, AuthThrottle and the invitation token policy. The rest is not migrated yet. **Engine:** PostgreSQL 18 (D-008)
 
 Decisions: D-008, D-010, D-011, D-015 to D-020. Behaviour over time (state machines, transactions) is in [`DATA_FLOW.md`](DATA_FLOW.md). Roles and RLS are in [`AUTH_AND_ACCESS_CONTROL.md`](AUTH_AND_ACCESS_CONTROL.md) §5.
 
@@ -75,6 +75,12 @@ erDiagram
 **Session** (global, no RLS): `id, user_id, token_hash (SHA-256 of the cookie token, unique; the token itself is never stored), created_at, expires_at, last_seen_at, ip inet, user_agent`. See `AUTH_AND_ACCESS_CONTROL.md` §4.
 
 **Invitation** (tenant, RLS): `id, organization_id, membership_id (composite FK to the invited membership), email, token_hash (SHA-256, unique), invited_by, created_at, expires_at, accepted_at, revoked_at`. At most one open invitation per membership.
+
+**AuthEvent** (global, append-only, Task 04): `id, event (login_succeeded | login_failed | login_throttled | logout), user_id (NULL when the account is unknown), ip inet, user_agent, request_id, occurred_at`. Sign-in events have no organisation, so they cannot go in `audit_event`. `core_app` may only INSERT; a trigger blocks UPDATE, DELETE and TRUNCATE. It holds IP addresses and user agents: retention is an open question (DPDP).
+
+**AuthThrottle** (global, Task 04): `key_hash (SHA-256 of "account:<email>" or "ip:<address>"), scope (account | ip), window_started_at, attempts`. Login attempt counters (D-023). The hash is pseudonymous, not anonymous. Expired rows are deleted in small batches during logins.
+
+**Invitation lookup by token** (Task 04): a SELECT-only policy `invitation_by_token` shows `core_app` the one invitation whose `token_hash` equals the transaction-local `app.invitation_token_hash`. Nothing else becomes visible.
 
 **IdempotencyKey**: `id, organization_id, user_id, key, request_hash (SHA-256, bytea), response_status, response_body jsonb, created_at, expires_at`. Unique on `(organization_id, user_id, key)`. `(organization_id, user_id)` is a composite FK to `membership`, so a key always belongs to a member of that organisation. Same key and same request hash returns the stored response. Same key and a different hash returns `409`. Expires after 24 hours.
 

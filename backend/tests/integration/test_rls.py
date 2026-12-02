@@ -27,7 +27,7 @@ from app.core.tenancy import TenantContext, tenant_session
 pytestmark = pytest.mark.integration
 
 TENANT_TABLES = ["organization", "membership", "invitation", "audit_event", "idempotency_key"]
-GLOBAL_TABLES = ["user", "session"]
+GLOBAL_TABLES = ["user", "session", "auth_event", "auth_throttle"]
 INSUFFICIENT_PRIVILEGE = "42501"
 FOREIGN_KEY_VIOLATION = "23503"
 CHECK_VIOLATION = "23514"
@@ -691,6 +691,8 @@ EXPECTED_TABLE_PRIVILEGES = {
     "invitation": {"SELECT", "INSERT", "UPDATE"},
     "audit_event": {"SELECT", "INSERT"},
     "idempotency_key": {"SELECT", "INSERT", "UPDATE", "DELETE"},
+    "auth_event": {"INSERT"},  # append-only, not readable by the app
+    "auth_throttle": {"SELECT", "INSERT", "UPDATE", "DELETE"},
     "alembic_version": set(),
 }
 ALL_PRIVILEGES = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]

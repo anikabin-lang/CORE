@@ -182,3 +182,15 @@ Phase 1 has sub-phases:
 - optionally 1.2, if the frontend flows are split out.
 
 Phases 2+ keep their names. See `ROADMAP.md`.
+
+### D-023 — Authentication details: sessions, CSRF, throttling, invitations
+**Proposed** · application · 2026-12-03
+Implements D-012 and AUTH §4 (Task 04). Choices the architecture left open:
+- **Sessions:** 256-bit random token in an HttpOnly cookie (`SameSite=Lax; Path=/`, `Secure` and the `__Host-` prefix outside local/test). Only its SHA-256 is stored. Idle (12 h) and absolute (7 days) expiry are checked in SQL on every request; expired rows are deleted. Login and invitation acceptance always issue a new session and delete the presented one. Permissions are not stored in the session: membership and role are read on every request, so role changes and revocations apply immediately.
+- **CSRF:** `X-CSRF-Token` on every POST/PUT/PATCH/DELETE, enforced app-wide. Without a session it must equal the readable CSRF cookie (double submit; covers login). With a session it must also equal a token derived from the session token, so a cookie planted by a sibling site cannot pass.
+- **Login throttling in PostgreSQL** (no Redis): `auth_throttle` counts attempts per account and per client IP in a fixed window, keyed by SHA-256. The count is committed before the password is checked, atomically (`INSERT … ON CONFLICT`). Over the limit the answer is 429 with `Retry-After`, for known and unknown accounts and even with the right password. Success resets the account counter. Defaults: 5 per account and 50 per IP per 15 minutes.
+- **Login audit:** `auth_event`, a global append-only table (sign-in success and failure, throttling, sign-out), because `audit_event` needs an organisation. `core_app` may only insert into it. Tenant actions (invitations, membership changes, organisation creation) stay in `audit_event`.
+- **Invitations:** the token reaches the invitee only by e-mail, in the URL fragment. Acceptance sets only `app.invitation_token_hash`, and a SELECT-only RLS policy then shows exactly that invitation. The organisation is read from that row, the row is locked and re-checked, and the membership is activated in the same transaction. A password can be set only when the account has none, so an invitation can never take over an existing account. An existing account must be signed in as itself to accept.
+- **Organisation creation:** no self-service sign-up. An operator runs `python -m app.admin.create_organization`, which creates the organisation and invites its first `org_admin`, as `core_app`.
+- **E-mail:** behind an adapter. The development backend prints to the console and is refused when hosted. A real provider is a later decision.
+- **Path:** the current user is `GET /api/v1/auth/me` (was `/api/v1/me` in API_CONTRACTS).

@@ -14,14 +14,22 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import AsyncIterator
+import re
+from collections.abc import AsyncIterator, Iterator
+from typing import Any
 
 import pytest
 from alembic import command
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import text
 
 from app.core.config import APP_ROLE, Settings, load_admin_settings, load_settings
 from app.core.db import Database
+from app.core.email import EmailMessage
+from app.core.security import PasswordHashing
+from app.main import create_app
+from app.modules.identity.service import IdentityService
 from tests.testdb import (
     RolePasswordMismatchError,
     TestDatabase,
@@ -126,3 +134,63 @@ def migration_test_database(
     except (OSError, TimeoutError) as exc:
         _unavailable(f"{type(exc).__name__}: cannot connect")
     return scratch
+
+
+# --------------------------------------------------------------- auth fixtures
+
+
+class MemoryEmailSender:
+    """Captures e-mails instead of sending them (tests only)."""
+
+    def __init__(self) -> None:
+        self.messages: list[EmailMessage] = []
+
+    async def send(self, message: EmailMessage) -> None:
+        self.messages.append(message)
+
+    def last_token(self) -> str:
+        body = self.messages[-1].body
+        match = re.search(r"#token=([A-Za-z0-9_-]+)", body)
+        assert match is not None, "no invitation link in the last e-mail"
+        return match.group(1)
+
+
+def auth_test_settings(test_db: TestDatabase, **overrides: Any) -> Settings:
+    values: dict[str, Any] = {
+        "app_env": "test",
+        "database_url": SecretStr(test_db.app_url.render_as_string(hide_password=False)),
+        # Cheap Argon2id: allowed only because APP_ENV=test.
+        "password_hash_time_cost": 1,
+        "password_hash_memory_kib": 1024,
+        "password_hash_parallelism": 1,
+        "login_max_attempts_per_account": 3,
+        "login_max_attempts_per_ip": 1000,
+    } | overrides
+    return Settings(_env_file=None, **values)
+
+
+@pytest.fixture
+def outbox() -> MemoryEmailSender:
+    return MemoryEmailSender()
+
+
+@pytest.fixture
+def auth_settings(test_database: TestDatabase, clean_env: pytest.MonkeyPatch) -> Settings:
+    return auth_test_settings(test_database)
+
+
+@pytest.fixture
+def api(auth_settings: Settings, outbox: MemoryEmailSender) -> Iterator[TestClient]:
+    """The real app, connected as core_app to the test database."""
+    with TestClient(
+        create_app(auth_settings, email=outbox), raise_server_exceptions=False
+    ) as client:
+        yield client
+
+
+@pytest.fixture
+async def identity(app_db: Database, auth_settings: Settings, outbox: MemoryEmailSender) -> Any:
+    """The identity service on a core_app pool, for service-level (concurrency) tests."""
+    return IdentityService(
+        app_db, auth_settings, PasswordHashing.from_settings(auth_settings), outbox
+    )

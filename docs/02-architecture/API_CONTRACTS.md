@@ -31,8 +31,8 @@ Prefix: `/api/v1/orgs/{org_id}`, except auth and the current user.
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/me` (user + memberships) |
-| Organisation | `GET /` · `PATCH /` · `GET/POST /members` · `PATCH/DELETE /members/{membership_id}` |
+| Auth (Task 04) | `GET /api/v1/auth/csrf` · `POST /api/v1/auth/login` · `POST /api/v1/auth/logout` · `GET /api/v1/auth/me` (user + active memberships) · `POST /api/v1/auth/invitations/accept` |
+| Organisation | `GET /` ✅ · `PATCH /` · `GET /members` ✅ · `PATCH/DELETE /members/{membership_id}` ✅ (role change, revoke) · `GET/POST /invitations` ✅ · `POST /invitations/{id}/revoke` ✅ (Task 04; members are added by invitation, D-023) |
 | Sites | `GET/POST /sites` · `GET/PATCH /sites/{id}` |
 | Projects | `GET/POST /projects` · `GET/PATCH /projects/{id}` |
 | Buildings | `GET/POST /projects/{id}/buildings` · `GET/PATCH /buildings/{id}` |

@@ -87,5 +87,11 @@ jobs:
       - name: Mypy
         run: uv run mypy
 
-      - name: Pytest
-        run: uv run pytest -v
+      - name: Unit tests
+        run: uv run pytest -v -ra tests/unit
+
+      # Real PostgreSQL 18.7 as core_app: RLS, tenancy, auth, sessions, CSRF,
+      # permissions, invitations, throttling, migrations, bootstrap, /readyz.
+      # CORE_REQUIRE_DB_TESTS makes a missing database a failure, never a skip.
+      - name: PostgreSQL integration, security and tenancy tests
+        run: uv run pytest -v -ra tests/integration

@@ -98,6 +98,29 @@ class Settings(BaseSettings):
     db_connect_timeout_s: float = Field(default=5.0, gt=0)
     readiness_timeout_s: float = Field(default=2.0, gt=0)
 
+    # Authentication (AUTH_AND_ACCESS_CONTROL.md §4).
+    session_idle_timeout_s: int = Field(default=12 * 3600, ge=60)
+    session_absolute_timeout_s: int = Field(default=7 * 24 * 3600, ge=300)
+    # None: Secure cookies everywhere except APP_ENV local/test (plain http://localhost).
+    session_cookie_secure: bool | None = None
+    # Argon2id cost (RFC 9106 second recommendation by default). Lower values
+    # are accepted only for APP_ENV=test, to keep the test suite fast.
+    password_hash_time_cost: int = Field(default=3, ge=1)
+    password_hash_memory_kib: int = Field(default=64 * 1024, ge=8)
+    password_hash_parallelism: int = Field(default=4, ge=1)
+    # Login throttling (per account and per client IP, stored in PostgreSQL).
+    login_window_s: int = Field(default=15 * 60, ge=1)
+    login_max_attempts_per_account: int = Field(default=5, ge=1)
+    login_max_attempts_per_ip: int = Field(default=50, ge=1)
+    # Invitations.
+    invitation_ttl_s: int = Field(default=7 * 24 * 3600, ge=60)
+    # Where the browser app lives; invitation links point here.
+    public_app_url: str = "http://localhost:5173"
+    # "console" prints development e-mails to stdout (local/test only);
+    # "disabled" refuses to send. None: console locally, disabled when hosted.
+    # A real provider is a later task.
+    email_backend: Literal["console", "disabled"] | None = None
+
     @field_validator("database_url", mode="after")
     @classmethod
     def _check_database_url(cls, value: SecretStr | None) -> SecretStr | None:
@@ -120,6 +143,33 @@ class Settings(BaseSettings):
                 f"APP_ENV={self.app_env} requires DATABASE_URL or CORE_APP_PASSWORD to be set"
             )
         return self
+
+    @model_validator(mode="after")
+    def _check_auth_settings(self) -> Settings:
+        hosted = self.app_env in ("staging", "production")
+        if self.app_env != "test" and (
+            self.password_hash_time_cost < 2 or self.password_hash_memory_kib < 19 * 1024
+        ):
+            raise ValueError("password hashing below the minimum cost is allowed only in tests")
+        if hosted and self.session_cookie_secure is False:
+            raise ValueError(f"APP_ENV={self.app_env} requires secure session cookies")
+        if hosted and self.email_backend == "console":
+            raise ValueError(f"APP_ENV={self.app_env} cannot use the console e-mail backend")
+        if self.session_absolute_timeout_s < self.session_idle_timeout_s:
+            raise ValueError("SESSION_ABSOLUTE_TIMEOUT_S must not be below the idle timeout")
+        return self
+
+    @property
+    def email_delivery(self) -> Literal["console", "disabled"]:
+        if self.email_backend is not None:
+            return self.email_backend
+        return "console" if self.app_env in ("local", "test") else "disabled"
+
+    @property
+    def cookies_secure(self) -> bool:
+        if self.session_cookie_secure is not None:
+            return self.session_cookie_secure
+        return self.app_env not in ("local", "test")
 
     def _role_url(self, user: str, password: SecretStr | None) -> URL | None:
         if password is None:

@@ -24,6 +24,7 @@ The database is never mocked in integration tests. Postgres-specific behaviour (
 - **Tenant isolation:** for each org-scoped resource, a user from org B gets `404` for org A's records, in both list and get.
 - **RLS and roles** (`AUTH_AND_ACCESS_CONTROL.md` §5.6): fail-closed with no tenant set; cross-tenant reads and writes blocked as `core_app`; composite FKs reject cross-org parents; the claim function sees all orgs while `core_app` does not; `EXECUTE` revoked from `PUBLIC`; hardened `search_path`.
 - **Permissions:** each role × each protected action matches the matrix in `AUTH_AND_ACCESS_CONTROL.md`.
+- **Authentication** (Task 04, as `core_app`): login failures indistinguishable (body and Argon2 work); hashes only, for passwords, sessions and invitation tokens; cookie flags; CSRF (double submit and session binding); session rotation, logout, idle and absolute expiry, disabled users; throttling per account and IP, including concurrent bursts; invitation single use, expiry, revocation, concurrent acceptance and no cross-organisation visibility; `/me` shows only active memberships; audit and `auth_event` rows carry no secrets.
 - **Prediction immutability:** no code path updates a `prediction`, and reviews append.
 - **Job and model-run lifecycle** (`DATA_FLOW.md` §4–6):
   - job claim, heartbeat, lease expiry and reclaim (old execution `lost`), attempts exhausted;
@@ -55,7 +56,7 @@ The database is never mocked in integration tests. Postgres-specific behaviour (
 
 ## 5. CI gates
 
-Every push to `main` that touches `backend/` runs `.github/workflows/backend.yml`: `uv sync --locked`, ruff (lint and format), mypy and pytest, against a throwaway PostgreSQL 18.7 container whose superuser and role passwords are generated (and masked) per run, so no credential is committed. In CI, integration tests **fail** rather than skip if the database is unavailable (`CORE_REQUIRE_DB_TESTS=1`), and an unsafe test-database configuration always fails. Contract and frontend workflows follow in later tasks. E2E runs on push once it exists (Phase 2). A red `main` is fixed before new feature work.
+Every push to `main` that touches `backend/` runs `.github/workflows/backend.yml`: `uv sync --locked`, ruff (lint and format), mypy, unit tests, then the PostgreSQL integration, security and tenancy tests as a separate step, against a throwaway PostgreSQL 18.7 container whose superuser and role passwords are generated (and masked) per run, so no credential is committed. In CI, integration tests **fail** rather than skip if the database is unavailable (`CORE_REQUIRE_DB_TESTS=1`), and an unsafe test-database configuration always fails. Contract and frontend workflows follow in later tasks. E2E runs on push once it exists (Phase 2). A red `main` is fixed before new feature work.
 
 ## 6. Coverage
 
