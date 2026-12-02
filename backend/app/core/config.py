@@ -120,6 +120,17 @@ class Settings(BaseSettings):
     # "disabled" refuses to send. None: console locally, disabled when hosted.
     # A real provider is a later task.
     email_backend: Literal["console", "disabled"] | None = None
+    # Background worker (python -m app.worker; D-025). WORKER_ID defaults to
+    # "<hostname>-<pid>". The lease is how long a claim lasts without a
+    # heartbeat; a heartbeat renews it, at most every half lease.
+    worker_id: str | None = Field(default=None, min_length=1, max_length=200)
+    worker_poll_interval_s: float = Field(default=2.0, gt=0, le=300)
+    worker_shutdown_grace_s: float = Field(default=30.0, ge=0, le=3600)
+    job_lease_s: int = Field(default=60, ge=30, le=3600)
+    job_heartbeat_interval_s: float = Field(default=20.0, gt=0)
+    job_max_attempts: int = Field(default=3, ge=1, le=20)
+    job_backoff_base_s: float = Field(default=30.0, gt=0)
+    job_backoff_max_s: float = Field(default=3600.0, gt=0)
 
     @field_validator("database_url", mode="after")
     @classmethod
@@ -157,6 +168,14 @@ class Settings(BaseSettings):
             raise ValueError(f"APP_ENV={self.app_env} cannot use the console e-mail backend")
         if self.session_absolute_timeout_s < self.session_idle_timeout_s:
             raise ValueError("SESSION_ABSOLUTE_TIMEOUT_S must not be below the idle timeout")
+        return self
+
+    @model_validator(mode="after")
+    def _check_worker_settings(self) -> Settings:
+        if self.job_heartbeat_interval_s * 2 >= self.job_lease_s:
+            raise ValueError("JOB_HEARTBEAT_INTERVAL_S must be below half of JOB_LEASE_S")
+        if self.job_backoff_max_s < self.job_backoff_base_s:
+            raise ValueError("JOB_BACKOFF_MAX_S must not be below JOB_BACKOFF_BASE_S")
         return self
 
     @property

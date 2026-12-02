@@ -30,6 +30,7 @@ from app.core.email import EmailMessage
 from app.core.security import PasswordHashing
 from app.main import create_app
 from app.modules.identity.service import IdentityService
+from tests.integration.jobkit import drained  # noqa: F401
 from tests.integration.rlskit import world  # noqa: F401 - shared fixture
 from tests.testdb import (
     RolePasswordMismatchError,
