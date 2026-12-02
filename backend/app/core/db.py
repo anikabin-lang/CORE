@@ -27,7 +27,15 @@ _ROLE_SAFETY = text(
              SELECT 1 FROM pg_catalog.pg_class c
              WHERE c.relowner = r.oid
                AND c.relnamespace = pg_catalog.to_regnamespace('core')
-           ) AS owns_core_objects
+             UNION ALL
+             SELECT 1 FROM pg_catalog.pg_proc p
+             WHERE p.proowner = r.oid
+               AND p.pronamespace = pg_catalog.to_regnamespace('core')
+           ) AS owns_core_objects,
+           -- e.g. core_job_claimer, whose policies see every organisation's jobs
+           EXISTS (
+             SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member = r.oid
+           ) AS has_role_memberships
     FROM pg_catalog.pg_roles r
     WHERE r.rolname = current_user
     """
@@ -85,7 +93,8 @@ class Database:
         """Return why the connected role must not serve requests (empty when safe).
 
         The API and worker must connect as a role that is not a superuser, has
-        no BYPASSRLS and owns nothing in schema ``core`` (i.e. ``core_app``).
+        no BYPASSRLS, owns nothing in schema ``core`` and is a member of no
+        other role (i.e. ``core_app``).
         """
         async with self.engine.connect() as conn:
             row = (await conn.execute(_ROLE_SAFETY)).one()
@@ -96,6 +105,8 @@ class Database:
             problems.append("bypassrls")
         if row.owns_core_objects:
             problems.append("owns_core_objects")
+        if row.has_role_memberships:
+            problems.append("has_role_memberships")
         return problems
 
     async def dispose(self) -> None:

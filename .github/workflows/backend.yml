@@ -100,6 +100,11 @@ jobs:
       - name: Tenant isolation, RLS and database rules (as core_app)
         run: uv run pytest -v -ra tests/integration/test_rls.py tests/integration/test_domain_db.py
 
+      # Claim function privileges, claimer RLS, fencing, retries, concurrent
+      # claims on real PostgreSQL, and the worker loop.
+      - name: Job queue and worker (as core_app, claims via core.claim_next_job)
+        run: uv run pytest -v -ra tests/integration/test_jobs_db.py tests/integration/test_worker.py
+
       # Auth, sessions, CSRF, permissions (role x endpoint), invitations,
       # domain API (404 across organisations), audit, /readyz as core_app.
       - name: API, authentication and permission tests (as core_app)
@@ -109,3 +114,5 @@ jobs:
           --ignore=tests/integration/test_bootstrap.py
           --ignore=tests/integration/test_rls.py
           --ignore=tests/integration/test_domain_db.py
+          --ignore=tests/integration/test_jobs_db.py
+          --ignore=tests/integration/test_worker.py
