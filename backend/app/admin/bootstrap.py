@@ -18,6 +18,13 @@ example someone granted ``BYPASSRLS`` to ``core_app``) is corrected. Roles are
 cluster-wide; the database-level steps apply to the database named by
 ``POSTGRES_DB`` (or the ``database`` argument).
 
+**Passwords are not rotated by default.** Roles are shared by every database
+on the server (development, test), so a plain run only sets a password for a
+role it creates or one that has none. Changing an existing password is an
+explicit administrative action::
+
+    uv run python -m app.admin.bootstrap --rotate-passwords
+
 Passwords never travel or get logged in clear text: the bootstrap sends a
 SCRAM-SHA-256 verifier computed locally, which is what PostgreSQL stores anyway.
 Nothing here prints a password or a connection URL with a password.
@@ -27,6 +34,7 @@ The bootstrap never drops roles, schemas or databases.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import base64
 import hashlib
@@ -34,8 +42,10 @@ import hmac
 import re
 import secrets
 import sys
+from enum import StrEnum
 
 import asyncpg
+from pydantic import SecretStr
 
 from app.core.config import (
     APP_ROLE,
@@ -86,13 +96,6 @@ def _ident(name: str) -> str:
     return f'"{name}"'
 
 
-async def _ensure_role(conn: asyncpg.Connection, role: str) -> None:
-    exists = await conn.fetchval("SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = $1", role)
-    if not exists:
-        await conn.execute(f"CREATE ROLE {_ident(role)}")
-    await conn.execute(f"ALTER ROLE {_ident(role)} WITH {ROLE_ATTRIBUTES[role]}")
-
-
 _VERIFIER = re.compile(r"^SCRAM-SHA-256\$\d+:[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$")
 
 
@@ -105,16 +108,77 @@ async def _set_password(conn: asyncpg.Connection, role: str, password: str) -> N
     await conn.execute(f"ALTER ROLE {_ident(role)} WITH PASSWORD '{verifier}'")
 
 
+class RoleAction(StrEnum):
+    """What ``ensure_role`` did. Never includes a secret."""
+
+    CREATED = "created"  # new role, password set if it can log in
+    PASSWORD_SET = "password_set"  # noqa: S105 - an action label, not a password
+    PASSWORD_ROTATED = "password_rotated"  # noqa: S105 - explicit rotation only
+    UNCHANGED = "unchanged"  # attributes re-asserted, password untouched
+
+
+async def ensure_role(
+    conn: asyncpg.Connection,
+    role: str,
+    attributes: str,
+    *,
+    password: str | None,
+    rotate_password: bool = False,
+) -> RoleAction:
+    """Create ``role`` if missing and re-assert ``attributes``.
+
+    Password handling is deliberately conservative, because roles are
+    cluster-wide and shared by every database on the server:
+
+    * a new login role gets ``password``;
+    * an existing login role without any password gets ``password``;
+    * an existing login role **keeps its password** unless ``rotate_password``.
+    """
+    can_login = " LOGIN " in f" {attributes} "
+    row = await conn.fetchrow(
+        "SELECT rolpassword IS NOT NULL AS has_password "
+        "FROM pg_catalog.pg_authid WHERE rolname = $1",
+        role,
+    )
+    if row is None:
+        if can_login and password is None:
+            raise ValueError(f"a password is required to create login role {role}")
+        await conn.execute(f"CREATE ROLE {_ident(role)} WITH {attributes}")
+        if can_login:
+            assert password is not None
+            await _set_password(conn, role, password)
+        return RoleAction.CREATED
+
+    await conn.execute(f"ALTER ROLE {_ident(role)} WITH {attributes}")
+    if not can_login:
+        return RoleAction.UNCHANGED
+    if rotate_password:
+        if password is None:
+            raise ValueError(f"a password is required to rotate {role}")
+        await _set_password(conn, role, password)
+        return RoleAction.PASSWORD_ROTATED
+    if not row["has_password"]:
+        if password is None:
+            raise ValueError(f"login role {role} has no password; provide one")
+        await _set_password(conn, role, password)
+        return RoleAction.PASSWORD_SET
+    return RoleAction.UNCHANGED
+
+
 async def bootstrap_database(
     conn: asyncpg.Connection,
     *,
     database: str,
-    app_password: str,
-    migrator_password: str,
-) -> None:
+    app_password: str | None = None,
+    migrator_password: str | None = None,
+    rotate_passwords: bool = False,
+) -> dict[str, RoleAction]:
     """Create/correct roles, then lock down ``database`` and create schema ``core``.
 
-    ``conn`` must be a superuser connection **to ``database``**.
+    ``conn`` must be a superuser connection **to ``database``**. Passwords are
+    only needed for roles that are created, have no password, or are being
+    rotated (``rotate_passwords=True``, an explicit administrative action).
+    Returns what happened to each role.
     """
     is_superuser = await conn.fetchval(
         "SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user"
@@ -125,10 +189,17 @@ async def bootstrap_database(
     if current_db != database:
         raise ValueError("the bootstrap connection is not to the target database")
 
-    for role in (MIGRATOR_ROLE, APP_ROLE, JOB_CLAIMER_ROLE):
-        await _ensure_role(conn, role)
-    await _set_password(conn, MIGRATOR_ROLE, migrator_password)
-    await _set_password(conn, APP_ROLE, app_password)
+    passwords = {MIGRATOR_ROLE: migrator_password, APP_ROLE: app_password, JOB_CLAIMER_ROLE: None}
+    actions: dict[str, RoleAction] = {}
+    async with conn.transaction():
+        for role in (MIGRATOR_ROLE, APP_ROLE, JOB_CLAIMER_ROLE):
+            actions[role] = await ensure_role(
+                conn,
+                role,
+                ROLE_ATTRIBUTES[role],
+                password=passwords[role],
+                rotate_password=rotate_passwords,
+            )
 
     db = _ident(database)
     statements = [
@@ -149,12 +220,21 @@ async def bootstrap_database(
     async with conn.transaction():
         for statement in statements:
             await conn.execute(statement)
+    return actions
 
 
-async def run(settings: AdminSettings, database: str | None = None) -> str:
-    """Bootstrap ``database`` (default ``POSTGRES_DB``). Returns the database name."""
-    if settings.core_app_password is None or settings.core_migrator_password is None:
-        raise ValueError("CORE_APP_PASSWORD and CORE_MIGRATOR_PASSWORD must both be set")
+def _secret(value: SecretStr | None) -> str | None:
+    return None if value is None else value.get_secret_value()
+
+
+async def run(
+    settings: AdminSettings, database: str | None = None, *, rotate_passwords: bool = False
+) -> tuple[str, dict[str, RoleAction]]:
+    """Bootstrap ``database`` (default ``POSTGRES_DB``)."""
+    if rotate_passwords and (
+        settings.core_app_password is None or settings.core_migrator_password is None
+    ):
+        raise ValueError("--rotate-passwords needs CORE_APP_PASSWORD and CORE_MIGRATOR_PASSWORD")
     target = database or settings.postgres_db
     url = settings.admin_url(target)
     conn = await asyncpg.connect(
@@ -166,21 +246,36 @@ async def run(settings: AdminSettings, database: str | None = None) -> str:
         server_settings={"application_name": "core-bootstrap"},
     )
     try:
-        await bootstrap_database(
+        actions = await bootstrap_database(
             conn,
             database=target,
-            app_password=settings.core_app_password.get_secret_value(),
-            migrator_password=settings.core_migrator_password.get_secret_value(),
+            app_password=_secret(settings.core_app_password),
+            migrator_password=_secret(settings.core_migrator_password),
+            rotate_passwords=rotate_passwords,
         )
     finally:
         await conn.close()
-    return target
+    return target, actions
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m app.admin.bootstrap",
+        description="Create or correct the CORE database roles, privileges and schema.",
+    )
+    parser.add_argument(
+        "--rotate-passwords",
+        action="store_true",
+        help=(
+            "set the core_app and core_migrator passwords from CORE_APP_PASSWORD and "
+            "CORE_MIGRATOR_PASSWORD even if they already have one. Roles are cluster-wide: "
+            "this changes the credentials of every database on the server."
+        ),
+    )
+    args = parser.parse_args(argv)
     settings = load_admin_settings()
     try:
-        target = asyncio.run(run(settings))
+        target, actions = asyncio.run(run(settings, rotate_passwords=args.rotate_passwords))
     except (ValueError, PermissionError) as exc:
         print(f"bootstrap failed: {exc}", file=sys.stderr)
         return 1
@@ -188,10 +283,8 @@ def main() -> int:
         # Class name only: error messages may echo connection details.
         print(f"bootstrap failed: {type(exc).__name__}", file=sys.stderr)
         return 1
-    print(
-        f"bootstrap ok: roles {MIGRATOR_ROLE}, {APP_ROLE}, {JOB_CLAIMER_ROLE}; "
-        f"database {target}; schema {SCHEMA}"
-    )
+    roles = ", ".join(f"{role} {action}" for role, action in actions.items())
+    print(f"bootstrap ok: roles ({roles}); database {target}; schema {SCHEMA}")
     return 0
 
 

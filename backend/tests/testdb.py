@@ -17,7 +17,10 @@ three URLs disagree. It runs before anything is dropped.
 
 PostgreSQL roles are cluster-wide: the test database uses the same
 ``core_app``/``core_migrator`` roles as the development database on the same
-server, and the bootstrap (re)sets their passwords from these URLs.
+server. Test setup **never rotates** their passwords: it only sets one for a
+role it creates (a fresh server, as in CI). If a URL's password does not match
+the existing role, setup fails and says so; changing it is an explicit
+``python -m app.admin.bootstrap --rotate-passwords``.
 """
 
 from __future__ import annotations
@@ -57,6 +60,12 @@ def alembic_config(url: URL) -> Config:
 
 class UnsafeTestDatabaseError(RuntimeError):
     """The test database configuration could point at a non-test database."""
+
+
+class RolePasswordMismatchError(RuntimeError):
+    """A test URL's password does not match the existing (shared) role."""
+
+    __test__ = False
 
 
 class TestDatabaseNotConfiguredError(RuntimeError):
@@ -201,16 +210,27 @@ async def recreate_and_bootstrap(test_db: TestDatabase, dev_settings: Settings) 
 
     conn = await _connect(test_db.admin_url)
     try:
-        assert test_db.app_url.password is not None
-        assert test_db.migrator_url.password is not None
         await bootstrap_database(
             conn,
             database=name,
             app_password=test_db.app_url.password,
             migrator_password=test_db.migrator_url.password,
+            rotate_passwords=False,  # never change the shared roles' credentials
         )
     finally:
         await conn.close()
+
+    for label, url in (("core_app", test_db.app_url), ("core_migrator", test_db.migrator_url)):
+        try:
+            login = await _connect(url)
+        except asyncpg.InvalidPasswordError:
+            raise RolePasswordMismatchError(
+                f"the test password for {label} does not match the existing role. Roles are "
+                "shared by every database on this server and tests never change them: fix "
+                "the password in infrastructure/.env or CORE_TEST_*, or rotate deliberately "
+                "with `uv run python -m app.admin.bootstrap --rotate-passwords`"
+            ) from None
+        await login.close()
 
 
 async def drop(test_db: TestDatabase, dev_settings: Settings) -> None:
