@@ -194,3 +194,16 @@ Implements D-012 and AUTH §4 (Task 04). Choices the architecture left open:
 - **Organisation creation:** no self-service sign-up. An operator runs `python -m app.admin.create_organization`, which creates the organisation and invites its first `org_admin`, as `core_app`.
 - **E-mail:** behind an adapter. The development backend prints to the console and is refused when hosted. A real provider is a later decision.
 - **Path:** the current user is `GET /api/v1/auth/me` (was `/api/v1/me` in API_CONTRACTS).
+
+### D-024 — Core domain details: inspection states, media ownership, weighbridge tickets
+**Proposed** · application · 2026-12-03
+Implements DATABASE.md §4.2–4.4 (Task 05, migration `0003`). Where the brief and the earlier design differed, this is what was built:
+- **Inspection states** are `open | completed | void` (was `open | closed`). `void` keeps a mistaken inspection without deleting it and needs a reason. Both are final. Only `open` inspections accept new media; a database trigger enforces this under a row lock, and Task 08 must apply the same rule to model runs (`lock_open_inspection`).
+- **Media ownership.** A `media_asset` has exactly one owner through typed keys: an inspection, or, for documents only (challans, delivery notes, photographed paper), the load itself. No polymorphic subject. The storage key is fixed to `orgs/{org}/media/{id}/original.{ext}` by a CHECK. Owner, kind and key can never be updated.
+- **Weighbridge tickets** may be net-only, or gross and tare with `net = gross − tare` (DATABASE.md had `net_kg` generated, which ruled out net-only tickets). Values are stored in kg; `entered_unit` (`kg | t`) records the ticket's unit. Records add `ticket_reference`, `recorded_by` and a `correction_reason` required with `supersedes_id`. A correction supersedes one record **of the same load** (three-column FK), at most once. Records stay append-only. Weights are serialised as JSON **strings** to keep decimal precision.
+- **Value basis in the API:** origin blocks are labelled `declared`, weighbridge records `measured` (D-019). Nothing estimated from images is reported as a weight.
+- **Survey chain.** A survey stores only `building_id`; its project and site follow through composite keys, so they cannot disagree. A named surveyor must be a member of the organisation (composite FK to `membership`).
+- **State machines and side effects** are in `DATA_FLOW.md` §4.6. A first inspection moves a `draft` survey to `in_progress`, and a `received` or `reviewed` load to `inspecting`.
+- **API scope:** create, list and get for sites, projects, buildings, surveys, loads and inspections; `PATCH` changes status only. Editing other fields (including load origin) is deferred. Media is read-only over HTTP; media is created by `POST /media/upload-intents` in Task 07, which uses the media service built here. Ids of another organisation in a path give `404`; in a body they give `422` (unknown reference).
+- **Database privileges:** `core_app` has SELECT and INSERT on the domain tables, UPDATE only on listed columns (never ownership or parent columns), and no DELETE.
+

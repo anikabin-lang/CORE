@@ -30,7 +30,7 @@ Migrations live in `database/migrations/`, and `database/alembic.ini` points `sc
 ## 3. Layering rules
 
 - **Routers** parse input, resolve the `TenantContext`, call one service function and return a schema. They contain no SQL and no business rules.
-- **Services** hold business rules and transactions, write audit events and call other modules' services.
+- **Services** hold business rules and transactions, write audit events and call other modules' services. Each service method checks its permission itself (`authorize(ctx, Permission.X)`, which fails closed without a role), even though the router's `require` already did. A side effect that must commit in the same transaction (an inspection starting its survey or load) may call the other module's repository directly.
 - **Repositories** run SQL only and take a `TenantContext`. Every query is filtered by `organization_id`. A repository method without tenant scoping is a bug.
 - **Tenant transactions.** All tenant database work goes through `core.db.tenant_session(ctx)`. It begins a transaction and sets `app.org_id` (and `app.user_id`) with `set_config(..., true)`, which is transaction-local. RLS then enforces the same scoping in the database (`AUTH_AND_ACCESS_CONTROL.md` §5). No code opens a tenant transaction any other way. The identity module (Task 04) also uses `identity_session` (only `app.user_id`, to resolve memberships before any tenant context), `invitation_token_session` (only `app.invitation_token_hash`, to find one invitation) and `global_session` (global tables only).
 - **Database roles.** The API and worker connect as `core_app`. Alembic connects as `core_migrator`. No runtime process ever uses the migrator role.

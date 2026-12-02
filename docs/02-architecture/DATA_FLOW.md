@@ -148,6 +148,19 @@ A run always has at least one input (enforced when it is created).
 - **User retry:** creates a **new** `model_run` with `retry_of_model_run_id`. It covers only the failed or cancelled inputs and gets new chunks, so new request IDs. Terminal runs never reopen.
 - **Append-only (D-003, D-016):** no retry deletes or replaces earlier predictions. "Current results" for a media item in a context are those of the latest run in which that item succeeded, chosen at query time.
 
+### 4.6 Projects, surveys, loads and inspections (Task 05)
+
+Moves not listed are refused with `409`; terminal states have none. Tables: `app/modules/lifecycle.py`.
+
+| Record | Moves | Side effects and rules |
+|---|---|---|
+| Project | `planned → active → completed`; `planned`, `active` or `completed → archived` | Only `planned` and `active` projects accept new buildings and surveys |
+| Survey | `draft → in_progress → completed` | The first inspection moves `draft` to `in_progress`. Completing sets `completed_on`. `completed` accepts no new inspections. Task 09 adds the rule that no draft inventory items remain |
+| Incoming load | `received → inspecting → reviewed`; `reviewed → inspecting`; `received`, `inspecting` or `reviewed → accepted` or `rejected` | A new inspection moves `received` or `reviewed` to `inspecting`. `accepted` and `rejected` loads accept no new inspections. Weighbridge records can still be added or corrected |
+| Inspection | `open → completed`; `open → void` (reason required) | Only `open` inspections accept media, and later model runs. Enforced in the service under a row lock and by a database trigger |
+
+Every move is audited (`*.status_changed`, with `status_from` and `status_to`), including side effects.
+
 ## 5. Idempotency and recovery
 
 ### 5.1 Application API

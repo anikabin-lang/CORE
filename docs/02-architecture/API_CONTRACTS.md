@@ -23,6 +23,8 @@ The frontend only ever talks to the application API. It never calls the inferenc
 | Filtering | Plain query params (`?project_id=…&status=received`) |
 | Errors | RFC 9457 `application/problem+json`: `{type, title, status, detail, errors?: [{field, message}]}` |
 | Idempotency | `Idempotency-Key` header accepted on `POST /model-runs` and `POST /media/upload-intents` |
+| Decimals | Measured quantities (weights) are JSON strings, e.g. `"8250.000"`, to keep precision (D-024) |
+| Foreign ids | An id of another organisation (or an unknown one) is `404` in the path and `422` (`errors[].field`) in a body |
 | Schema source | FastAPI OpenAPI at `/api/v1/openapi.json`, from which the TS client is generated |
 
 ## 2. Resource map (MVP)
@@ -33,13 +35,13 @@ Prefix: `/api/v1/orgs/{org_id}`, except auth and the current user.
 |---|---|
 | Auth (Task 04) | `GET /api/v1/auth/csrf` · `POST /api/v1/auth/login` · `POST /api/v1/auth/logout` · `GET /api/v1/auth/me` (user + active memberships) · `POST /api/v1/auth/invitations/accept` |
 | Organisation | `GET /` ✅ · `PATCH /` · `GET /members` ✅ · `PATCH/DELETE /members/{membership_id}` ✅ (role change, revoke) · `GET/POST /invitations` ✅ · `POST /invitations/{id}/revoke` ✅ (Task 04; members are added by invitation, D-023) |
-| Sites | `GET/POST /sites` · `GET/PATCH /sites/{id}` |
-| Projects | `GET/POST /projects` · `GET/PATCH /projects/{id}` |
-| Buildings | `GET/POST /projects/{id}/buildings` · `GET/PATCH /buildings/{id}` |
-| Surveys | `GET/POST /buildings/{id}/surveys` · `GET/PATCH /surveys/{id}` |
-| Loads | `GET/POST /loads` · `GET/PATCH /loads/{id}` (incl. origin fields) · `POST /loads/{id}/weighbridge-records` |
-| Inspections | `POST /surveys/{id}/inspections` · `POST /loads/{id}/inspections` · `GET /inspections?survey_id=&load_id=` · `GET/PATCH /inspections/{id}` |
-| Media | `POST /media/upload-intents` · `POST /media/{id}/complete` · `GET /media?inspection_id=` · `GET /media/{id}` (includes short-lived `download_url`, `thumbnail_url`) |
+| Sites | `GET/POST /sites` ✅ · `GET /sites/{id}` ✅ · `PATCH /sites/{id}` |
+| Projects | `GET/POST /projects` ✅ · `GET/PATCH /projects/{id}` ✅ (PATCH: status) |
+| Buildings | `GET/POST /projects/{id}/buildings` ✅ · `GET /buildings/{id}` ✅ · `PATCH /buildings/{id}` |
+| Surveys | `GET/POST /buildings/{id}/surveys` ✅ · `GET/PATCH /surveys/{id}` ✅ (PATCH: status) |
+| Loads | `GET/POST /loads` ✅ (POST may include the first weighbridge ticket) · `GET /loads/{id}` ✅ (with all weighbridge records) · `PATCH /loads/{id}` ✅ (status; origin edits later) · `GET/POST /loads/{id}/weighbridge-records` ✅ |
+| Inspections | `POST /surveys/{id}/inspections` ✅ · `POST /loads/{id}/inspections` ✅ · `GET /inspections?survey_id=&load_id=&status=` ✅ · `GET/PATCH /inspections/{id}` ✅ (PATCH: complete or void) |
+| Media | `POST /media/upload-intents` · `POST /media/{id}/complete` · `GET /media?inspection_id=` or `?load_id=` ✅ · `GET /media/{id}` ✅ (metadata in Task 05; short-lived `download_url`, `thumbnail_url` in Task 07) |
 | Inference | `POST /model-runs` · `GET /model-runs?inspection_id=` · `GET /model-runs/{id}` · `POST /model-runs/{id}/cancel` · `POST /model-runs/{id}/retry` (new run for failed/cancelled inputs) · `GET /model-runs/{id}/predictions?type=&media_asset_id=` |
 | Review | `GET /predictions/{id}` · `POST /predictions/{id}/reviews` · `POST /media/{id}/reviews` (missed object) · `GET /review-queue` |
 | Component inventory | `GET/POST /surveys/{id}/inventory-items` · `GET/PATCH /inventory-items/{id}` · `POST /inventory-items/{id}/confirm` · `POST /inventory-items/{id}/evidence` · `GET /surveys/{id}/inventory.csv` |
