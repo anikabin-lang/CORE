@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI
 
 from app.api import health
 from app.api.deps import csrf_protect
-from app.api.v1 import auth, organizations
+from app.api.v1 import auth, inspections, loads, organizations, places
 from app.core.config import Settings, load_settings
 from app.core.db import Database
 from app.core.email import EmailSender, email_sender_from_settings
@@ -72,4 +72,7 @@ def create_app(settings: Settings | None = None, *, email: EmailSender | None = 
     app.include_router(health.router)
     app.include_router(auth.router, prefix=API_PREFIX)
     app.include_router(organizations.router, prefix=API_PREFIX)
+    app.include_router(places.router, prefix=API_PREFIX)
+    app.include_router(loads.router, prefix=API_PREFIX)
+    app.include_router(inspections.router, prefix=API_PREFIX)
     return app

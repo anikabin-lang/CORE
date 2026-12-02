@@ -44,6 +44,11 @@ known-first-party = ["app", "tests"]
 # S105/S106: test fixture passwords. S608: SQL built from constant table names
 # chosen by the test itself (parametrize), never from input.
 "tests/**" = ["S105", "S106", "S608"]
+# Domain repositories compose SQL from module-level column lists and fixed
+# fragments only; every value is a bound parameter.
+"app/modules/places/repository.py" = ["S608"]
+"app/modules/loads/repository.py" = ["S608"]
+"app/modules/inspections/repository.py" = ["S608"]
 
 [tool.mypy]
 python_version = "3.14"

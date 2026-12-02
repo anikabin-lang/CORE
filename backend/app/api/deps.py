@@ -28,6 +28,7 @@ from typing import Annotated, Any
 from fastapi import Depends, Path, Request, Response
 
 from app.core.config import Settings
+from app.core.db import Database
 from app.core.errors import AppError, NotAuthenticated
 from app.core.request_context import request_id_from_scope
 from app.core.security import (
@@ -76,6 +77,23 @@ class ServiceUnavailable(AppError):
     status = 503
     code = "database_not_configured"
     title = "Service Unavailable"
+
+
+def get_db(request: Request) -> Database:
+    db: Database | None = getattr(request.app.state, "db", None)
+    if db is None:
+        raise ServiceUnavailable("The database is not configured.")
+    return db
+
+
+Db = Annotated[Database, Depends(get_db)]
+
+
+def request_id(request: Request) -> str | None:
+    return request_id_from_scope(request.scope)
+
+
+RequestId = Annotated[str | None, Depends(request_id)]
 
 
 def client_info(request: Request) -> ClientInfo:

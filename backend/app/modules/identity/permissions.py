@@ -13,6 +13,9 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from app.core.errors import PermissionDenied
+from app.core.tenancy import TenantContext
+
 
 class Role(StrEnum):
     ORG_ADMIN = "org_admin"
@@ -59,3 +62,14 @@ def has_permission(role: str, permission: Permission) -> bool:
         return permission in ROLE_PERMISSIONS[Role(role)]
     except ValueError:
         return False  # unknown role: no access
+
+
+def authorize(ctx: TenantContext, permission: Permission) -> None:
+    """Service-boundary check: the context's role must grant ``permission``.
+
+    Routes already check through ``require``; services check again so that a
+    call from any other path (CLI, worker, another service) cannot skip it.
+    Fails closed when the context carries no role.
+    """
+    if ctx.role is None or not has_permission(ctx.role, permission):
+        raise PermissionDenied("Your role does not allow this action.")

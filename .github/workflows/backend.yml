@@ -90,8 +90,22 @@ jobs:
       - name: Unit tests
         run: uv run pytest -v -ra tests/unit
 
-      # Real PostgreSQL 18.7 as core_app: RLS, tenancy, auth, sessions, CSRF,
-      # permissions, invitations, throttling, migrations, bootstrap, /readyz.
-      # CORE_REQUIRE_DB_TESTS makes a missing database a failure, never a skip.
-      - name: PostgreSQL integration, security and tenancy tests
-        run: uv run pytest -v -ra tests/integration
+      # Real PostgreSQL 18.7. CORE_REQUIRE_DB_TESTS makes a missing database a
+      # failure, never a skip. Split into steps so each gate is visible; the
+      # last step runs every other integration file, so new files are never
+      # left out.
+      - name: Migrations (upgrade, downgrade, upgrade) and bootstrap
+        run: uv run pytest -v -ra tests/integration/test_migrations.py tests/integration/test_bootstrap.py
+
+      - name: Tenant isolation, RLS and database rules (as core_app)
+        run: uv run pytest -v -ra tests/integration/test_rls.py tests/integration/test_domain_db.py
+
+      # Auth, sessions, CSRF, permissions (role x endpoint), invitations,
+      # domain API (404 across organisations), audit, /readyz as core_app.
+      - name: API, authentication and permission tests (as core_app)
+        run: >-
+          uv run pytest -v -ra tests/integration
+          --ignore=tests/integration/test_migrations.py
+          --ignore=tests/integration/test_bootstrap.py
+          --ignore=tests/integration/test_rls.py
+          --ignore=tests/integration/test_domain_db.py
