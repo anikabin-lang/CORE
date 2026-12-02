@@ -6,3 +6,6 @@
 *.mp4 binary
 *.pt binary
 *.onnx binary
+*.webp binary
+*.mov binary
+*.pdf binary

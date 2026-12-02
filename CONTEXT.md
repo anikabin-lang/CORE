@@ -1,6 +1,6 @@
 # CORE — Product Context
 
-> Phase 0A was written from the Phase 0B application brief because the repository started empty. Items marked **[assumption]** need confirmation from the team and are tracked under *Open questions*.
+> Phase 0A was written from the Phase 0B application brief because the repository started empty. Items marked **[assumption]** are working assumptions that either workstream can refine. Related questions are tracked under *Open questions*.
 
 ## Problem
 

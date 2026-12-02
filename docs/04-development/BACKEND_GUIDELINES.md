@@ -29,7 +29,7 @@ Migrations live in `database/migrations/`, and `database/alembic.ini` points `sc
 
 - **Routers** parse input, resolve the `TenantContext`, call one service function and return a schema. They contain no SQL and no business rules.
 - **Services** hold business rules and transactions, write audit events and call other modules' services.
-- **Repositories** run SQL only and take a `TenantContext`. Every query is filtered by `organization_id`. A repository method without tenant scoping is a review blocker.
+- **Repositories** run SQL only and take a `TenantContext`. Every query is filtered by `organization_id`. A repository method without tenant scoping is a bug.
 - **Schemas** (Pydantic) are the API shape. Don't return ORM objects from routers.
 
 ## 4. Inference integration

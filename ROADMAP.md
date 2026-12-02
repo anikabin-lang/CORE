@@ -5,7 +5,7 @@ Phases are capability milestones, not dates.
 ## Phase 0A — Shared foundation ✅
 Root docs, product context, workstream ownership, decision log, repository layout.
 
-## Phase 0B — Application foundation ✅ (pending review)
+## Phase 0B — Application foundation ✅
 Application architecture, database design, API and inference contract design, auth model, media storage, deployment outline, development guidelines and the directory skeleton. **No application implementation.**
 
 ## Phase 0B (AI) — AI foundation (Krish, in parallel)

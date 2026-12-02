@@ -1,10 +1,10 @@
 # Phase 0B — Application Foundation: Completion Summary
 
-**Workstream:** Application · **Date:** 2026-12-02 · **Status:** Complete, pending team review
+**Workstream:** Application · **Date:** 2026-12-02 · **Status:** Complete
 
 ## Important context
 
-When this phase started, the repository was **empty**. The Phase 0A shared foundation did not exist yet. With the team's agreement, Phase 0A root documents were written first, derived **only** from the Phase 0B brief, and then Phase 0B was completed on top of them. Product assumptions are marked **[assumption]** in `CONTEXT.md`, and technology choices are **Proposed** in `DECISIONS.md` (D-006 to D-013). **Krish should review the Phase 0A documents and confirm or correct them.**
+When this phase started, the repository was **empty**. The Phase 0A shared foundation did not exist yet. With the team's agreement, Phase 0A root documents were written first, derived **only** from the Phase 0B brief, and then Phase 0B was completed on top of them. Product assumptions are marked **[assumption]** in `CONTEXT.md`, and technology choices are **Proposed** in `DECISIONS.md` (D-006 to D-013). The Phase 0A documents are a starting point that either workstream can refine directly.
 
 ## What was established
 
@@ -44,13 +44,13 @@ These are covered in `API_CONTRACTS.md` §3–4 and `DATA_FLOW.md` §2–4. They
 | Role and organisation model documented | ✅ |
 | Frontend/backend folder structure established | ✅ (placeholders) |
 | Local Mac development requirements documented | ✅ |
-| AI integration expectations documented | ✅ (draft contract, needs AI-workstream sign-off) |
+| AI integration expectations documented | ✅ (draft contract; evolving shared reference) |
 | No full application implementation started | ✅ (no application code written) |
 
-## Needs agreement before Phase 1
+## Open items going into Phase 1
 
-1. **Krish:** review the Phase 0A docs and the inference contract draft (`API_CONTRACTS.md` §4). In particular: mask encoding, sync vs async transport, composition basis, and taxonomy v0.
-2. **Both:** accept or amend proposed decisions D-006 to D-013.
+1. **Inference contract inputs from the AI workstream** (`API_CONTRACTS.md` §4): mask encoding, sync vs async transport, composition basis, and taxonomy v0. The draft is a working reference until these are settled.
+2. **Proposed decisions D-006 to D-013** stay Proposed and serve as the working defaults. Either workstream can revise them in `DECISIONS.md`.
 3. **Open product questions** (`CONTEXT.md`): jurisdiction and standards, first customer type, composition basis, photo privacy and retention.
 
 ## Recommended Phase 1 (walking skeleton)
