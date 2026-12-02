@@ -547,3 +547,111 @@ async def test_media_owner_and_key_cannot_change(
         code=INSUFFICIENT_PRIVILEGE,
         ctx=TenantContext(world.a.org),
     )
+
+
+# ------------------------------------------------- RLS on writes (not just reads)
+
+# One updatable column per table (core_app's column grants), set to a marker.
+CROSS_TENANT_UPDATES = {
+    "site": "name = 'hijacked'",
+    "project": "status = 'archived'",
+    "building": "name = 'hijacked'",
+    "pre_demolition_survey": "summary = 'hijacked'",
+    "incoming_load": "status = 'rejected'",
+    "inspection": "location_note = 'hijacked'",
+    "media_asset": "status = 'deleted'",
+}
+
+
+@pytest.mark.parametrize("table", list(CROSS_TENANT_UPDATES))
+async def test_cannot_update_another_tenants_rows(
+    app_db: Database, world: World, table: str
+) -> None:
+    """RLS USING hides B's row from A's UPDATE: nothing changes."""
+    target = world.b.domain[table]
+    assignment = CROSS_TENANT_UPDATES[table]
+    async with tenant_session(app_db, TenantContext(world.a.org)) as s:
+        result = await s.execute(
+            text(f"UPDATE core.{table} SET {assignment} WHERE id = :id"), {"id": target}
+        )
+        assert result.rowcount == 0  # type: ignore[attr-defined]
+    column = assignment.split(" = ", 1)[0]
+    row = await run(
+        app_db,
+        world.b.org,
+        f"SELECT {column} AS value FROM core.{table} WHERE id = :id",
+        {"id": target},
+    )
+    assert row.value != assignment.split(" = ", 1)[1].strip("'")
+
+
+# Rows that are valid for B in every other respect (B's own parents), written
+# from A's context: only RLS WITH CHECK stops them (the foreign keys would pass).
+CROSS_TENANT_ROWS = {
+    "site": "INSERT INTO core.site (organization_id, name, kind) VALUES (:b, 'x', 'other')",
+    "project": (
+        "INSERT INTO core.project (organization_id, site_id, name) VALUES (:b, :b_site, 'x')"
+    ),
+    "building": (
+        "INSERT INTO core.building (organization_id, project_id, name) VALUES (:b, :b_project, 'x')"
+    ),
+    "pre_demolition_survey": (
+        "INSERT INTO core.pre_demolition_survey (organization_id, building_id) "
+        "VALUES (:b, :b_building)"
+    ),
+    "incoming_load": (
+        "INSERT INTO core.incoming_load (organization_id, site_id, reference) "
+        "VALUES (:b, :b_site, 'x-' || gen_random_uuid())"
+    ),
+    "weighbridge_record": (
+        "INSERT INTO core.weighbridge_record (organization_id, incoming_load_id, net_kg, "
+        "entered_unit, measured_at) VALUES (:b, :b_load, 1, 'kg', now())"
+    ),
+    "inspection": (
+        "INSERT INTO core.inspection (organization_id, context, incoming_load_id) "
+        "VALUES (:b, 'incoming_load', :b_load)"
+    ),
+    "media_asset": (
+        "INSERT INTO core.media_asset (id, organization_id, incoming_load_id, kind, storage_key, "
+        "content_type, byte_size) VALUES (:mid, :b, :b_load, 'document', :b_key, "
+        "'application/pdf', 1)"
+    ),
+}
+
+
+@pytest.mark.parametrize("table", list(CROSS_TENANT_ROWS))
+async def test_cannot_insert_rows_into_another_tenant(
+    app_db: Database, world: World, table: str
+) -> None:
+    b = world.b
+    mid = uuid.uuid7()
+    params = {
+        "b": b.org,
+        "b_site": b.domain["site"],
+        "b_project": b.domain["project"],
+        "b_building": b.domain["building"],
+        "b_load": b.domain["incoming_load"],
+        "mid": mid,
+        "b_key": media_key(b.org, mid, "pdf"),
+    }
+    sql = CROSS_TENANT_ROWS[table]
+    await expect_error(
+        app_db,
+        sql,
+        {k: v for k, v in params.items() if f":{k}" in sql},
+        code=INSUFFICIENT_PRIVILEGE,
+        ctx=TenantContext(world.a.org),
+    )
+
+
+@pytest.mark.parametrize("table", list(CROSS_TENANT_UPDATES))
+async def test_rows_cannot_move_to_another_tenant(
+    app_db: Database, world: World, table: str
+) -> None:
+    await expect_error(
+        app_db,
+        f"UPDATE core.{table} SET organization_id = :b WHERE id = :id",
+        {"b": world.b.org, "id": world.a.domain[table]},
+        code=INSUFFICIENT_PRIVILEGE,
+        ctx=TenantContext(world.a.org),
+    )
