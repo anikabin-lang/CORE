@@ -201,6 +201,18 @@ async def test_authenticated_requests_need_the_session_bound_token(
 # --------------------------------------------------------------- sessions
 
 
+async def test_csrf_endpoint_keeps_a_signed_in_client_working(
+    api: TestClient, app_db: Database, auth_settings: Settings
+) -> None:
+    """Even if the CSRF cookie is lost, /auth/csrf restores the session-bound token."""
+    _, email = await create_user(app_db, auth_settings)
+    assert login(api, email).status_code == 200
+    bound = api.headers["X-CSRF-Token"]
+    api.cookies.delete("core_csrf")
+    assert csrf(api) == bound
+    assert api.post("/api/v1/auth/logout").status_code == 204
+
+
 async def test_me_requires_a_session(api: TestClient) -> None:
     r = api.get("/api/v1/auth/me")
     assert r.status_code == 401

@@ -20,7 +20,7 @@ from app.api.deps import (
     set_session_cookies,
 )
 from app.core.config import Settings
-from app.core.security import is_csrf_shaped
+from app.core.security import csrf_token_for_session, is_csrf_shaped
 from app.modules.identity.schemas import (
     CsrfResponse,
     InvitationAccept,
@@ -34,10 +34,18 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 @router.get("/csrf", summary="Get a CSRF token (sets the CSRF cookie)")
-async def csrf(request: Request, response: Response, settings: SettingsDep) -> CsrfResponse:
-    """Call before login. Returns the token already in the cookie, or issues one."""
+async def csrf(
+    request: Request, response: Response, settings: SettingsDep, user: OptionalUser
+) -> CsrfResponse:
+    """Signed in: the session-bound token. Otherwise the token already in the
+    cookie, or a new one."""
     existing = request.cookies.get(csrf_cookie_name(settings), "")
-    token = existing if is_csrf_shaped(existing) else new_anonymous_csrf()
+    if user is not None:
+        token = csrf_token_for_session(user.session_token)
+    elif is_csrf_shaped(existing):
+        token = existing
+    else:
+        token = new_anonymous_csrf()
     set_csrf_cookie(response, settings, token)
     response.headers["Cache-Control"] = "no-store"
     return CsrfResponse(csrf_token=token)

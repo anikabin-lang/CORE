@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 import httpx2
@@ -19,6 +20,8 @@ from sqlalchemy import text
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.tenancy import TenantContext, tenant_session
+from app.modules.identity.permissions import Role
+from app.modules.identity.service import IdentityService
 from tests.integration.authkit import (
     Org,
     add_member,
@@ -37,17 +40,27 @@ ROLES = ["org_admin", "project_manager", "reviewer", "operator", "viewer"]
 # Implemented endpoints and the roles AUTH §3 allows for each:
 #   reading the organisation and its members: "View everything in the org" (all roles);
 #   members and invitations: "Manage members and org settings" (org_admin only).
-Call = Callable[[TestClient, Org, uuid.UUID], httpx2.Response]
+Call = Callable[[TestClient, Org, "Targets"], httpx2.Response]
+
+
+@dataclass(frozen=True)
+class Targets:
+    membership_id: uuid.UUID
+    invitation_id: uuid.UUID
+
+
 ENDPOINTS: dict[str, tuple[Call, set[str], int]] = {
     "GET org": (lambda c, o, m: c.get(f"/api/v1/orgs/{o.id}"), set(ROLES), 200),
     "GET members": (lambda c, o, m: c.get(f"/api/v1/orgs/{o.id}/members"), set(ROLES), 200),
     "PATCH member": (
-        lambda c, o, m: c.patch(f"/api/v1/orgs/{o.id}/members/{m}", json={"role": "operator"}),
+        lambda c, o, m: c.patch(
+            f"/api/v1/orgs/{o.id}/members/{m.membership_id}", json={"role": "operator"}
+        ),
         {"org_admin"},
         204,
     ),
     "DELETE member": (
-        lambda c, o, m: c.delete(f"/api/v1/orgs/{o.id}/members/{m}"),
+        lambda c, o, m: c.delete(f"/api/v1/orgs/{o.id}/members/{m.membership_id}"),
         {"org_admin"},
         204,
     ),
@@ -64,22 +77,32 @@ ENDPOINTS: dict[str, tuple[Call, set[str], int]] = {
         {"org_admin"},
         201,
     ),
+    "POST invitation revoke": (
+        lambda c, o, m: c.post(f"/api/v1/orgs/{o.id}/invitations/{m.invitation_id}/revoke"),
+        {"org_admin"},
+        204,
+    ),
 }
 CASES = [(role, name) for role in ROLES for name in ENDPOINTS]
 
 
 @pytest.mark.parametrize(("role", "endpoint"), CASES)
 async def test_role_endpoint_matrix(
-    api: TestClient, app_db: Database, auth_settings: Settings, role: str, endpoint: str
+    api: TestClient,
+    app_db: Database,
+    auth_settings: Settings,
+    identity: IdentityService,
+    role: str,
+    endpoint: str,
 ) -> None:
     org = await create_org(app_db)
     caller = await add_member(app_db, auth_settings, org, role)
     await add_member(app_db, auth_settings, org, "org_admin")  # never leave org without an admin
-    target = await add_member(app_db, auth_settings, org, "viewer")
+    target = await _targets(identity, app_db, auth_settings, org)
     assert login(api, caller.email).status_code == 200
 
     call, allowed_roles, success = ENDPOINTS[endpoint]
-    r = call(api, org, target.membership_id)
+    r = call(api, org, target)
     if role in allowed_roles:
         assert r.status_code == success, r.text
     else:
@@ -89,13 +112,17 @@ async def test_role_endpoint_matrix(
 
 @pytest.mark.parametrize("endpoint", list(ENDPOINTS))
 async def test_requires_authentication(
-    api: TestClient, app_db: Database, auth_settings: Settings, endpoint: str
+    api: TestClient,
+    app_db: Database,
+    auth_settings: Settings,
+    identity: IdentityService,
+    endpoint: str,
 ) -> None:
     org = await create_org(app_db)
-    target = await add_member(app_db, auth_settings, org, "viewer")
+    target = await _targets(identity, app_db, auth_settings, org)
 
     csrf(api)  # so unsafe methods reach authentication rather than failing CSRF
-    r = ENDPOINTS[endpoint][0](api, org, target.membership_id)
+    r = ENDPOINTS[endpoint][0](api, org, target)
     assert r.status_code == 401
     assert problem(r)["code"] == "not_authenticated"
 
@@ -155,6 +182,27 @@ async def test_cannot_reach_another_orgs_member_through_own_org(
     assert role == "viewer"
 
 
+async def test_cannot_revoke_another_orgs_invitation(
+    api: TestClient, app_db: Database, auth_settings: Settings, identity: IdentityService
+) -> None:
+    org_a, org_b = await create_org(app_db, "a"), await create_org(app_db, "b")
+    admin_a = await add_member(app_db, auth_settings, org_a, "org_admin")
+    b = await _targets(identity, app_db, auth_settings, org_b)
+    assert login(api, admin_a.email).status_code == 200
+
+    for org_id in (org_a.id, org_b.id):
+        r = api.post(f"/api/v1/orgs/{org_id}/invitations/{b.invitation_id}/revoke")
+        assert r.status_code == 404
+    async with tenant_session(app_db, TenantContext(org_b.id)) as s:
+        revoked_at = (
+            await s.execute(
+                text("SELECT revoked_at FROM core.invitation WHERE id = :id"),
+                {"id": b.invitation_id},
+            )
+        ).scalar_one()
+    assert revoked_at is None
+
+
 async def test_permission_changes_apply_on_the_next_request(
     api: TestClient, app_db: Database, auth_settings: Settings
 ) -> None:
@@ -211,6 +259,22 @@ async def test_membership_changes_are_audited(
     ]
     assert events[0]["changes"] == {"role_from": "viewer", "role_to": "reviewer"}
     assert all(e["request_id"] for e in events)
+
+
+async def _targets(
+    identity: IdentityService, db: Database, settings: Settings, org: Org
+) -> Targets:
+    """A viewer membership and an open invitation to act on."""
+    member = await add_member(db, settings, org, "viewer")
+    inviter = await add_member(db, settings, org, "org_admin")
+    invitation = await identity.create_invitation(
+        TenantContext(org.id, inviter.user_id, Role.ORG_ADMIN),
+        email=unique_email("open"),
+        role=Role.VIEWER,
+        display_name=None,
+        request_id=None,
+    )
+    return Targets(member.membership_id, invitation.id)
 
 
 async def _audit(db: Database, org_id: uuid.UUID) -> list[dict[str, Any]]:
