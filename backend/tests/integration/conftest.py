@@ -23,6 +23,7 @@ from sqlalchemy import text
 from app.core.config import APP_ROLE, Settings, load_admin_settings, load_settings
 from app.core.db import Database
 from tests.testdb import (
+    RolePasswordMismatchError,
     TestDatabase,
     TestDatabaseNotConfiguredError,
     UnsafeTestDatabaseError,
@@ -68,6 +69,8 @@ def test_database(test_database_config: TestDatabase, dev_settings: Settings) ->
     """The test database, freshly recreated, bootstrapped and migrated to head."""
     try:
         asyncio.run(recreate_and_bootstrap(test_database_config, dev_settings))
+    except RolePasswordMismatchError as exc:
+        pytest.fail(str(exc))
     except (OSError, TimeoutError) as exc:
         _unavailable(f"{type(exc).__name__}: cannot connect")
     command.upgrade(alembic_config(test_database_config.migrator_url), "head")
@@ -118,6 +121,8 @@ def migration_test_database(
     scratch = test_database_config.with_database(f"{base}_migrations_test")
     try:
         asyncio.run(recreate_and_bootstrap(scratch, dev_settings))
+    except RolePasswordMismatchError as exc:
+        pytest.fail(str(exc))
     except (OSError, TimeoutError) as exc:
         _unavailable(f"{type(exc).__name__}: cannot connect")
     return scratch

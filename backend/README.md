@@ -34,7 +34,8 @@ docker compose -f infrastructure/docker-compose.yml up -d postgres s3
 
 cd backend
 uv sync
-uv run python -m app.admin.bootstrap      # once, as the Compose superuser: roles + schema core
+uv run python -m app.admin.bootstrap      # as the Compose superuser: roles + schema core (never rotates passwords;
+                                          #   use --rotate-passwords deliberately)
 uv run alembic -c ../database/alembic.ini upgrade head   # as core_migrator
 uv run python -m app                      # http://127.0.0.1:8000, as core_app
 # or, with auto-reload:

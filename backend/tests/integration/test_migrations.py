@@ -194,14 +194,8 @@ async def _bootstrap_again(db: TestDatabase, drift: str | None = None) -> None:
     try:
         if drift:
             await conn.execute(drift)
-        assert db.app_url.password is not None
-        assert db.migrator_url.password is not None
-        await bootstrap_database(
-            conn,
-            database=db.name,
-            app_password=db.app_url.password,
-            migrator_password=db.migrator_url.password,
-        )
+        # Existing roles: a plain bootstrap needs no passwords at all.
+        await bootstrap_database(conn, database=db.name)
     finally:
         # Never leave a drifted role behind, even if the bootstrap failed.
         await conn.execute(f'ALTER ROLE "{JOB_CLAIMER_ROLE}" NOLOGIN NOINHERIT')

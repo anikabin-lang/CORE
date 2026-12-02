@@ -98,7 +98,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 
 The backend reads the PostgreSQL settings from `infrastructure/.env`, so no second copy of any password is needed. Three identities are used: the Compose superuser (`POSTGRES_USER`) only for the bootstrap, `core_migrator` for Alembic, and `core_app` for the API. See `backend/README.md`.
 
-Integration tests use a separate database, `<POSTGRES_DB>_test` (`core_test`), which they drop and recreate on every run; they never touch `core`. Roles are cluster-wide, so the test database shares `core_app`/`core_migrator` with the development database, and the test bootstrap re-applies their passwords from `.env`.
+Integration tests use a separate database, `<POSTGRES_DB>_test` (`core_test`), which they drop and recreate on every run; they never touch `core`. Roles are cluster-wide, so the test database shares `core_app`/`core_migrator` with the development database, but test setup **never changes their passwords**. If a password in `.env` no longer matches the role, the tests fail with a hint. Changing a role password is an explicit step: `uv run python -m app.admin.bootstrap --rotate-passwords` (it affects every database on the server).
 
 Later Phase 1.1 tasks add the seed, the worker (`python -m app.worker`, Task 06) and the frontend (`pnpm install`, `pnpm gen:api`, `pnpm dev` on http://localhost:5173 proxying `/api` → `:8000`, Task 10).
 

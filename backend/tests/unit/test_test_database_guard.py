@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from pydantic import SecretStr
 from sqlalchemy.engine import make_url
 
+from app.admin.bootstrap import run as run_bootstrap
 from app.admin.bootstrap import scram_sha256_verifier
 from app.core.config import AdminSettings, Settings
 from tests.testdb import (
@@ -122,3 +125,9 @@ def test_scram_verifier_format() -> None:
     assert verifier == scram_sha256_verifier("pencil", salt=b"0123456789abcdef")
     assert scram_sha256_verifier("pencil") != scram_sha256_verifier("pencil")  # random salt
     assert "pencil" not in verifier
+
+
+def test_rotation_requires_both_passwords(clean_env: pytest.MonkeyPatch) -> None:
+    # Fails before connecting to anything.
+    with pytest.raises(ValueError, match="rotate-passwords"):
+        asyncio.run(run_bootstrap(AdminSettings(_env_file=None), rotate_passwords=True))
