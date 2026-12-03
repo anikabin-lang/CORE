@@ -2,6 +2,8 @@
 
 **Owner:** Application workstream · **Status:** Phase 1.0, revised 2026-12-03 (stack proposed in D-007)
 
+> **Task 10 (D-029) built the skeleton:** `app/` (router, providers, shell, org switcher, guards), `api/`, `components/` and `features/{auth,organizations,dashboard,placeholders}` exist; the other feature folders below come with their screens. Differences so far: TypeScript 6, React Router 8 data mode with `createBrowserRouter`; the dev server proxies `/api` (same origin, no CORS); CSRF token in memory; org-scoped query keys start with `["org", orgId]`. See `frontend/README.md` for commands.
+
 ## 1. Stack
 
 React 19 + TypeScript 6.0 (strict; TypeScript 7 later, once lint tooling supports it) + Vite 8 · React Router 8 in data/declarative SPA mode (fall back to 7.x if Task 10 finds SPA mode unsupported) · TanStack Query 5 (server state) · Node.js 24 LTS · pnpm 12 · react-hook-form + zod (forms) · `openapi-typescript` + `openapi-fetch` (typed API client) · MSW (mocks) · Vitest + Testing Library · Playwright (e2e) · ESLint + Prettier.

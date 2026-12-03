@@ -29,7 +29,7 @@ Final application architecture: inspection-centred data model; job, execution, c
 | 07 ✅ | Migration `0005` (D-026). Media: upload intent → PUT → complete; enqueue `media_pending_expiry` and `media_rendition` (transactional enqueue) and register their handlers → rendition and thumbnail | Upload tests incl. wrong type, size and missing object |
 | 08 ✅ | Migration `0006` (D-027): model_run, input, chunk, prediction, human_review; `inference_chunk` job kind with `model_run_chunk_id` (recreate `core.claim_next_job`, D-025); **mock** adapter with request ID, fingerprint and replay (real adapter waits for Krish); normaliser; fenced finalise; rollup; prediction-level reviews | Lifecycle tests in `TESTING_STRATEGY.md` §2 |
 | 09 ✅ | Migration `0007` (D-028): component_inventory_item, component_evidence, inventory API, survey-completion rule; reads of model runs made read-only | Evidence and survey-completion rules |
-| 10 | Frontend skeleton: Vite, React 19, router, Query, generated client, login, org switcher, **MOCK DATA** badge | Typecheck, lint and Vitest green |
+| 10 ✅ | Frontend skeleton (D-029): Vite, React 19, router, Query, generated client, login, org switcher, **MOCK DATA** badge | Typecheck, lint and Vitest green |
 | 11 | Frontend flows: load → inspection → review; building → survey → inspection → review → inventory | Both Playwright journeys pass |
 | 12 | Draft contract schemas and examples, with Krish (shared) + contract tests | Examples validate; the normaliser accepts every example |
 

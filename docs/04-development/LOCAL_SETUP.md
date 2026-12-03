@@ -102,6 +102,8 @@ The backend reads the PostgreSQL settings from `infrastructure/.env`, so no seco
 
 **Upgrading to migration `0004` (job queue, Task 06):** run the plain bootstrap again **before** `alembic upgrade head`. It makes `core_migrator` a member of `core_job_claimer` (`WITH INHERIT FALSE, SET TRUE`), which the migration needs to hand the claim function over; without it the migration stops with a hint. A plain bootstrap never changes existing passwords.
 
+**Frontend (Task 10):** `cd frontend && pnpm install && pnpm dev` (Node 24+, pnpm 12), then open http://localhost:5173 with the backend running on port 8000 (`uv run uvicorn --factory app.main:create_app --reload` from `backend/`; set `VITE_BACKEND_URL` to change the target). See `frontend/README.md`.
+
 **Upgrading to migration `0007` (component inventory, Task 09):** run the plain bootstrap, then `alembic upgrade head`. Nothing else is needed.
 
 **Upgrading to migration `0006` (model runs, Task 08):** run the plain bootstrap, then `alembic upgrade head`. The migration recreates `core.claim_next_job`, so `core_migrator` must still be a member of `core_job_claimer` (see `0004`). Inference is **mock** only: nothing needs configuring, but the worker's mock service fetches renditions through `S3_ENDPOINT_URL`, so it must be reachable from the host.
