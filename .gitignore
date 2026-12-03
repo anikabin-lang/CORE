@@ -39,3 +39,6 @@ ml/runs/
 *.onnx
 *.ckpt
 *.safetensors
+
+# Frontend build info
+*.tsbuildinfo

@@ -1,0 +1,24 @@
+.page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+.card {
+  width: min(26rem, 100%);
+  padding: var(--space-6);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius);
+}
+.notice {
+  padding: var(--space-3);
+  background: #eef3ff;
+  border-radius: var(--radius);
+}
+.error {
+  padding: var(--space-3);
+  color: var(--colour-danger);
+  background: #fdeceb;
+  border-radius: var(--radius);
+}

@@ -1,0 +1,26 @@
+.button {
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.primary {
+  background: var(--colour-primary);
+  color: var(--colour-primary-text);
+}
+.secondary {
+  background: var(--colour-surface);
+  color: var(--colour-text);
+  border-color: var(--colour-border);
+}
+.danger {
+  background: var(--colour-danger);
+  color: #fff;
+}

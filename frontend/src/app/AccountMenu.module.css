@@ -1,0 +1,20 @@
+.wrap {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  min-width: 16rem;
+  padding: var(--space-4);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius);
+  z-index: 20;
+  display: grid;
+  gap: var(--space-3);
+}
+.who {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
