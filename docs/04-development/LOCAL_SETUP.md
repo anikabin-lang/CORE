@@ -102,6 +102,8 @@ The backend reads the PostgreSQL settings from `infrastructure/.env`, so no seco
 
 **Upgrading to migration `0004` (job queue, Task 06):** run the plain bootstrap again **before** `alembic upgrade head`. It makes `core_migrator` a member of `core_job_claimer` (`WITH INHERIT FALSE, SET TRUE`), which the migration needs to hand the claim function over; without it the migration stops with a hint. A plain bootstrap never changes existing passwords.
 
+**Upgrading to migration `0006` (model runs, Task 08):** run the plain bootstrap, then `alembic upgrade head`. The migration recreates `core.claim_next_job`, so `core_migrator` must still be a member of `core_job_claimer` (see `0004`). Inference is **mock** only: nothing needs configuring, but the worker's mock service fetches renditions through `S3_ENDPOINT_URL`, so it must be reachable from the host.
+
 **Upgrading to migration `0005` (media uploads, Task 07):** run the plain bootstrap, then `alembic upgrade head`, as for every migration. Nothing else is needed.
 
 **The worker** (`uv run python -m app.worker`) runs the media jobs: upload expiry and image renditions. Without `S3_*` settings it registers no handlers and logs `worker.storage_not_configured`. Run it while you upload, or pending uploads never expire and images stay `processing_status: queued`. It refuses to start as a role that could bypass RLS. Settings, all optional, in `infrastructure/.env`:
@@ -129,6 +131,12 @@ The backend reads the PostgreSQL settings from `infrastructure/.env`, so no seco
 | `MEDIA_PREVIEW_MAX_PX`, `MEDIA_THUMBNAIL_MAX_PX`, `MEDIA_JPEG_QUALITY` | `2048`, `512`, `85` | Renditions |
 | `MEDIA_MAX_IMAGE_PIXELS` | `100000000` | Larger images fail with `image_too_large` |
 | `S3_MAX_CONCURRENCY` | `8` | Concurrent S3 calls per process |
+| `INFERENCE_ADAPTER` | `mock` | Only `mock` exists (D-027) |
+| `INFERENCE_CHUNK_SIZE`, `INFERENCE_MAX_MEDIA_PER_RUN` | `8`, `200` | Media per inference request; media per run |
+| `INFERENCE_MIN_CONFIDENCE` | `0.25` | Sent as a request option (part of the fingerprint) |
+| `INFERENCE_MEDIA_URL_TTL_S` | `3600` | Lifetime of the signed rendition URLs sent to the service; re-signed on every dispatch |
+| `INFERENCE_POLL_INTERVAL_S`, `INFERENCE_POLL_TIMEOUT_S` | `1.0`, `60` | Polling for a result inside one job attempt |
+| `MOCK_INFERENCE_RETENTION_S`, `MOCK_INFERENCE_ASYNC` | `604800` (7 days), `true` | Mock service retention; answer `202` then `GET`, or answer at once |
 
 **Media tests** use the bucket `<S3_BUCKET>-test` (`core-local-test`) on the Compose S3 server, which they create and empty. To use another bucket, set `CORE_TEST_S3_BUCKET`; its name must end in `-test`. They never touch `core-local`. Without the S3 server they are skipped locally, and they fail in CI.
 

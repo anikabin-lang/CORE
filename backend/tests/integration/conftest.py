@@ -28,8 +28,12 @@ from app.core.config import APP_ROLE, Settings, load_admin_settings, load_settin
 from app.core.db import Database
 from app.core.email import EmailMessage
 from app.core.security import PasswordHashing
+from app.core.tenancy import TenantContext, tenant_session
 from app.main import create_app
 from app.modules.identity.service import IdentityService
+from app.modules.jobs import service as job_service
+from tests.integration.authkit import CREATED_ORGS
+from tests.integration.inferencekit import inference_settings, rig  # noqa: F401
 from tests.integration.jobkit import drained  # noqa: F401
 from tests.integration.mediakit import (  # noqa: F401 - shared fixtures
     media,
@@ -204,3 +208,36 @@ async def identity(app_db: Database, auth_settings: Settings, outbox: MemoryEmai
     return IdentityService(
         app_db, auth_settings, PasswordHashing.from_settings(auth_settings), outbox
     )
+
+
+@pytest.fixture(autouse=True)
+async def _cancel_leftover_jobs(request: pytest.FixtureRequest) -> AsyncIterator[None]:
+    """Cancel the jobs a test leaves queued, backing off or running.
+
+    Such jobs would otherwise become claimable in the middle of a later test
+    (a backoff elapses, a 30 s lease lapses), and a worker there would take
+    them. Only the organisations this test created are touched.
+    """
+    before = set(CREATED_ORGS)
+    yield
+    created = CREATED_ORGS - before
+    if not created or "test_database" not in request.fixturenames:
+        return
+    test_db: TestDatabase = request.getfixturevalue("test_database")
+    db = Database(test_db.app_url, pool_size=1, max_overflow=0, application_name="core-tests")
+    try:
+        for org in created:
+            async with tenant_session(db, TenantContext(org)) as s:
+                ids = (
+                    (
+                        await s.execute(
+                            text("SELECT id FROM core.job WHERE status IN ('queued', 'running')")
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                for job_id in ids:
+                    await job_service.cancel(s, org, job_id)
+    finally:
+        await db.dispose()

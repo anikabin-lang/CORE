@@ -53,6 +53,8 @@ class HttpInferenceClient: ...   # talks to contracts/inference/v1 over HTTP
 - The worker validates every result against the schema and the declared taxonomy. It writes the raw result and masks under its execution prefix (no transaction open), then normalises the result into `prediction` rows in the finalise transaction.
 - Timeouts and whole-request transient errors are retried at the job level (maximum 3 attempts, exponential backoff). Per-item errors are recorded on `model_run_input`.
 
+> **Task 08 (D-027):** the inference worker (`app/modules/inference/handler.py`) follows this flow with the **mock** adapter (`mock.py`) behind the `InferenceClient` protocol (`client.py`). Draft wire types live in `contract.py`, mock fixtures in `mock_fixtures/`, and results are turned into predictions by the pure `normalise.py`. Lock order is job → chunk → run. A handler may implement `FailureAware.on_failed`, called in the same transaction that fails its job for good.
+
 ## 5. Job worker
 
 - **Data model:** `job` (queue) and `job_execution` (attempts), with typed target foreign keys (`DATABASE.md` §4.5). Kinds in Phase 1.1: `inference_chunk`, `media_rendition`, `media_pending_expiry`.

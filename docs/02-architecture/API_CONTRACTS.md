@@ -104,6 +104,8 @@ Object keys, the bucket and multipart upload ids are never response fields; they
 
 ### 3.2 Create an inference job
 
+> **Built in Task 08 against the MOCK adapter (D-027); everything in §3.2–3.5 stays a draft until Krish agrees §4.** Differences from the sketches below: task names are `instance | region | composition` (`incoming_load` accepts `region` and `composition`; `pre_demolition` accepts `instance`); `Idempotency-Key` is required on create and retry; `tasks` and `media_asset_ids` are optional (default: every task of the context, every ready image of the inspection); responses add `progress`, `adapter`, `retry_of_model_run_id`, `cancel_requested_at`, `requested_by`; extra endpoints are `GET /model-runs`, `/model-runs/{id}/inputs`, `POST /model-runs/{id}/cancel` (`409 model_run_finished` for a finished run), `POST /model-runs/{id}/retry` (new run for failed or cancelled inputs, `409` while not final or with nothing to retry), `GET /predictions/{id}`, `GET /predictions/{id}/reviews`, `POST` and `GET /media/{id}/reviews` (added detections). Predictions return `bbox`, `area_fraction`, `polygons`, `mask`, `composition`, `taxonomy`, `model`, `contract_version`, `source`, `review_status` and `current_review`. There is no `GET /loads/{id}/composition` yet.
+
 ```http
 POST /api/v1/orgs/{org_id}/model-runs
 Idempotency-Key: …
