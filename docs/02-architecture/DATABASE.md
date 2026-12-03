@@ -143,38 +143,37 @@ See D-010 and D-020, and `DATA_FLOW.md` §3–5 for states and transactions.
 **ModelRunInput**: one media item in one run.
 `id, organization_id, model_run_id, model_run_chunk_id, media_asset_id, status (pending | succeeded | failed | cancelled), error_code, error_retryable bool, finished_at`. Unique on `(model_run_id, media_asset_id)`. Each item belongs to exactly one chunk.
 
-**Job**: a queue row. Targets are **typed foreign keys**, never a generic `(target_type, target_id)` pair.
+**Job**: a queue row. Targets are **typed foreign keys**, never a generic `(target_type, target_id)` pair. **Built in Task 06** (migration `0004`, D-025) for the two media kinds; Task 08 adds `inference_chunk`.
 
 | Column | Notes |
 |---|---|
-| `id, organization_id` | |
-| `kind` | `inference_chunk | media_rendition | media_pending_expiry` |
-| `model_run_chunk_id` | Composite FK → `model_run_chunk`. Set only for `inference_chunk` |
-| `media_asset_id` | Composite FK → `media_asset`. Set only for the media kinds |
-| `status` | `queued | running | succeeded | failed | cancelled` |
-| `available_at, attempts, max_attempts (default 3)` | Backoff and attempt limit |
-| `current_execution_id, lease_expires_at` | The lease. `current_execution_id` is the lease token |
-| `last_error_code, created_at, finished_at` | |
+| `id, organization_id` | `UNIQUE (organization_id, id)` for composite keys |
+| `kind` | `media_rendition | media_pending_expiry` now (CHECK); `inference_chunk` in Task 08 |
+| `media_asset_id` | Composite FK `(organization_id, media_asset_id)` → `media_asset`. Required for the media kinds |
+| `model_run_chunk_id` | **Task 08.** Composite FK → `model_run_chunk`. Set only for `inference_chunk` |
+| `status` | `queued | running | succeeded | failed | cancelled` (trigger-enforced moves, `DATA_FLOW.md` §4.1) |
+| `available_at, attempts, max_attempts (default 3, 1–20)` | Backoff and attempt limit. `0 ≤ attempts ≤ max_attempts` |
+| `current_execution_id, lease_expires_at` | The lease. `current_execution_id` is the fencing token; composite FK `(organization_id, id, current_execution_id)` → an execution **of this job** |
+| `last_error_code, last_error_detail` | Code `^[a-z][a-z0-9_]{0,63}$`; detail ≤ 500 characters, never raw exception text |
+| `created_at, updated_at, finished_at` | `finished_at` is set exactly when the status is final |
 
-Constraints:
+Constraints (as built; Task 08 extends the kind CHECK):
 
 ```sql
-CHECK (
-  (kind = 'inference_chunk'
-     AND model_run_chunk_id IS NOT NULL AND media_asset_id IS NULL)
-  OR (kind IN ('media_rendition', 'media_pending_expiry')
-     AND media_asset_id IS NOT NULL AND model_run_chunk_id IS NULL)
-)
-UNIQUE (model_run_chunk_id)                 -- one job per chunk (NULLs not compared)
-UNIQUE (kind, media_asset_id)               -- one job of each media kind per asset
+CHECK (kind IN ('media_pending_expiry', 'media_rendition') AND media_asset_id IS NOT NULL)
+UNIQUE (organization_id, kind, media_asset_id) WHERE media_asset_id IS NOT NULL  -- one job of each media kind per asset
 CHECK ((status = 'running') = (current_execution_id IS NOT NULL AND lease_expires_at IS NOT NULL))
-INDEX (status, available_at) WHERE status IN ('queued', 'running')
+CHECK ((status IN ('succeeded', 'failed', 'cancelled')) = (finished_at IS NOT NULL))
+INDEX (available_at, id) WHERE status IN ('queued', 'running')     -- what the claim scans
+-- Task 08: UNIQUE (model_run_chunk_id), and the kind/target CHECK becomes the either/or form.
 ```
 
-A new job kind is a migration that adds a typed FK column and extends the `CHECK`. `media_pending_expiry` replaces a global clean-up sweep. It is queued when an upload intent is created (`available_at` = +24 h) and deletes the asset if it is still `pending`.
+No `priority` column: nothing needs one yet. A new job kind is a migration that adds a typed FK column, extends the `CHECK` and recreates `core.claim_next_job` (AUTH §5.4). `media_pending_expiry` replaces a global clean-up sweep. It will be queued when an upload intent is created (`available_at` = +24 h, Task 07) and deletes the asset if it is still `pending`.
 
-**JobExecution**: one attempt. Its `id` is the lease token.
-`id, organization_id, job_id, attempt_no, worker_id, status (running | succeeded | failed | lost), started_at, heartbeat_at, finished_at, error_code, error_detail`. Unique on `(job_id, attempt_no)`.
+**JobExecution**: one attempt. Its `id` is the fencing token. **Built in Task 06.**
+`id, organization_id, job_id, attempt_no (1–20), worker_id (1–200 chars), status (running | succeeded | failed | lost | cancelled), lease_seconds, started_at, heartbeat_at, finished_at, error_code, error_detail`. Unique on `(job_id, attempt_no)` and `(organization_id, job_id, id)`; composite FK to its job. `finished_at` is set exactly when the status is not `running`. Only `core.claim_next_job` creates executions; identity columns never change and a finished execution never changes.
+
+**Privileges and RLS (both tables):** ENABLE and FORCE RLS; `tenant_isolation` for `core_app`; `core_job_claimer` policies limited to unfinished rows (AUTH §5.4). `core_app` has `SELECT`, column-level `INSERT` on `job (id, organization_id, kind, media_asset_id, available_at, max_attempts)`, column-level `UPDATE` for heartbeat, finish, retry and cancel, **no** `INSERT` on `job_execution`, and no `DELETE` on either (rows are kept; triggers also refuse `DELETE` and `TRUNCATE`).
 
 **Prediction** (append-only; D-003, D-016): one AI output for one input.
 `id, organization_id, model_run_id, model_run_chunk_id, model_run_input_id, media_asset_id, job_execution_id, result_index, type (detection | segmentation | composition), taxonomy_id, taxonomy_version, label_code (null for composition), confidence numeric(5,4), payload jsonb, schema_version, source (mock | live), created_at`

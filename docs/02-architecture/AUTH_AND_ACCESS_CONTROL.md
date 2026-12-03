@@ -76,11 +76,11 @@ Tenant isolation has three layers, each of which would stop a cross-tenant leak 
 |---|:-:|:-:|:-:|---|---|
 | `core_migrator` | yes | **yes**: schema `core`, all tables and functions except the claim function | **yes** | Alembic and one-off admin scripts only. **Never** the API or the worker | DDL. Cross-tenant data migrations |
 | `core_app` | yes | no | **no** | API and worker | `SELECT/INSERT/UPDATE` on tenant tables (no `UPDATE`/`DELETE` on append-only tables); `EXECUTE` on `core.claim_next_job` only |
-| `core_job_claimer` | **no** (`NOLOGIN`) | only `core.claim_next_job` | **no** | Nobody directly. It exists only as the owner of the claim function | `USAGE` on schema `core`; `SELECT` and `UPDATE (status, attempts, current_execution_id, lease_expires_at, finished_at, last_error_code)` on `core.job`; `INSERT` and `UPDATE (status, finished_at, error_code)` on `core.job_execution`. **Nothing else** |
+| `core_job_claimer` | **no** (`NOLOGIN`) | only `core.claim_next_job` | **no** | Nobody directly. It exists only as the owner of the claim function | `USAGE` on schema `core`. Column grants only: on `core.job`, `SELECT (id, organization_id, kind, media_asset_id, status, available_at, attempts, max_attempts, current_execution_id, lease_expires_at)` and `UPDATE (status, attempts, current_execution_id, lease_expires_at, last_error_code, finished_at, updated_at)`; on `core.job_execution`, `SELECT (id, organization_id, status)`, `INSERT` of a new execution and `UPDATE (status, finished_at, error_code)`. **Nothing else** (Task 06, D-025) |
 
-All three roles are `NOSUPERUSER NOCREATEDB NOCREATEROLE`. `core_job_claimer` is also `NOINHERIT`. `core_migrator` is granted membership of `core_job_claimer` only so that it can `ALTER FUNCTION … OWNER TO core_job_claimer` in migrations.
+All three roles are `NOSUPERUSER NOCREATEDB NOCREATEROLE`. `core_job_claimer` is also `NOINHERIT`. `core_migrator` is the only member of `core_job_claimer`, `WITH INHERIT FALSE, SET TRUE, ADMIN FALSE`: it can hand the function over (`ALTER FUNCTION … OWNER`) and, with `SET ROLE`, drop it in a later migration, but never holds the claimer's privileges.
 
-**Implemented in Task 03:** the bootstrap (`python -m app.admin.bootstrap`, run as the PostgreSQL superuser, idempotent) creates the three roles and re-asserts their attributes on every run. It sets a login role's password (as a SCRAM-SHA-256 verifier computed client-side) only when it creates the role or the role has none; because roles are cluster-wide, changing an existing password is an explicit `--rotate-passwords` run (Task 04). It also revokes `CONNECT`/`TEMP` on the database from `PUBLIC` (granting `CONNECT` to `core_app` and `core_migrator`), revokes `CREATE` on `public`, creates schema `core` owned by `core_migrator` with nothing granted to `PUBLIC`, and removes `PUBLIC`'s default `EXECUTE` on functions `core_migrator` creates. Migration `0001` grants `USAGE` on `core` to `core_app`. **Deferred to Task 06** (they have no purpose before the claim function exists): `USAGE` for `core_job_claimer`, its table grants, and `core_migrator`'s membership of it (to be granted `WITH INHERIT FALSE, SET TRUE`). Alembic refuses to run as a superuser or as `core_app`, and `/readyz` returns `503 database_role_unsafe` if the API's role is a superuser, has `BYPASSRLS` or owns objects in `core`.
+**Implemented in Task 03:** the bootstrap (`python -m app.admin.bootstrap`, run as the PostgreSQL superuser, idempotent) creates the three roles and re-asserts their attributes on every run. It sets a login role's password (as a SCRAM-SHA-256 verifier computed client-side) only when it creates the role or the role has none; because roles are cluster-wide, changing an existing password is an explicit `--rotate-passwords` run (Task 04). It also revokes `CONNECT`/`TEMP` on the database from `PUBLIC` (granting `CONNECT` to `core_app` and `core_migrator`), revokes `CREATE` on `public`, creates schema `core` owned by `core_migrator` with nothing granted to `PUBLIC`, and removes `PUBLIC`'s default `EXECUTE` on functions `core_migrator` creates. Migration `0001` grants `USAGE` on `core` to `core_app`. **Implemented in Task 06:** the bootstrap grants `core_migrator`'s membership of `core_job_claimer` (`WITH INHERIT FALSE, SET TRUE, ADMIN FALSE`) and revokes any other membership of it; migration `0004` grants the claimer `USAGE` and its column privileges, and refuses to run if the membership is missing or inherits. Alembic refuses to run as a superuser or as `core_app`, and `/readyz` returns `503 database_role_unsafe` if the API's role is a superuser, has `BYPASSRLS`, owns tables or functions in `core`, or is a member of any role (Task 06); the worker refuses to start for the same reasons.
 
 **FORCE ROW LEVEL SECURITY and BYPASSRLS:**
 
@@ -108,28 +108,41 @@ CREATE POLICY tenant_isolation ON core.<table> TO core_app
 ### 5.4 Claiming jobs across organisations
 
 ```sql
+-- As built in migration 0004 (Task 06). Task 08 adds model_run_chunk_id to the result.
 CREATE FUNCTION core.claim_next_job(p_worker_id text, p_kinds text[], p_lease_seconds integer)
-RETURNS TABLE (job_id uuid, organization_id uuid, kind text,
-               model_run_chunk_id uuid, media_asset_id uuid, execution_id uuid, attempt_no integer)
+RETURNS TABLE (job_id uuid, organization_id uuid, kind text, media_asset_id uuid,
+               execution_id uuid, attempt_no integer, lease_expires_at timestamptz)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp      -- hardened: nothing resolvable from user schemas
 AS $$ ... $$;
 -- body: every object schema-qualified (core.job, core.job_execution, pg_catalog.now())
 
-ALTER FUNCTION core.claim_next_job(text, text[], integer) OWNER TO core_job_claimer;
 REVOKE ALL ON FUNCTION core.claim_next_job(text, text[], integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.claim_next_job(text, text[], integer) TO core_app;
+GRANT CREATE ON SCHEMA core TO core_job_claimer;          -- only for the handover
+ALTER FUNCTION core.claim_next_job(text, text[], integer) OWNER TO core_job_claimer;
+REVOKE CREATE ON SCHEMA core FROM core_job_claimer;
 
-CREATE POLICY claimer_job ON core.job TO core_job_claimer USING (true) WITH CHECK (true);
-CREATE POLICY claimer_job_execution ON core.job_execution TO core_job_claimer USING (true) WITH CHECK (true);
+-- Every organisation, but unfinished rows only (plus rows finished in the
+-- claimer's own transaction, which PostgreSQL requires for its own UPDATEs).
+CREATE POLICY claimer_select ON core.job FOR SELECT TO core_job_claimer
+  USING (status IN ('queued', 'running') OR finished_at = pg_catalog.now());
+CREATE POLICY claimer_update ON core.job FOR UPDATE TO core_job_claimer
+  USING (status IN ('queued', 'running')) WITH CHECK (status IN ('running', 'failed'));
+CREATE POLICY claimer_select ON core.job_execution FOR SELECT TO core_job_claimer
+  USING (status = 'running' OR finished_at = pg_catalog.now());
+CREATE POLICY claimer_insert ON core.job_execution FOR INSERT TO core_job_claimer
+  WITH CHECK (status = 'running');
+CREATE POLICY claimer_update ON core.job_execution FOR UPDATE TO core_job_claimer
+  USING (status = 'running') WITH CHECK (status = 'lost');
 ```
 
 Also at bootstrap: `REVOKE CREATE ON SCHEMA public FROM PUBLIC`, and `REVOKE ALL ON SCHEMA core FROM PUBLIC`, with `USAGE` granted only to the three roles. This stops anyone placing look-alike objects in a schema the function might resolve.
 
 **Function body:**
 
-1. Validate its arguments: `p_kinds` must be a subset of the known kinds; `p_lease_seconds` must be between 30 and 3600.
+1. Validate its arguments: `p_kinds` must be a non-empty subset of the known kinds; `p_lease_seconds` must be between 30 and 3600; `p_worker_id` 1–200 characters. Otherwise it raises `invalid_parameter_value`.
 2. Select one row from `core.job` where `kind = ANY(p_kinds)` and either (`status = 'queued' AND available_at <= now()`) or (`status = 'running' AND lease_expires_at < now()`). Order by `available_at`, `FOR UPDATE SKIP LOCKED`, `LIMIT 1`.
 3. If the job was `running` with an expired lease, mark its current execution `lost`.
 4. If `attempts >= max_attempts`, mark the job `failed` (`attempts_exhausted`) and look for the next one.
@@ -144,6 +157,7 @@ The worker then opens `tenant_session(organization_id)` and does all further wor
 - Heartbeats and the finalise transaction both require `current_execution_id = :token AND status = 'running'`, the latter under `SELECT … FOR UPDATE` (`DATA_FLOW.md` §6).
 - A worker whose lease expired and was reclaimed matches zero rows. It aborts without writing.
 - Its object-storage writes are confined to its own execution prefix (`DATA_FLOW.md` §5.5).
+- **As built (Task 06):** a handler's domain writes run inside the fenced finishing transaction, so a stale worker writes nothing; cancelling a running job closes its execution as `cancelled`, which fences the worker out the same way. `tests/integration/test_jobs_db.py` and `test_worker.py` cover the full takeover sequence.
 
 ### 5.6 Tests (must pass)
 

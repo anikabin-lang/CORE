@@ -96,20 +96,23 @@ stateDiagram-v2
     running --> queued: transient error, attempts < max (available_at = backoff)
     running --> queued: lease expired, reclaimed (old execution = lost)
     running --> failed: permanent error, or attempts exhausted
-    running --> cancelled: cancel observed before submission
-    queued --> cancelled: run cancelled
+    running --> cancelled: cancelled (execution cancelled, worker fenced out)
+    queued --> cancelled: cancelled
+    queued --> failed: due, but attempts already exhausted
     succeeded --> [*]
     failed --> [*]
     cancelled --> [*]
 ```
 
-- Final states never reopen.
-- `max_attempts` defaults to 3, with exponential backoff.
-- An expired lease is reclaimed by the next claim, which marks the old execution `lost`.
+- Final states never reopen (a trigger enforces every move; built in Task 06, D-025).
+- `max_attempts` defaults to 3. A retryable failure re-queues with `available_at = now() + min(base · 2^(attempt−1), max)` (defaults 30 s and 1 h).
+- An expired lease is reclaimed by the next claim, which marks the old execution `lost`. On the last attempt the job fails with `attempts_exhausted` instead.
+- **Outcomes:** *succeeded*: the work is done and its domain writes committed. *Rescheduled*: this attempt failed (execution `failed`) and the job is `queued` again for later. *Failed*: no more attempts (permanent error or attempts exhausted). *Lost*: an execution whose lease expired and was taken over; its worker can no longer write. *Cancelled*: stopped on request.
+- Job status is queue mechanics only. It is not the state of a model run, chunk or input (§4.3–4.4), which Task 08 updates in the same finishing transaction.
 
 ### 4.2 Job execution
 
-`running → succeeded | failed | lost`. Only the execution whose `id` equals `job.current_execution_id` can heartbeat or finalise.
+`running → succeeded | failed | lost | cancelled`, once. Only the execution whose `id` equals `job.current_execution_id` (while the job is `running`) can heartbeat or finalise. `lost` is set by the claim that takes over; `cancelled` by a cancellation.
 
 ### 4.3 Chunk and input
 
@@ -225,7 +228,7 @@ orgs/{org}/model-runs/{run}/chunks/{chunk}/executions/{execution}/masks/{media}/
 
 ## 6. Transaction boundaries
 
-No database transaction is held open during an S3 or inference call.
+No database transaction is held open during an S3 or inference call. **Task 06 built this for the generic worker** (`app/modules/jobs/service.py`, `app/worker/loop.py`): claim, each heartbeat, finish and fail are separate short transactions, and a handler's domain writes run inside the fenced finish. The chunk-specific steps below arrive in Task 08.
 
 | Step | Transaction |
 |---|---|

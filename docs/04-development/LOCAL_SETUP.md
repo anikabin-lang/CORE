@@ -92,11 +92,27 @@ uv run python -m app                 # API on http://127.0.0.1:8000, connects as
 curl http://127.0.0.1:8000/healthz   # {"status":"ok"}
 curl http://127.0.0.1:8000/readyz    # {"status":"ready",...}; 503 if the role could bypass RLS
 
+uv run python -m app.worker          # background worker, as core_app; Ctrl+C stops it gracefully
+
 # checks, as in CI
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
 
-The backend reads the PostgreSQL settings from `infrastructure/.env`, so no second copy of any password is needed. Three identities are used: the Compose superuser (`POSTGRES_USER`) only for the bootstrap, `core_migrator` for Alembic, and `core_app` for the API. See `backend/README.md`.
+The backend reads the PostgreSQL settings from `infrastructure/.env`, so no second copy of any password is needed. Three identities are used: the Compose superuser (`POSTGRES_USER`) only for the bootstrap, `core_migrator` for Alembic, and `core_app` for the API and the worker. See `backend/README.md`.
+
+**Upgrading to migration `0004` (job queue, Task 06):** run the plain bootstrap again **before** `alembic upgrade head`. It makes `core_migrator` a member of `core_job_claimer` (`WITH INHERIT FALSE, SET TRUE`), which the migration needs to hand the claim function over; without it the migration stops with a hint. A plain bootstrap never changes existing passwords.
+
+**The worker** (`uv run python -m app.worker`) has no job handlers yet, so it idles and logs `worker.no_handlers` until Task 07. It refuses to start as a role that could bypass RLS. Settings, all optional, in `infrastructure/.env`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `WORKER_ID` | `<hostname>-<pid>` | Recorded on each execution |
+| `WORKER_POLL_INTERVAL_S` | `2` | Wait between claims when the queue is empty |
+| `WORKER_SHUTDOWN_GRACE_S` | `30` | On Ctrl+C/SIGTERM, how long the running job may finish before it is cancelled and re-queued |
+| `JOB_LEASE_S` | `60` | Lease length (30–3600) |
+| `JOB_HEARTBEAT_INTERVAL_S` | `20` | Must be below half the lease |
+| `JOB_MAX_ATTEMPTS` | `3` | Default attempts for newly queued jobs (1–20) |
+| `JOB_BACKOFF_BASE_S`, `JOB_BACKOFF_MAX_S` | `30`, `3600` | Retry delay: base × 2^(attempt−1), capped |
 
 Integration tests use a separate database, `<POSTGRES_DB>_test` (`core_test`), which they drop and recreate on every run; they never touch `core`. Roles are cluster-wide, so the test database shares `core_app`/`core_migrator` with the development database, but test setup **never changes their passwords**. If a password in `.env` no longer matches the role, the tests fail with a hint. Changing a role password is an explicit step: `uv run python -m app.admin.bootstrap --rotate-passwords` (it affects every database on the server).
 
