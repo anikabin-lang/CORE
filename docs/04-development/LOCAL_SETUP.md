@@ -102,7 +102,9 @@ The backend reads the PostgreSQL settings from `infrastructure/.env`, so no seco
 
 **Upgrading to migration `0004` (job queue, Task 06):** run the plain bootstrap again **before** `alembic upgrade head`. It makes `core_migrator` a member of `core_job_claimer` (`WITH INHERIT FALSE, SET TRUE`), which the migration needs to hand the claim function over; without it the migration stops with a hint. A plain bootstrap never changes existing passwords.
 
-**The worker** (`uv run python -m app.worker`) has no job handlers yet, so it idles and logs `worker.no_handlers` until Task 07. It refuses to start as a role that could bypass RLS. Settings, all optional, in `infrastructure/.env`:
+**Upgrading to migration `0005` (media uploads, Task 07):** run the plain bootstrap, then `alembic upgrade head`, as for every migration. Nothing else is needed.
+
+**The worker** (`uv run python -m app.worker`) runs the media jobs: upload expiry and image renditions. Without `S3_*` settings it registers no handlers and logs `worker.storage_not_configured`. Run it while you upload, or pending uploads never expire and images stay `processing_status: queued`. It refuses to start as a role that could bypass RLS. Settings, all optional, in `infrastructure/.env`:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -114,11 +116,27 @@ The backend reads the PostgreSQL settings from `infrastructure/.env`, so no seco
 | `JOB_MAX_ATTEMPTS` | `3` | Default attempts for newly queued jobs (1–20) |
 | `JOB_BACKOFF_BASE_S`, `JOB_BACKOFF_MAX_S` | `30`, `3600` | Retry delay: base × 2^(attempt−1), capped |
 
+**Media settings** (Task 07, D-026), all optional:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MEDIA_MAX_IMAGE_BYTES`, `MEDIA_MAX_VIDEO_BYTES`, `MEDIA_MAX_DOCUMENT_BYTES` | 25 MiB, 500 MiB, 25 MiB | Per-file limits |
+| `MEDIA_MAX_FILES_PER_INTENT` | `20` | Files per upload-intent request |
+| `MEDIA_UPLOAD_WINDOW_S` | `86400` | Upload window; afterwards the asset expires and its objects are removed |
+| `MEDIA_UPLOAD_URL_TTL_S`, `MEDIA_DOWNLOAD_URL_TTL_S` | `900`, `600` | Lifetimes of signed upload and download URLs |
+| `MEDIA_MULTIPART_THRESHOLD_BYTES`, `MEDIA_MULTIPART_PART_BYTES` | 16 MiB, 16 MiB | Multipart above the threshold, with parts of this size (at least 5 MiB) |
+| `MEDIA_HEIC_ENABLED` | `true` | Accept and convert HEIC (see the licence note in D-026) |
+| `MEDIA_PREVIEW_MAX_PX`, `MEDIA_THUMBNAIL_MAX_PX`, `MEDIA_JPEG_QUALITY` | `2048`, `512`, `85` | Renditions |
+| `MEDIA_MAX_IMAGE_PIXELS` | `100000000` | Larger images fail with `image_too_large` |
+| `S3_MAX_CONCURRENCY` | `8` | Concurrent S3 calls per process |
+
+**Media tests** use the bucket `<S3_BUCKET>-test` (`core-local-test`) on the Compose S3 server, which they create and empty. To use another bucket, set `CORE_TEST_S3_BUCKET`; its name must end in `-test`. They never touch `core-local`. Without the S3 server they are skipped locally, and they fail in CI.
+
 Integration tests use a separate database, `<POSTGRES_DB>_test` (`core_test`), which they drop and recreate on every run; they never touch `core`. Roles are cluster-wide, so the test database shares `core_app`/`core_migrator` with the development database, but test setup **never changes their passwords**. If a password in `.env` no longer matches the role, the tests fail with a hint. Changing a role password is an explicit step: `uv run python -m app.admin.bootstrap --rotate-passwords` (it affects every database on the server).
 
 To sign in locally, create an organisation and its first admin with `uv run python -m app.admin.create_organization …` (see `backend/README.md`); it prints an invitation link, and accepting it sets the admin's password. There is no sign-up page.
 
-Later Phase 1.1 tasks add the seed, the worker (`python -m app.worker`, Task 06) and the frontend (`pnpm install`, `pnpm gen:api`, `pnpm dev` on http://localhost:5173 proxying `/api` → `:8000`, Task 10).
+Later Phase 1.1 tasks add the seed and the frontend (`pnpm install`, `pnpm gen:api`, `pnpm dev` on http://localhost:5173 proxying `/api` → `:8000`, Task 10).
 
 ## 6. Connecting to a real inference service (optional, Phase 2)
 

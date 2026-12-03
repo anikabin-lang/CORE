@@ -31,6 +31,14 @@ from app.core.security import PasswordHashing
 from app.main import create_app
 from app.modules.identity.service import IdentityService
 from tests.integration.jobkit import drained  # noqa: F401
+from tests.integration.mediakit import (  # noqa: F401 - shared fixtures
+    media,
+    media_api,
+    media_bucket,
+    media_settings,
+    storage,
+    two_orgs,
+)
 from tests.integration.rlskit import world  # noqa: F401 - shared fixture
 from tests.testdb import (
     RolePasswordMismatchError,

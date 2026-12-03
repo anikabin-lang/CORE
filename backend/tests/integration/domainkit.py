@@ -8,12 +8,16 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from app.core.db import Database
-from app.core.tenancy import TenantContext
+from app.core.tenancy import TenantContext, tenant_session
 from app.modules.identity.permissions import Role
 from app.modules.inspections.schemas import InspectionCreate
-from app.modules.inspections.service import InspectionsService, MediaRegistration
+from app.modules.inspections.service import InspectionsService
+from app.modules.jobs import service as jobs
+from app.modules.jobs.kinds import JobKind
 from app.modules.loads.schemas import LoadCreate, WeighbridgeCreate
 from app.modules.loads.service import LoadsService
+from app.modules.media import repository as media_repo
+from app.modules.media.policy import original_key
 from app.modules.places.schemas import BuildingCreate, ProjectCreate, SiteCreate, SurveyCreate
 from app.modules.places.service import PlacesService
 
@@ -69,15 +73,9 @@ async def seed_domain(db: Database, org: uuid.UUID, admin: uuid.UUID) -> Domain:
         None,
     )
     load_inspection = await inspections.create_for_load(ctx, load.id, InspectionCreate(), None)
-    media = await inspections.register_media(
-        ctx,
-        MediaRegistration(kind="image", content_type="image/jpeg", byte_size=1000),
-        inspection_id=load_inspection.id,
-    )
-    document = await inspections.register_media(
-        ctx,
-        MediaRegistration(kind="document", content_type="application/pdf", byte_size=1000),
-        load_id=load.id,
+    media = await seed_pending_media(db, ctx, inspection_id=load_inspection.id)
+    document = await seed_pending_media(
+        db, ctx, load_id=load.id, kind="document", content_type="application/pdf"
     )
     return Domain(
         org=org,
@@ -90,6 +88,48 @@ async def seed_domain(db: Database, org: uuid.UUID, admin: uuid.UUID) -> Domain:
         load=load.id,
         weighbridge=load.weighbridge_records[0].id,
         load_inspection=load_inspection.id,
-        media=media.id,
-        document=document.id,
+        media=media,
+        document=document,
     )
+
+
+async def seed_pending_media(
+    db: Database,
+    ctx: TenantContext,
+    *,
+    inspection_id: uuid.UUID | None = None,
+    load_id: uuid.UUID | None = None,
+    kind: str = "image",
+    content_type: str = "image/jpeg",
+) -> uuid.UUID:
+    """A pending asset and its expiry job, as an upload intent creates them
+    (without signing URLs, so no object storage is needed)."""
+    media_id = uuid.uuid7()
+    extension = {"image/jpeg": "jpg", "application/pdf": "pdf"}[content_type]
+    async with tenant_session(db, ctx) as s:
+        row = await media_repo.insert(
+            s,
+            ctx.org_id,
+            {
+                "id": media_id,
+                "inspection_id": inspection_id,
+                "load_id": load_id,
+                "kind": kind,
+                "storage_key": original_key(ctx.org_id, media_id, extension),
+                "original_filename": None,
+                "content_type": content_type,
+                "byte_size": 1000,
+                "captured_at": None,
+                "uploaded_by": ctx.user_id,
+                "window_s": 24 * 3600,
+            },
+        )
+        await jobs.enqueue(
+            s,
+            ctx.org_id,
+            JobKind.MEDIA_PENDING_EXPIRY,
+            media_asset_id=media_id,
+            max_attempts=3,
+            available_at=row["upload_expires_at"],
+        )
+    return media_id

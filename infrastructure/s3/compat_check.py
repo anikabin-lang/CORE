@@ -240,6 +240,74 @@ def run_host(settings: S3Settings, run_id: str, report: Report) -> None:
 
     report.check("multipart: abort", multipart_abort)
 
+    # Media upload guarantees (Task 07, D-026): write-once originals, exact
+    # signed lengths, server-listed parts. The backend relies on all of them.
+    once_key = key_for(run_id, "write-once.jpg")
+
+    def conditional_put():
+        url = browser.generate_presigned_url(
+            "put_object",
+            Params={"Bucket": bucket, "Key": once_key, "ContentType": "image/jpeg",
+                    "ContentLength": len(body), "IfNoneMatch": "*"},
+            ExpiresIn=900,
+        )
+        headers = {"Content-Type": "image/jpeg", "If-None-Match": "*", "Origin": origin}
+        first = http("PUT", url, data=body, headers=headers)
+        second = http("PUT", url, data=bytes(reversed(body)), headers=headers)
+        kept = api.get_object(Bucket=bucket, Key=once_key)["Body"].read() == body
+        ok = first.status == 200 and second.status == 412 and kept
+        return ok, f"first={first.status} overwrite={second.status} original_kept={kept}"
+
+    report.check("write-once presigned PUT (If-None-Match: *)", conditional_put)
+
+    def signed_length():
+        url = browser.generate_presigned_url(
+            "put_object",
+            Params={"Bucket": bucket, "Key": key_for(run_id, "length.bin"), "ContentLength": 1000},
+            ExpiresIn=900,
+        )
+        r = http("PUT", url, data=b"x" * 999)
+        return r.status == 403, f"wrong length refused with {r.status}"
+
+    report.check("presigned PUT enforces the signed Content-Length", signed_length)
+
+    def listed_parts_and_conditional_complete():
+        key = key_for(run_id, "listed.bin")
+        upload_id = api.create_multipart_upload(Bucket=bucket, Key=key)["UploadId"]
+        for number, data in ((1, part1), (2, part2)):
+            url = browser.generate_presigned_url(
+                "upload_part",
+                Params={"Bucket": bucket, "Key": key, "UploadId": upload_id,
+                        "PartNumber": number, "ContentLength": len(data)},
+                ExpiresIn=900,
+            )
+            r = http("PUT", url, data=data)
+            if r.status != 200:
+                return False, f"part {number}: status={r.status}"
+        parts = api.list_parts(Bucket=bucket, Key=key, UploadId=upload_id)["Parts"]
+        sizes = [(p["PartNumber"], p["Size"]) for p in parts]
+        api.complete_multipart_upload(
+            Bucket=bucket, Key=key, UploadId=upload_id, IfNoneMatch="*",
+            MultipartUpload={"Parts": [{"PartNumber": p["PartNumber"], "ETag": p["ETag"]} for p in parts]},
+        )
+        # A second completion onto the existing key must be refused.
+        again = api.create_multipart_upload(Bucket=bucket, Key=key)["UploadId"]
+        etag = api.upload_part(Bucket=bucket, Key=key, UploadId=again, PartNumber=1, Body=b"tiny")["ETag"]
+        try:
+            api.complete_multipart_upload(
+                Bucket=bucket, Key=key, UploadId=again, IfNoneMatch="*",
+                MultipartUpload={"Parts": [{"PartNumber": 1, "ETag": etag}]},
+            )
+            refused = False
+        except ClientError as exc:
+            refused = exc.response["Error"]["Code"] in {"PreconditionFailed", "412"}
+            api.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=again)
+        size = api.head_object(Bucket=bucket, Key=key)["ContentLength"]
+        ok = sizes == [(1, len(part1)), (2, len(part2))] and refused and size == len(part1) + len(part2)
+        return ok, f"list_parts={sizes} second_complete_refused={refused} size={size}"
+
+    report.check("multipart: list_parts and write-once complete", listed_parts_and_conditional_complete)
+
     # Object read by the second container.
     def fixture_for_container():
         api.put_object(Bucket=bucket, Key=key_for(run_id, "for-container.bin"), Body=payload(run_id, 64 * 1024))

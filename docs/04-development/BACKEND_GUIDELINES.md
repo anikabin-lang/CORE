@@ -65,18 +65,31 @@ class HttpInferenceClient: ...   # talks to contracts/inference/v1 over HTTP
 - **Idempotent finalisation, never by deletion.** Predictions are inserted with a unique key (`model_run_chunk_id, media_asset_id, result_index`), so a repeated finalisation is a no-op. **No handler updates or deletes a prediction** (D-003, D-016). A user retry is a new model run.
 - **No separate scheduler or broker.** Delayed work uses `available_at`. Expired leases are reclaimed by the claim function itself.
 - **As built (Task 06, D-025):**
-  - `app/modules/jobs/`: `kinds.py` (the controlled `JobKind` list), `errors.py`, `repository.py`, `service.py` (`enqueue`, `claim`, `heartbeat`, `finish`, `fail`, `cancel`). `app/worker/`: `loop.py` (`Worker`), `handlers.py` (registry, empty until Task 07), `__main__.py`.
+  - `app/modules/jobs/`: `kinds.py` (the controlled `JobKind` list), `errors.py`, `repository.py`, `service.py` (`enqueue`, `claim`, `heartbeat`, `finish`, `fail`, `cancel`). `app/worker/`: `loop.py` (`Worker`), `handlers.py` (`build_handlers`: the media handlers since Task 07), `__main__.py`.
   - **Enqueue inside the domain transaction:** `await jobs.enqueue(s, ctx.org_id, JobKind.X, media_asset_id=..., max_attempts=settings.job_max_attempts, available_at=...)` with the service's own `tenant_session`. It never commits, so a rolled-back domain change leaves no job. There are no public job endpoints.
   - **A handler** implements `async def run(self, claim) -> Apply | None`. It does its I/O with no transaction open and returns an optional `apply(session)` callback with its domain writes; the worker runs it inside the fenced finishing transaction. It signals failure with `RetryableJobError(code, detail)` or `PermanentJobError(code, detail)`. Codes are short snake_case; details must contain no secrets or personal data. Any other exception (from the handler or from `apply`, e.g. a constraint violation) is retried as `unexpected_error`, keeping only its class name; only a lost database connection during finalisation leaves the job to lease expiry.
   - The worker claims only kinds with a registered handler. Without one (Task 06) it idles and logs `worker.no_handlers`.
 
-## 6. Errors, logging, audit
+- **Fenced steps before I/O:** `jobs.fenced(db, claim, step)` runs `step(session)` in a transaction that has locked a still-current execution, without finishing it (`Fence.NOT_CURRENT` otherwise). Use it when a state change must be committed **before** storage I/O, as `media_pending_expiry` does: it expires the asset, then deletes its objects.
+- Handlers are built by `build_handlers(db, settings, storage)` in `app/worker/handlers.py`; without object storage the worker registers none and idles with `worker.storage_not_configured`.
+
+## 6. Object storage and media (Task 07, D-026)
+
+- **One storage module:** `app/core/storage.py` (`ObjectStorage`). It is the only code that imports boto3. Calls run in worker threads behind their own `anyio.CapacityLimiter` (`S3_MAX_CONCURRENCY`), and S3 errors become `ObjectMissing`, `UploadMissing`, `ObjectExists` or `StorageError`. The API and the worker get it from `ObjectStorage.from_settings()`, which returns `None` when `S3_*` is unset; media endpoints then answer `503 storage_not_configured`.
+- **Two endpoints:** server calls use `S3_ENDPOINT_URL` (the worker inside Compose: `S3_INTERNAL_ENDPOINT_URL`). Browser URLs are signed with `S3_PUBLIC_ENDPOINT_URL` and live minutes (`MEDIA_UPLOAD_URL_TTL_S`, `MEDIA_DOWNLOAD_URL_TTL_S`).
+- **No transaction during S3 calls.** Read the state, release the session, do the I/O, then re-lock the row and re-check the state before writing (`MediaService.complete`). In handlers, domain writes go only in the `apply` callback.
+- **Keys are server-generated** (`media/policy.py`: `original_key`, `rendition_prefix`). Never take a key, bucket or filename from a client. Handler outputs go under the execution's prefix.
+- **Never log** signed URLs, credentials, object contents or filenames. `app/core/logging.py` keeps boto3, botocore, s3transfer and urllib3 at `WARNING`, because their debug output contains signed URLs. Log ids and codes only.
+- **Image work** (`media/renditions.py`) is pure and synchronous. Run it with `anyio.to_thread.run_sync`. It raises `ProcessingFailed(code)` for any input it cannot handle, and the decompression-bomb limit is `MEDIA_MAX_IMAGE_PIXELS`.
+- **Idempotency-Key** (`app/core/idempotency.py`): call `begin()` and `finish()` inside the same transaction as the work, so the record and the work commit together.
+
+## 7. Errors, logging, audit
 
 - Raise domain exceptions (`NotFound`, `PermissionDenied`, `ValidationFailed`, `Conflict`). One handler maps them to `problem+json`.
 - Log structured JSON with `request_id`, `org_id`, `user_id`. Never log credentials, session IDs or signed URLs.
 - Every create, update and state change in a service writes an `audit_event` in the same transaction.
 
-## 7. Conventions
+## 8. Conventions
 
 - Use `async` throughout the request path. CPU-heavy work (thumbnails) runs in the worker.
 - Use type hints everywhere. `mypy --strict` must pass for `app/`.
