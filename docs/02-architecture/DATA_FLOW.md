@@ -159,7 +159,7 @@ Moves not listed are refused with `409`; terminal states have none. Tables: `app
 | Record | Moves | Side effects and rules |
 |---|---|---|
 | Project | `planned → active → completed`; `planned`, `active` or `completed → archived` | Only `planned` and `active` projects accept new buildings and surveys |
-| Survey | `draft → in_progress → completed` | The first inspection moves `draft` to `in_progress`. Completing sets `completed_on`. `completed` accepts no new inspections. Task 09 adds the rule that no draft inventory items remain |
+| Survey | `draft → in_progress → completed` | The first inspection moves `draft` to `in_progress`. Completing sets `completed_on`. `completed` accepts no new inspections. Completing needs no draft inventory item (Task 09, D-028); a completed survey's inventory is frozen. Whether all inspections must be closed first is undecided and **not** enforced (D-028) |
 | Incoming load | `received → inspecting → reviewed`; `reviewed → inspecting`; `received`, `inspecting` or `reviewed → accepted` or `rejected` | A new inspection moves `received` or `reviewed` to `inspecting`. `accepted` and `rejected` loads accept no new inspections. Weighbridge records can still be added or corrected |
 | Inspection | `open → completed`; `open → void` (reason required) | Only `open` inspections accept media, and later model runs. Enforced in the service under a row lock and by a database trigger |
 
@@ -245,7 +245,7 @@ No database transaction is held open during an S3 or inference call. **Task 06 b
 1. The reviewer opens a survey inspection and reviews predictions (accept, correct, reject, add missed object).
 2. From one or more **reviewed** detections, or plain photos, the reviewer creates a `component_inventory_item` (draft) or adds evidence to an existing one. The same door seen in three photos becomes one item with three evidence rows.
 3. The reviewer sets condition, quantity, location, dimensions and `reuse_potential`, with the basis for dimensions (`measured`, `estimated`, `from_drawing`, `ai_estimated`).
-4. The reviewer confirms items. The survey can complete when no draft items remain. The inventory can be exported as a table or CSV.
+4. The reviewer confirms (or withdraws) items. The survey can complete when no draft items remain; withdrawn items do not count, and the inventory is frozen afterwards (D-028). The inventory can be exported as a table or CSV.
 
 ## 8. Human correction feedback loop (to the AI workstream)
 

@@ -150,6 +150,11 @@ jobs:
       - name: Model runs, mock inference, predictions and reviews (real S3)
         run: uv run pytest -v -ra tests/integration/test_inference_runs.py tests/integration/test_inference_db.py tests/integration/test_inference_api.py
 
+      # Component inventory: reviewed-detection eligibility, evidence rules,
+      # survey completion and its races, permissions, isolation (as core_app).
+      - name: Component inventory and survey completion (real S3)
+        run: uv run pytest -v -ra tests/integration/test_inventory_db.py tests/integration/test_inventory_api.py
+
       # Auth, sessions, CSRF, permissions (role x endpoint), invitations,
       # domain API (404 across organisations), audit, /readyz as core_app.
       - name: API, authentication and permission tests (as core_app)
@@ -166,3 +171,5 @@ jobs:
           --ignore=tests/integration/test_inference_runs.py
           --ignore=tests/integration/test_inference_db.py
           --ignore=tests/integration/test_inference_api.py
+          --ignore=tests/integration/test_inventory_db.py
+          --ignore=tests/integration/test_inventory_api.py

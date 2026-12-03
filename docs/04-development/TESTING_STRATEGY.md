@@ -46,7 +46,7 @@ The database is never mocked in integration tests. Postgres-specific behaviour (
   - same request ID with a different fingerprint gives `409`;
   - a repeated request with refreshed URLs is replayed, not re-run;
   - typed job targets: the `CHECK` constraint rejects a mismatched kind and target.
-- **Component inventory:** evidence requires an accepted or corrected review; a survey can't complete with draft items.
+- **Component inventory** (Task 09; `test_inventory_db.py`, `test_inventory_api.py`, plus RLS table sets in `test_rls.py`): only accepted or corrected current reviews (and `added` reviews) support an item; raw, rejected, superseded and unreviewed predictions, regions and other surveys' media are refused by the service and by PostgreSQL; one detection, one active item (also under concurrency); several photographs per item; cross-organisation references rejected; edit, confirm and withdraw rules and permissions (viewer and operator read only); audit events; predictions and reviews byte-identical afterwards; drafts block survey completion, withdrawn ones do not, the completed survey is frozen; a deterministic and a repeated race between completion and item creation. Reads of a model run never write (`test_inference_runs.py`).
 - **Mock labelling:** mock runs persist `source="mock"`, and the UI renders the badge.
 - **Upload flow:** intent → PUT → complete, rejecting wrong type or size or a missing object.
 - **Migrations:** `alembic upgrade head` on an empty database, and `downgrade -1` and back up for the latest migration.
