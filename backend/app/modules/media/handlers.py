@@ -47,7 +47,13 @@ from app.modules.jobs.errors import RetryableJobError
 from app.modules.jobs.service import Apply, Claim, Fence
 from app.modules.media import repository as repo
 from app.modules.media.policy import RENDERABLE, rendition_prefix
-from app.modules.media.renditions import Options, ProcessingFailed, register_heif, render
+from app.modules.media.renditions import (
+    RENDITION_VERSION,
+    Options,
+    ProcessingFailed,
+    register_heif,
+    render,
+)
 from app.modules.media.service import remove_upload_objects
 
 log = get_logger("app.media")
@@ -160,6 +166,7 @@ class RenditionHandler:
             "thumbnail_sha256": rendered.thumbnail.sha256,
             "thumbnail_width": rendered.thumbnail.width,
             "thumbnail_height": rendered.thumbnail.height,
+            "rendition_version": RENDITION_VERSION,
         }
 
         async def apply(s: AsyncSession) -> None:

@@ -194,6 +194,7 @@ async def record_rendition(
             "rendition_width = :preview_width, rendition_height = :preview_height, "
             "thumbnail_key = :thumbnail_key, thumbnail_sha256 = :thumbnail_sha256, "
             "thumbnail_width = :thumbnail_width, thumbnail_height = :thumbnail_height, "
+            "rendition_version = :rendition_version, "
             "processing_status = 'succeeded', processing_error_code = NULL, "
             "processed_at = now(), updated_at = now() "
             "WHERE organization_id = :org AND id = :id AND status = 'uploaded' "

@@ -26,6 +26,11 @@ from PIL import ExifTags, Image, ImageCms, ImageOps, UnidentifiedImageError
 
 from app.core.config import Settings
 
+# Recorded on each asset (media_asset.rendition_version) and copied into every
+# model-run input as its preprocessing version. Change it whenever the output of
+# ``render`` changes (size, colour handling, encoding).
+RENDITION_VERSION = "core-preview-1"
+
 _HEIF_REGISTERED = False
 
 
