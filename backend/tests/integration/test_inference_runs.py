@@ -15,12 +15,13 @@ from sqlalchemy.exc import DBAPIError
 
 from app.core.errors import Conflict, ValidationFailed
 from app.core.tenancy import tenant_session
+from app.modules.inference.contract import InferenceRequest, Submission
 from app.modules.inference.mock import MockInferenceClient
 from app.modules.inference.schemas import ModelRunCreate
 from app.modules.inspections.schemas import InspectionStatusUpdate
 from app.modules.inspections.service import InspectionsService
 from app.modules.jobs.kinds import JobKind
-from app.modules.jobs.service import Outcome
+from app.modules.jobs.service import Claim, Outcome
 from tests.integration.inferencekit import (
     Rig,
     chunks_of,
@@ -30,9 +31,12 @@ from tests.integration.inferencekit import (
     run_status,
 )
 from tests.integration.jobkit import expire_lease, make_due
+from tests.integration.mediakit import Tenant
 
 
-async def _setup(rig: Rig, two_orgs, count: int = 3):  # type: ignore[no-untyped-def]
+async def _setup(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant], count: int = 3
+) -> tuple[Tenant, uuid.UUID, list[uuid.UUID]]:
     t, _ = two_orgs
     insp = t.domain.load_inspection
     media = await rig.images(t, count, insp)
@@ -42,7 +46,9 @@ async def _setup(rig: Rig, two_orgs, count: int = 3):  # type: ignore[no-untyped
 # ------------------------------------------------------------------- creation
 
 
-async def test_create_freezes_membership_and_enqueues_jobs(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_create_freezes_membership_and_enqueues_jobs(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, media = await _setup(rig, two_orgs)
     run = await rig.start(t, insp)
     assert run.status == "queued"
@@ -62,7 +68,9 @@ async def test_create_freezes_membership_and_enqueues_jobs(rig: Rig, two_orgs) -
     assert all(len(c.request_fingerprint) == 64 for c in chunks)
 
 
-async def test_create_is_idempotent_and_rejects_a_different_body(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_create_is_idempotent_and_rejects_a_different_body(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     first = await rig.start(t, insp, key="k-1")
     again = await rig.start(t, insp, key="k-1")
@@ -78,7 +86,7 @@ async def test_create_is_idempotent_and_rejects_a_different_body(rig: Rig, two_o
     assert count.n == 1
 
 
-async def test_failed_creation_leaves_nothing(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_failed_creation_leaves_nothing(rig: Rig, two_orgs: tuple[Tenant, Tenant]) -> None:
     t, insp, media = await _setup(rig, two_orgs, 2)
     with pytest.raises(ValidationFailed):
         await rig.start(t, insp, [media[0], uuid.uuid4()])
@@ -92,7 +100,9 @@ async def test_failed_creation_leaves_nothing(rig: Rig, two_orgs) -> None:  # ty
     assert j.n == 0
 
 
-async def test_closed_inspection_refuses_new_runs(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_closed_inspection_refuses_new_runs(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 1)
     await InspectionsService(rig.db).change_status(
         t.ctx, insp, InspectionStatusUpdate(status="completed"), None
@@ -102,7 +112,9 @@ async def test_closed_inspection_refuses_new_runs(rig: Rig, two_orgs) -> None:  
     assert "inspection" in str(err.value).lower()
 
 
-async def test_database_refuses_a_run_on_a_closed_inspection(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_database_refuses_a_run_on_a_closed_inspection(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 1)
     run = await rig.start(t, insp)
     await InspectionsService(rig.db).change_status(
@@ -127,7 +139,9 @@ async def test_database_refuses_a_run_on_a_closed_inspection(rig: Rig, two_orgs)
 # ----------------------------------------------------------------- happy path
 
 
-async def test_run_produces_mock_predictions_and_masks(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_run_produces_mock_predictions_and_masks(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, media = await _setup(rig, two_orgs)
     run = await rig.start(t, insp)
     outcomes = await rig.run_all()
@@ -150,7 +164,9 @@ async def test_run_produces_mock_predictions_and_masks(rig: Rig, two_orgs) -> No
     assert sum(rig.client.inferences.values()) == 3
 
 
-async def test_pre_demolition_run_makes_instances(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_pre_demolition_run_makes_instances(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, _ = two_orgs
     insp = t.domain.survey_inspection
     await rig.images(t, 4, insp)  # fixtures differ per media id; some may be empty
@@ -163,7 +179,7 @@ async def test_pre_demolition_run_makes_instances(rig: Rig, two_orgs) -> None:  
     assert all(p.label_code for p in preds)
 
 
-async def test_sync_mode_gives_the_same_outcome(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_sync_mode_gives_the_same_outcome(rig: Rig, two_orgs: tuple[Tenant, Tenant]) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     rig.client.async_mode = False
     run = await rig.start(t, insp)
@@ -175,7 +191,9 @@ async def test_sync_mode_gives_the_same_outcome(rig: Rig, two_orgs) -> None:  # 
 # --------------------------------------------------- replay, crash, fingerprint
 
 
-async def test_crash_after_submit_does_not_repeat_inference(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_crash_after_submit_does_not_repeat_inference(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     run = await rig.start(t, insp)
 
@@ -194,13 +212,15 @@ async def test_crash_after_submit_does_not_repeat_inference(rig: Rig, two_orgs) 
     assert set(rig.client.inferences.values()) == {2}  # but inferred once (2 media)
 
 
-async def test_refreshed_urls_keep_the_same_fingerprint(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_refreshed_urls_keep_the_same_fingerprint(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     run = await rig.start(t, insp)
     seen: list[tuple[str, frozenset[str]]] = []
     original = rig.client.submit
 
-    async def spy(request):  # type: ignore[no-untyped-def]
+    async def spy(request: InferenceRequest) -> Submission:
         seen.append((request.request_fingerprint, frozenset(str(m.url) for m in request.media)))
         return await original(request)
 
@@ -221,17 +241,16 @@ async def test_refreshed_urls_keep_the_same_fingerprint(rig: Rig, two_orgs) -> N
     assert seen[0][1] != seen[1][1]  # new signatures
 
 
-async def test_fingerprint_mismatch_is_permanent(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_fingerprint_mismatch_is_permanent(rig: Rig, two_orgs: tuple[Tenant, Tenant]) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     run = await rig.start(t, insp)
     (chunk,) = await chunks_of(rig.db, t.org.id, run.id)
     # The service already knows this id for other content.
-    from app.modules.inference.contract import InferenceRequest
 
     original = rig.client.submit
     stored: list[InferenceRequest] = []
 
-    async def first(request):  # type: ignore[no-untyped-def]
+    async def first(request: InferenceRequest) -> Submission:
         stored.append(request)
         other = request.model_copy(update={"options": {"min_confidence": 0.9}})
         other = other.model_copy(
@@ -255,7 +274,7 @@ async def test_fingerprint_mismatch_is_permanent(rig: Rig, two_orgs) -> None:  #
 # ------------------------------------------------------------- partial success
 
 
-async def test_item_error_fails_only_that_input(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_item_error_fails_only_that_input(rig: Rig, two_orgs: tuple[Tenant, Tenant]) -> None:
     t, insp, media = await _setup(rig, two_orgs, 2)
     rig.client.item_errors[media[0]] = ("unreadable_image", False)
     run = await rig.start(t, insp)
@@ -269,7 +288,9 @@ async def test_item_error_fails_only_that_input(rig: Rig, two_orgs) -> None:  # 
     assert {p.media_asset_id for p in preds} == {media[1]}
 
 
-async def test_integrity_mismatch_is_a_permanent_item_failure(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_integrity_mismatch_is_a_permanent_item_failure(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, media = await _setup(rig, two_orgs, 2)
     run = await rig.start(t, insp)
     (victim,) = [
@@ -282,7 +303,9 @@ async def test_integrity_mismatch_is_a_permanent_item_failure(rig: Rig, two_orgs
     assert [i.error_code for i in failed] == ["media_integrity_mismatch"]
 
 
-async def test_transient_unavailability_retries_the_whole_request(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_transient_unavailability_retries_the_whole_request(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     run = await rig.start(t, insp)
     rig.client.unavailable = 1
@@ -293,7 +316,7 @@ async def test_transient_unavailability_retries_the_whole_request(rig: Rig, two_
     assert await run_status(rig.db, t.org.id, run.id) == "succeeded"
 
 
-async def test_expired_result_fails_the_chunk(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_expired_result_fails_the_chunk(rig: Rig, two_orgs: tuple[Tenant, Tenant]) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     now = [1_000.0]
     rig.client.clock = lambda: now[0]
@@ -314,7 +337,9 @@ async def test_expired_result_fails_the_chunk(rig: Rig, two_orgs) -> None:  # ty
     assert await run_status(rig.db, t.org.id, run.id) == "failed"
 
 
-async def test_user_retry_creates_a_new_run_for_failed_inputs(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_user_retry_creates_a_new_run_for_failed_inputs(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, media = await _setup(rig, two_orgs, 2)
     rig.client.item_errors[media[0]] = ("unreadable_image", False)
     run = await rig.start(t, insp)
@@ -334,7 +359,7 @@ async def test_user_retry_creates_a_new_run_for_failed_inputs(rig: Rig, two_orgs
     assert await run_status(rig.db, t.org.id, run.id) == "partially_succeeded"
 
 
-async def test_exhausted_attempts_fail_the_run(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_exhausted_attempts_fail_the_run(rig: Rig, two_orgs: tuple[Tenant, Tenant]) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     run = await rig.start(t, insp)
     (chunk,) = await chunks_of(rig.db, t.org.id, run.id)
@@ -353,7 +378,9 @@ async def test_exhausted_attempts_fail_the_run(rig: Rig, two_orgs) -> None:  # t
     assert all(i.status == "failed" for i in await inputs_of(rig.db, t.org.id, run.id))
 
 
-async def test_lapsed_lease_on_the_last_attempt_is_reconciled_on_read(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_lapsed_lease_on_the_last_attempt_is_repaired_only_by_an_explicit_reconcile(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     run = await rig.start(t, insp)
     (chunk,) = await chunks_of(rig.db, t.org.id, run.id)
@@ -366,21 +393,44 @@ async def test_lapsed_lease_on_the_last_attempt_is_reconciled_on_read(rig: Rig, 
             break
         await expire_lease(rig.db, t.org.id, chunk.job_id)
     assert await rig.run_once() is None
-    out = await rig.runs.get(t.ctx, run.id)
+    # Reads never write: GET shows the run as it is, and changes nothing.
+    before = await rows(
+        rig.db,
+        t.org.id,
+        "SELECT status, finished_at, error_code FROM core.model_run_chunk WHERE id = :c",
+        c=chunk.id,
+    )
+    for _ in range(2):
+        out = await rig.runs.get(t.ctx, run.id)
+        assert out.status in ("queued", "running")
+        await rig.runs.inputs(t.ctx, run.id, cursor=None, limit=10)
+    after = await rows(
+        rig.db,
+        t.org.id,
+        "SELECT status, finished_at, error_code FROM core.model_run_chunk WHERE id = :c",
+        c=chunk.id,
+    )
+    assert [tuple(r) for r in before] == [tuple(r) for r in after]
+    assert before[0].status == "pending"
+    # The explicit operation repairs it (idempotently).
+    out = await rig.runs.reconcile(t.ctx, run.id)
     assert out.status == "failed"
     assert out.error is not None
+    assert (await rig.runs.reconcile(t.ctx, run.id)).status == "failed"
 
 
 # ------------------------------------------------------------------- fencing
 
 
-async def test_stale_execution_cannot_write_results(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_stale_execution_cannot_write_results(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     run = await rig.start(t, insp)
     (chunk,) = await chunks_of(rig.db, t.org.id, run.id)
     held = {}
 
-    async def stall(c) -> None:  # type: ignore[no-untyped-def]
+    async def stall(c: Claim) -> None:
         # A is "alive but stalled": its lease lapses, B takes over and finishes,
         # then A resumes.
         held["a"] = c
@@ -400,14 +450,14 @@ async def test_stale_execution_cannot_write_results(rig: Rig, two_orgs) -> None:
     assert {p.job_execution_id for p in preds} == {after.finalized_execution_id}
 
 
-async def test_duplicate_delivery_is_harmless(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_duplicate_delivery_is_harmless(rig: Rig, two_orgs: tuple[Tenant, Tenant]) -> None:
     """The same chunk's result delivered twice (a second execution after the
     first finished) writes nothing new and does not reopen anything."""
     t, insp, _ = await _setup(rig, two_orgs, 2)
     run = await rig.start(t, insp)
     seen = {}
 
-    async def hook(c) -> None:  # type: ignore[no-untyped-def]
+    async def hook(c: Claim) -> None:
         seen["claim"] = c
 
     rig.handler.after_submit = hook
@@ -429,7 +479,9 @@ async def test_duplicate_delivery_is_harmless(rig: Rig, two_orgs) -> None:  # ty
 # --------------------------------------------------------------- cancellation
 
 
-async def test_cancel_before_any_work_cancels_everything(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_cancel_before_any_work_cancels_everything(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs)
     run = await rig.start(t, insp)
     out = await rig.runs.cancel(t.ctx, run.id, None)
@@ -441,7 +493,9 @@ async def test_cancel_before_any_work_cancels_everything(rig: Rig, two_orgs) -> 
     assert await predictions_of(rig.db, t.org.id, run.id) == []
 
 
-async def test_cancel_after_a_chunk_keeps_its_results(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_cancel_after_a_chunk_keeps_its_results(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs)
     run = await rig.start(t, insp)
     assert (await rig.run_once()) is Outcome.SUCCEEDED
@@ -454,7 +508,9 @@ async def test_cancel_after_a_chunk_keeps_its_results(rig: Rig, two_orgs) -> Non
     assert statuses == ["cancelled", "succeeded", "succeeded"]
 
 
-async def test_cancel_of_a_finished_run_conflicts(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_cancel_of_a_finished_run_conflicts(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 2)
     run = await rig.start(t, insp)
     await rig.run_all()
@@ -462,7 +518,9 @@ async def test_cancel_of_a_finished_run_conflicts(rig: Rig, two_orgs) -> None:  
         await rig.runs.cancel(t.ctx, run.id, None)
 
 
-async def test_cancel_racing_the_worker_never_deadlocks(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_cancel_racing_the_worker_never_deadlocks(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     t, insp, _ = await _setup(rig, two_orgs, 4)
     run = await rig.start(t, insp)
     results = await asyncio.wait_for(
@@ -474,7 +532,9 @@ async def test_cancel_racing_the_worker_never_deadlocks(rig: Rig, two_orgs) -> N
     assert final in {"succeeded", "partially_succeeded", "cancelled"}
 
 
-async def test_tenant_cannot_see_or_cancel_another_orgs_run(rig: Rig, two_orgs) -> None:  # type: ignore[no-untyped-def]
+async def test_tenant_cannot_see_or_cancel_another_orgs_run(
+    rig: Rig, two_orgs: tuple[Tenant, Tenant]
+) -> None:
     a, b = two_orgs
     insp = a.domain.load_inspection
     await rig.images(a, 1, insp)

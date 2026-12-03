@@ -191,6 +191,8 @@ No `priority` column: nothing needs one yet. A new job kind is a migration that 
 
 ### 4.6 Component inventory (pre-demolition, D-017)
 
+**Built in Task 09** (migration `0007`, D-028). Differences from the sketch below: the item also stores `taxonomy_id` and `taxonomy_version` (immutable provenance of the category, a **mock** taxonomy for now) and `withdrawn_by, withdrawn_at, withdraw_reason`; `created_by` is required; a completed survey freezes its items; evidence is append-only and may reference a prediction only through its current accepted or corrected review (trigger); a detection supports one non-withdrawn item; at most one `primary` evidence per item; a trigger on `pre_demolition_survey` refuses completion while a draft item exists.
+
 Three records are kept apart:
 
 | Record | Represents | Changeable |

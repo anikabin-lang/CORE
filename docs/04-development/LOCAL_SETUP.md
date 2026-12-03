@@ -102,6 +102,8 @@ The backend reads the PostgreSQL settings from `infrastructure/.env`, so no seco
 
 **Upgrading to migration `0004` (job queue, Task 06):** run the plain bootstrap again **before** `alembic upgrade head`. It makes `core_migrator` a member of `core_job_claimer` (`WITH INHERIT FALSE, SET TRUE`), which the migration needs to hand the claim function over; without it the migration stops with a hint. A plain bootstrap never changes existing passwords.
 
+**Upgrading to migration `0007` (component inventory, Task 09):** run the plain bootstrap, then `alembic upgrade head`. Nothing else is needed.
+
 **Upgrading to migration `0006` (model runs, Task 08):** run the plain bootstrap, then `alembic upgrade head`. The migration recreates `core.claim_next_job`, so `core_migrator` must still be a member of `core_job_claimer` (see `0004`). Inference is **mock** only: nothing needs configuring, but the worker's mock service fetches renditions through `S3_ENDPOINT_URL`, so it must be reachable from the host.
 
 **Upgrading to migration `0005` (media uploads, Task 07):** run the plain bootstrap, then `alembic upgrade head`, as for every migration. Nothing else is needed.
