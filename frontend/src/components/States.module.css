@@ -1,0 +1,12 @@
+.state {
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  color: var(--colour-muted);
+  background: var(--colour-surface);
+  border: 1px dashed var(--colour-border);
+  border-radius: var(--radius);
+}
+.error {
+  color: var(--colour-danger);
+  border-style: solid;
+}

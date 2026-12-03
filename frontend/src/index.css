@@ -1,0 +1,66 @@
+:root {
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius: 0.5rem;
+  --colour-bg: #f6f7f5;
+  --colour-surface: #ffffff;
+  --colour-border: #d5d9d2;
+  --colour-text: #1d2420;
+  --colour-muted: #5a645d;
+  --colour-primary: #1f5c3d;
+  --colour-primary-text: #ffffff;
+  --colour-danger: #a12622;
+  --colour-mock-bg: #ffe9a6;
+  --colour-mock-text: #5c4500;
+  --colour-focus: #1a5fd0;
+  --sidebar-width: 15rem;
+  --tap: 2.75rem;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  line-height: 1.5;
+  color: var(--colour-text);
+  background: var(--colour-bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 0 0 var(--space-3);
+}
+
+a {
+  color: var(--colour-primary);
+}
+
+:focus-visible {
+  outline: 3px solid var(--colour-focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -1,0 +1,24 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+.field label {
+  font-weight: 600;
+}
+.field input {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  font: inherit;
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius);
+}
+.field input[aria-invalid="true"] {
+  border-color: var(--colour-danger);
+}
+.error {
+  margin: 0;
+  color: var(--colour-danger);
+  font-size: 0.9rem;
+}

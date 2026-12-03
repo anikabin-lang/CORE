@@ -1,0 +1,66 @@
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+
+import { Button } from "../components/Button";
+import { useLogout } from "../features/auth/queries";
+import { useOrg } from "../features/organizations/OrgContext";
+
+import styles from "./AccountMenu.module.css";
+
+export function AccountMenu() {
+  const { me, membership } = useOrg();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const logout = useLogout();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (
+        e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className={styles.wrap}>
+      <Button
+        variant="secondary"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen(!open)}
+      >
+        {me.user.display_name}
+      </Button>
+      {open ? (
+        <div className={styles.menu} role="group" aria-label="Account">
+          <p className={styles.who}>
+            <strong>{me.user.email}</strong>
+            <br />
+            {membership.role.replace("_", " ")}
+          </p>
+          <Button
+            variant="secondary"
+            busy={logout.isPending}
+            onClick={() =>
+              logout.mutate(undefined, {
+                onSettled: () => void navigate("/login", { replace: true }),
+              })
+            }
+          >
+            Sign out
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
