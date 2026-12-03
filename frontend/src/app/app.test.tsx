@@ -7,7 +7,7 @@ import { renderApp } from "../test/render";
 describe("routing and the shell", () => {
   it("sends a signed-out visitor to the login page and remembers where they were going", async () => {
     const backend = new FakeBackend({ signedIn: false });
-    const { router } = renderApp(backend, `/orgs/${ORG_A}/surveys`);
+    const { router } = renderApp(backend, `/orgs/${ORG_A}/inventory`);
     expect(await screen.findByRole("heading", { name: "Sign in to CORE" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/login");
     // no organisation data was requested without a session
@@ -30,16 +30,15 @@ describe("routing and the shell", () => {
       .map((a) => a.textContent);
     expect(names).toEqual([
       "Dashboard",
-      "Projects and buildings",
-      "Surveys",
+      "Sites",
+      "Projects",
       "Incoming loads",
       "Inspections",
-      "Media",
       "Inventory",
       "Members",
     ]);
-    await userEvent.click(within(nav).getByRole("link", { name: "Surveys" }));
-    expect(await screen.findByRole("heading", { name: "Surveys" })).toBeInTheDocument();
+    await userEvent.click(within(nav).getByRole("link", { name: "Inventory" }));
+    expect(await screen.findByRole("heading", { name: "Inventory" })).toBeInTheDocument();
     expect(screen.getByText("Not built yet")).toBeInTheDocument();
   });
 
@@ -54,8 +53,8 @@ describe("routing and the shell", () => {
     expect(menu).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(menu);
     expect(menu).toHaveAttribute("aria-expanded", "true");
-    await userEvent.click(screen.getByRole("link", { name: "Media" }));
-    expect(await screen.findByRole("heading", { name: "Media" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Inventory" }));
+    expect(await screen.findByRole("heading", { name: "Inventory" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-expanded", "false");
   });
 });
