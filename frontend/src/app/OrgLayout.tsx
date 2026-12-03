@@ -44,7 +44,8 @@ export function OrgLayout() {
   return (
     <OrgContext value={{ orgId, membership, organization: organization.data, me: me.data }}>
       <Shell>
-        <Outlet />
+        {/* keyed: a switch remounts the page, dropping forms and aborting uploads of the old organisation */}
+        <Outlet key={orgId} />
       </Shell>
     </OrgContext>
   );

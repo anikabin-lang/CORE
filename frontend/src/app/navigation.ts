@@ -9,11 +9,10 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: "", label: "Dashboard" },
-  { to: "projects", label: "Projects and buildings" },
-  { to: "surveys", label: "Surveys" },
+  { to: "sites", label: "Sites" },
+  { to: "projects", label: "Projects" },
   { to: "loads", label: "Incoming loads" },
   { to: "inspections", label: "Inspections" },
-  { to: "media", label: "Media" },
   { to: "inventory", label: "Inventory" },
   { to: "members", label: "Members", roles: ["org_admin"] },
 ];

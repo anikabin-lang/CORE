@@ -9,7 +9,8 @@ export function OrgSwitcher() {
   const navigate = useNavigate();
   const location = useLocation();
   const client = useQueryClient();
-  const section = location.pathname.split("/").slice(3).join("/");
+  // Only the section: a record id from one organisation means nothing in another.
+  const section = location.pathname.split("/")[3] ?? "";
 
   function change(next: string) {
     if (next === orgId) return;
