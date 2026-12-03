@@ -1,0 +1,32 @@
+{
+  "_comment": "MOCK DATA. Hand-written fixture results for the mock inference adapter (D-027). Not model output, and not derived from any image. Context, taxonomy and labels are application placeholders pending Anika.",
+  "context": "pre_demolition_components",
+  "inspection_context": "pre_demolition",
+  "tasks": ["instance"],
+  "model": {"name": "mock", "version": "mock-components-1", "weights_id": null},
+  "taxonomy": {
+    "id": "mock-components",
+    "version": "mock-0",
+    "labels": ["door", "window", "steel_beam", "timber_beam", "radiator", "sanitary_ware", "staircase"]
+  },
+  "samples": [
+    {
+      "instances": [
+        {"label": "door", "confidence": 0.91, "bbox": {"x": 0.12, "y": 0.30, "w": 0.25, "h": 0.55},
+         "mask": {"encoding": "polygon", "polygons": [[[0.12, 0.30], [0.37, 0.30], [0.37, 0.85], [0.12, 0.85]]]}},
+        {"label": "window", "confidence": 0.78, "bbox": {"x": 0.55, "y": 0.20, "w": 0.30, "h": 0.25}},
+        {"label": "radiator", "confidence": 0.18, "bbox": {"x": 0.60, "y": 0.70, "w": 0.20, "h": 0.10}}
+      ]
+    },
+    {
+      "instances": [
+        {"label": "steel_beam", "confidence": 0.86, "bbox": {"x": 0.05, "y": 0.10, "w": 0.90, "h": 0.08}},
+        {"label": "timber_beam", "confidence": 0.64, "bbox": {"x": 0.05, "y": 0.40, "w": 0.70, "h": 0.06},
+         "mask": {"encoding": "polygon", "polygons": [[[0.05, 0.40], [0.75, 0.40], [0.75, 0.46], [0.05, 0.46]]]}}
+      ]
+    },
+    {
+      "instances": []
+    }
+  ]
+}

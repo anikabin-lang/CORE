@@ -1,0 +1,35 @@
+{
+  "_comment": "MOCK DATA. Hand-written fixture results for the mock inference adapter (D-027). Not model output, and not derived from any image. Context, taxonomy and labels are application placeholders pending Anika.",
+  "context": "incoming_load_materials",
+  "inspection_context": "incoming_load",
+  "tasks": ["region", "composition"],
+  "model": {"name": "mock", "version": "mock-materials-1", "weights_id": null},
+  "taxonomy": {
+    "id": "mock-materials",
+    "version": "mock-0",
+    "labels": ["concrete", "brick", "timber", "metal", "plaster", "plastic", "mixed_debris"]
+  },
+  "samples": [
+    {
+      "regions": [
+        {"label": "concrete", "confidence": 0.88, "area_fraction": 0.50,
+         "mask": {"encoding": "polygon", "polygons": [[[0.0, 0.0], [1.0, 0.0], [1.0, 0.5], [0.0, 0.5]]]}},
+        {"label": "brick", "confidence": 0.74, "area_fraction": 0.25,
+         "mask": {"encoding": "polygon", "polygons": [[[0.0, 0.5], [0.5, 0.5], [0.5, 1.0], [0.0, 1.0]]]}}
+      ],
+      "composition": {"basis": "visible_area_fraction",
+        "components": [{"label": "concrete", "fraction": 0.62, "confidence": 0.8},
+                       {"label": "brick", "fraction": 0.31, "confidence": 0.7},
+                       {"label": "timber", "fraction": 0.07, "confidence": 0.4}]}
+    },
+    {
+      "regions": [
+        {"label": "timber", "confidence": 0.81, "area_fraction": 0.30,
+         "mask": {"encoding": "polygon", "polygons": [[[0.2, 0.2], [0.8, 0.2], [0.8, 0.7], [0.2, 0.7]]]}}
+      ],
+      "composition": {"basis": "visible_area_fraction",
+        "components": [{"label": "timber", "fraction": 0.55, "confidence": 0.75},
+                       {"label": "mixed_debris", "fraction": 0.45, "confidence": 0.5}]}
+    }
+  ]
+}

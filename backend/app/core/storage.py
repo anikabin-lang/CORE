@@ -167,6 +167,16 @@ class ObjectStorage:
         )
         return url
 
+    def presign_get_for_service(self, key: str, ttl_s: int) -> str:
+        """A GET URL for a server-side fetcher, signed for ``S3_ENDPOINT_URL``
+        (the endpoint this process reaches). The in-process mock inference
+        service uses it. An inference container on the Compose network needs
+        ``S3_INTERNAL_ENDPOINT_URL`` instead (the HTTP adapter, not built yet)."""
+        url: str = self.api.generate_presigned_url(
+            "get_object", Params={"Bucket": self.bucket, "Key": key}, ExpiresIn=ttl_s
+        )
+        return url
+
     # ------------------------------------------------------------ network calls
 
     async def create_multipart(self, key: str, content_type: str) -> str:

@@ -1,0 +1,87 @@
+"""What can be asked of the inference adapter: contexts, tasks, models, taxonomies.
+
+MOCK DEFAULTS, PENDING ANIKA (D-027). The real service will declare these in
+``GET /v1/models``. Until then they come from the labelled mock fixtures, so
+creating a model run needs no network call. An inspection's context decides
+the inference context (and through it the tasks, model and taxonomy):
+
+=================  ===========================  ======================
+Inspection         Inference context             Tasks
+=================  ===========================  ======================
+pre_demolition     pre_demolition_components     instance
+incoming_load      incoming_load_materials       region, composition
+=================  ===========================  ======================
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from app.modules.inference.contract import ItemResult, ModelSelector, TaskName
+
+FIXTURES = Path(__file__).with_name("mock_fixtures")
+
+
+@dataclass(frozen=True, slots=True)
+class ContextSpec:
+    context: str
+    inspection_context: str
+    tasks: tuple[TaskName, ...]
+    model: ModelSelector
+    taxonomy_id: str
+    taxonomy_version: str
+    labels: frozenset[str]
+    samples: tuple[dict[str, Any], ...]  # mock results (fixtures), without media ids
+
+
+def _load(path: Path) -> ContextSpec:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    spec = ContextSpec(
+        context=raw["context"],
+        inspection_context=raw["inspection_context"],
+        tasks=tuple(raw["tasks"]),
+        model=ModelSelector(name=raw["model"]["name"], version=raw["model"]["version"]),
+        taxonomy_id=raw["taxonomy"]["id"],
+        taxonomy_version=raw["taxonomy"]["version"],
+        labels=frozenset(raw["taxonomy"]["labels"]),
+        samples=tuple(raw["samples"]),
+    )
+    for sample in spec.samples:  # every fixture must be a valid result in its own taxonomy
+        item = ItemResult.model_validate(
+            {"media_id": "00000000-0000-0000-0000-000000000000", "status": "ok", **sample}
+        )
+        labels = {i.label for i in item.instances} | {r.label for r in item.regions}
+        if item.composition is not None:
+            labels |= {c.label for c in item.composition.components}
+        if not labels <= spec.labels:
+            raise ValueError(f"{path.name}: labels outside the taxonomy: {labels - spec.labels}")
+    return spec
+
+
+@functools.cache
+def mock_catalog() -> dict[str, ContextSpec]:
+    """Inspection context → its inference context (mock fixtures)."""
+    specs = [_load(p) for p in sorted(FIXTURES.glob("*.json"))]
+    return {s.inspection_context: s for s in specs}
+
+
+def for_inspection(inspection_context: str) -> ContextSpec:
+    return mock_catalog()[inspection_context]
+
+
+def for_taxonomy(taxonomy_id: str, taxonomy_version: str) -> ContextSpec | None:
+    for spec in mock_catalog().values():
+        if (spec.taxonomy_id, spec.taxonomy_version) == (taxonomy_id, taxonomy_version):
+            return spec
+    return None
+
+
+def for_context(context: str) -> ContextSpec | None:
+    for spec in mock_catalog().values():
+        if spec.context == context:
+            return spec
+    return None

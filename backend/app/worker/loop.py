@@ -26,6 +26,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import Database
@@ -34,7 +35,7 @@ from app.modules.jobs import service as jobs
 from app.modules.jobs.errors import JobError, RetryableJobError
 from app.modules.jobs.kinds import JobKind
 from app.modules.jobs.service import Claim, Outcome
-from app.worker.handlers import JobHandler
+from app.worker.handlers import FailureAware, JobHandler
 
 log = get_logger("app.worker")
 
@@ -176,6 +177,14 @@ class Worker:
         return await self._fail(c, RetryableJobError("unexpected_error", type(exc).__name__))
 
     async def _fail(self, c: Claim, error: JobError) -> Outcome:
+        handler = self.handlers.get(c.kind)
+        on_failed = None
+        if isinstance(handler, FailureAware):
+            aware = handler
+
+            async def on_failed(s: AsyncSession, code: str) -> None:
+                await aware.on_failed(c, s, code)
+
         try:
             outcome = await jobs.fail(
                 self.db,
@@ -183,6 +192,7 @@ class Worker:
                 error,
                 backoff_base_s=self.config.backoff_base_s,
                 backoff_max_s=self.config.backoff_max_s,
+                on_failed=on_failed,
             )
         except TRANSIENT as exc:
             # The lease will expire and another claim will retry the job.

@@ -168,6 +168,24 @@ class Settings(BaseSettings):
     media_jpeg_quality: int = Field(default=85, ge=50, le=95)
     media_max_image_pixels: int = Field(default=100_000_000, ge=1_000_000)
 
+    # Inference (Task 08, D-027). Only the labelled mock adapter exists; the
+    # HTTP adapter for Anika's service is not implemented.
+    inference_adapter: Literal["mock"] = "mock"
+    # Inputs per chunk (one inference request each); to be agreed with Anika.
+    inference_chunk_size: int = Field(default=8, ge=1, le=64)
+    inference_max_media_per_run: int = Field(default=200, ge=1, le=1000)
+    inference_min_confidence: float = Field(default=0.25, ge=0, le=1)
+    # Lifetime of the rendition URLs signed for each attempt (DATA_FLOW §5.3).
+    inference_media_url_ttl_s: int = Field(default=3600, ge=60, le=7 * 24 * 3600)
+    # How long one attempt polls an accepted request before it is retried.
+    inference_poll_interval_s: float = Field(default=1.0, gt=0, le=60)
+    inference_poll_timeout_s: float = Field(default=60.0, gt=0, le=3600)
+    # The mock service's request and result retention (DATA_FLOW §5.4: >= 7 days).
+    mock_inference_retention_s: int = Field(default=7 * 24 * 3600, ge=60)
+    # The mock accepts a request (202) and produces its result on the next
+    # GET, so the asynchronous path runs too; false returns 200 at once.
+    mock_inference_async: bool = True
+
     @field_validator("database_url", mode="after")
     @classmethod
     def _check_database_url(cls, value: SecretStr | None) -> SecretStr | None:
@@ -230,6 +248,8 @@ class Settings(BaseSettings):
             raise ValueError("a maximum media size needs more than 10000 multipart parts")
         if self.media_thumbnail_max_px > self.media_preview_max_px:
             raise ValueError("MEDIA_THUMBNAIL_MAX_PX must not exceed MEDIA_PREVIEW_MAX_PX")
+        if self.inference_poll_interval_s > self.inference_poll_timeout_s:
+            raise ValueError("INFERENCE_POLL_INTERVAL_S must not exceed INFERENCE_POLL_TIMEOUT_S")
         return self
 
     @property
