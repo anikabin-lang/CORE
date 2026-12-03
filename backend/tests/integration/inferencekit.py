@@ -75,10 +75,12 @@ class Rig:
             outcomes.append(outcome)
         raise AssertionError("inference jobs kept coming")
 
-    async def images(self, t: Tenant, count: int, inspection: uuid.UUID) -> list[uuid.UUID]:
-        """Uploaded images with ready renditions on ``inspection``."""
+    async def images(
+        self, t: Tenant, count: int, inspection: uuid.UUID, start: int = 0
+    ) -> list[uuid.UUID]:
+        """Uploaded images (distinct bytes from ``start``) with ready renditions."""
         ids = []
-        for i in range(count):
+        for i in range(start, start + count):
             data = jpeg(320 + 16 * i, 240)
             body = UploadIntentCreate(
                 inspection_id=inspection,
