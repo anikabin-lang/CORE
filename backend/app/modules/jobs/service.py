@@ -39,6 +39,7 @@ class Claim:
     org_id: uuid.UUID
     kind: JobKind
     media_asset_id: uuid.UUID | None
+    model_run_chunk_id: uuid.UUID | None
     execution_id: uuid.UUID  # the fencing token
     attempt_no: int
     lease_expires_at: datetime
@@ -71,18 +72,28 @@ async def enqueue(
     org_id: uuid.UUID,
     kind: JobKind,
     *,
-    media_asset_id: uuid.UUID,
+    media_asset_id: uuid.UUID | None = None,
+    model_run_chunk_id: uuid.UUID | None = None,
     max_attempts: int,
     available_at: datetime | None = None,
 ) -> uuid.UUID:
     """Queue a job in the caller's transaction (``s`` must be its tenant
-    session). Never commits. Idempotent per (kind, target): an existing job's id
-    is returned instead of a second job."""
+    session). Never commits. Exactly one typed target, matching the kind (the
+    database checks it too). Idempotent per (kind, target): an existing job's
+    id is returned instead of a second job."""
     if not 1 <= max_attempts <= MAX_ATTEMPTS_LIMIT:
         raise ValueError("max_attempts out of range")
-    job_id = await repo.insert_job(s, org_id, kind, media_asset_id, available_at, max_attempts)
+    if kind is JobKind.INFERENCE_CHUNK:
+        column, target = "model_run_chunk_id", model_run_chunk_id
+        other = media_asset_id
+    else:
+        column, target = "media_asset_id", media_asset_id
+        other = model_run_chunk_id
+    if target is None or other is not None:
+        raise ValueError(f"{kind} needs exactly its {column} target")
+    job_id = await repo.insert_job(s, org_id, kind, column, target, available_at, max_attempts)
     if job_id is None:
-        job_id = await repo.find_job(s, org_id, kind, media_asset_id)
+        job_id = await repo.find_job(s, org_id, kind, column, target)
     return job_id
 
 
@@ -97,6 +108,7 @@ async def claim(db: Database, worker_id: str, kinds: list[JobKind], lease_s: int
         org_id=row["organization_id"],
         kind=JobKind(row["kind"]),
         media_asset_id=row["media_asset_id"],
+        model_run_chunk_id=row["model_run_chunk_id"],
         execution_id=row["execution_id"],
         attempt_no=row["attempt_no"],
         lease_expires_at=row["lease_expires_at"],
@@ -143,10 +155,18 @@ async def finish(db: Database, c: Claim, apply: Apply | None = None) -> Outcome:
 
 
 async def fail(
-    db: Database, c: Claim, error: JobError, *, backoff_base_s: float, backoff_max_s: float
+    db: Database,
+    c: Claim,
+    error: JobError,
+    *,
+    backoff_base_s: float,
+    backoff_max_s: float,
+    on_failed: Callable[[AsyncSession, str], Awaitable[None]] | None = None,
 ) -> Outcome:
     """Record a failed attempt: queue again after a backoff while attempts
-    remain and the error is retryable, otherwise fail the job."""
+    remain and the error is retryable, otherwise fail the job. When the job
+    fails for good, ``on_failed(session, code)`` writes the domain's side of
+    it in the same fenced transaction (an inference chunk fails its inputs)."""
     async with tenant_session(db, c.ctx) as s:
         job = await _lock_current(s, c)
         if job is None:
@@ -160,6 +180,8 @@ async def fail(
         await repo.close_job(
             s, c.org_id, c.job_id, "failed", error_code=code, error_detail=error.detail
         )
+        if on_failed is not None:
+            await on_failed(s, code)
     return Outcome.FAILED
 
 

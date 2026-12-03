@@ -31,7 +31,11 @@ def test_error_codes_are_restricted_and_details_truncated() -> None:
 
 
 def test_kinds() -> None:
-    assert {str(k) for k in JobKind} == {"media_pending_expiry", "media_rendition"}
+    assert {str(k) for k in JobKind} == {
+        "media_pending_expiry",
+        "media_rendition",
+        "inference_chunk",
+    }
 
 
 def settings(**values: Any) -> Settings:

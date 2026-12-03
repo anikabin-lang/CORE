@@ -20,6 +20,9 @@ class JobKind(StrEnum):
     # Make the thumbnail and preview renditions of a stored image. Target:
     # media_asset. Enqueued when an upload completes (Task 07), available at once.
     MEDIA_RENDITION = "media_rendition"
+    # Send one model-run chunk to the inference adapter and record its results.
+    # Target: model_run_chunk. Enqueued with the model run (Task 08).
+    INFERENCE_CHUNK = "inference_chunk"
 
 
 # Same limits as the database CHECKs.

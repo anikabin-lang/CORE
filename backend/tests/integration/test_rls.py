@@ -23,6 +23,7 @@ from tests.integration.rlskit import (
     DOMAIN_TABLES,
     FOREIGN_KEY_VIOLATION,
     GLOBAL_TABLES,
+    INFERENCE_TABLES,
     INSUFFICIENT_PRIVILEGE,
     INVALID_TEXT,
     JOB_TABLES,
@@ -454,8 +455,10 @@ async def test_tables_have_rls_enabled_and_forced(app_db: Database) -> None:
         "AND relname <> 'alembic_version'",
     )
     flags = {r.relname: (r.relrowsecurity, r.relforcerowsecurity) for r in rows}
-    assert set(flags) == set(TENANT_TABLES) | set(JOB_TABLES) | set(GLOBAL_TABLES)
-    for table in [*TENANT_TABLES, *JOB_TABLES]:
+    assert set(flags) == (
+        set(TENANT_TABLES) | set(JOB_TABLES) | set(INFERENCE_TABLES) | set(GLOBAL_TABLES)
+    )
+    for table in [*TENANT_TABLES, *JOB_TABLES, *INFERENCE_TABLES]:
         assert flags[table] == (True, True), table
     for table in GLOBAL_TABLES:
         assert flags[table] == (False, False), table
@@ -478,7 +481,9 @@ async def test_policies_apply_to_core_app_only(app_db: Database) -> None:
         "SELECT tablename, policyname, cmd, roles FROM pg_catalog.pg_policies "
         "WHERE schemaname = 'core'",
     )
-    assert {r.tablename for r in rows} == set(TENANT_TABLES) | set(JOB_TABLES)
+    assert {r.tablename for r in rows} == set(TENANT_TABLES) | set(JOB_TABLES) | set(
+        INFERENCE_TABLES
+    )
     claimer = {(r.tablename, r.policyname, r.cmd) for r in rows if list(r.roles) != [APP_ROLE]}
     assert claimer == CLAIMER_POLICIES
     for r in rows:

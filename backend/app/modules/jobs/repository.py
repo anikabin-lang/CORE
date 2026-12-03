@@ -15,8 +15,8 @@ from sqlalchemy.dialects.postgresql import ARRAY, TEXT
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _CLAIM = text(
-    "SELECT job_id, organization_id, kind, media_asset_id, execution_id, attempt_no, "
-    "lease_expires_at FROM core.claim_next_job(:worker_id, :kinds, :lease_s)"
+    "SELECT job_id, organization_id, kind, media_asset_id, model_run_chunk_id, execution_id, "
+    "attempt_no, lease_expires_at FROM core.claim_next_job(:worker_id, :kinds, :lease_s)"
 ).bindparams(bindparam("kinds", type_=ARRAY(TEXT)))
 
 
@@ -27,28 +27,36 @@ async def claim(
     return result.mappings().first()
 
 
+# Each typed target has its own partial unique index (one job per target and kind).
+_CONFLICT = {
+    "media_asset_id": "(organization_id, kind, media_asset_id) WHERE media_asset_id IS NOT NULL",
+    "model_run_chunk_id": "(organization_id, model_run_chunk_id) "
+    "WHERE model_run_chunk_id IS NOT NULL",
+}
+
+
 async def insert_job(
     s: AsyncSession,
     org_id: uuid.UUID,
     kind: str,
-    media_asset_id: uuid.UUID,
+    target_column: str,
+    target_id: uuid.UUID,
     available_at: datetime | None,
     max_attempts: int,
 ) -> uuid.UUID | None:
     """Insert a queued job; None when this kind already exists for the target."""
+    conflict = _CONFLICT[target_column]  # a fixed column name, never user input
     result = await s.execute(
         text(
-            "INSERT INTO core.job (id, organization_id, kind, media_asset_id, available_at, "
-            "max_attempts) VALUES (:id, :org, :kind, :media, coalesce(:available_at, now()), "
-            "CAST(:max_attempts AS integer)) "
-            "ON CONFLICT (organization_id, kind, media_asset_id) "
-            "WHERE media_asset_id IS NOT NULL DO NOTHING RETURNING id"
+            f"INSERT INTO core.job (id, organization_id, kind, {target_column}, available_at, "
+            "max_attempts) VALUES (:id, :org, :kind, :target, coalesce(:available_at, now()), "
+            f"CAST(:max_attempts AS integer)) ON CONFLICT {conflict} DO NOTHING RETURNING id"
         ),
         {
             "id": uuid.uuid7(),
             "org": org_id,
             "kind": kind,
-            "media": media_asset_id,
+            "target": target_id,
             "available_at": available_at,
             "max_attempts": max_attempts,
         },
@@ -58,14 +66,15 @@ async def insert_job(
 
 
 async def find_job(
-    s: AsyncSession, org_id: uuid.UUID, kind: str, media_asset_id: uuid.UUID
+    s: AsyncSession, org_id: uuid.UUID, kind: str, target_column: str, target_id: uuid.UUID
 ) -> uuid.UUID:
+    assert target_column in _CONFLICT
     result = await s.execute(
         text(
             "SELECT id FROM core.job WHERE organization_id = :org AND kind = :kind "
-            "AND media_asset_id = :media"
+            f"AND {target_column} = :target"
         ),
-        {"org": org_id, "kind": kind, "media": media_asset_id},
+        {"org": org_id, "kind": kind, "target": target_id},
     )
     value: uuid.UUID = result.scalar_one()
     return value

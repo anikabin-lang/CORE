@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import Database
 from app.core.tenancy import TenantContext, tenant_session
+from tests.integration.authkit import CREATED_ORGS
 
 DOMAIN_TABLES = [
     "site",
@@ -38,6 +39,8 @@ TENANT_TABLES = [
 GLOBAL_TABLES = ["user", "session", "auth_event", "auth_throttle"]
 # Task 06: tenant tables that also carry core_job_claimer policies (test_jobs_db.py).
 JOB_TABLES = ["job", "job_execution"]
+# Task 08: tenant tables whose isolation is tested in test_inference_db.py.
+INFERENCE_TABLES = ["model_run", "model_run_chunk", "model_run_input", "prediction", "human_review"]
 INSUFFICIENT_PRIVILEGE = "42501"
 FOREIGN_KEY_VIOLATION = "23503"
 CHECK_VIOLATION = "23514"
@@ -144,6 +147,7 @@ async def create_membership(
 
 async def create_tenant(db: Database, label: str, extra_members: list[uuid.UUID]) -> Tenant:
     org = uuid.uuid7()
+    CREATED_ORGS.add(org)
     member = await create_user(db, f"{label}-member")
     async with tenant_session(db, TenantContext(org, member)) as s:
         await s.execute(

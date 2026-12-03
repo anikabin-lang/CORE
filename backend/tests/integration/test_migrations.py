@@ -143,7 +143,18 @@ DOMAIN_TABLES = {  # revision 0003
     "media_asset",
 }
 JOB_TABLES = {"job", "job_execution"}  # revision 0004
-HEAD = "0005"
+INFERENCE_TABLES = {  # revision 0006
+    "model_run",
+    "model_run_chunk",
+    "model_run_input",
+    "prediction",
+    "human_review",
+}
+HEAD = "0006"
+
+
+def pg_function_def(snap: dict[str, list[tuple[Any, ...]]], name: str) -> str:
+    return next(str(row[1]) for row in snap["functions"] if row[0] == name)
 
 
 def _tables(snap: dict[str, list[tuple[Any, ...]]]) -> set[str]:
@@ -194,9 +205,10 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
         IDENTITY_TABLES | AUTH_TABLES | DOMAIN_TABLES | JOB_TABLES | {"alembic_version"}
     )
 
-    # Head (0005): media upload state, status machine and new column grants.
-    command.upgrade(cfg, "head")
-    first = snapshot(db)
+    # Revision 0005: media upload state, status machine and new column grants.
+    command.upgrade(cfg, "0005")
+    at_0005 = snapshot(db)
+    first = at_0005
     assert "media_asset_guard" in {row[0] for row in first["functions"]}
     assert ("core.media_asset", "media_asset_guard") in {(r[0], r[1]) for r in first["triggers"]}
     statuses = {r[1]: r[2] for r in first["constraints"] if r[0] == "core.media_asset"}
@@ -211,6 +223,36 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     assert _tables(first) == (
         IDENTITY_TABLES | AUTH_TABLES | DOMAIN_TABLES | JOB_TABLES | {"alembic_version"}
     )
+
+    # Head (0006): model runs, predictions, reviews; inference_chunk jobs.
+    command.upgrade(cfg, "head")
+    first = snapshot(db)
+    assert _tables(first) == (
+        IDENTITY_TABLES
+        | AUTH_TABLES
+        | DOMAIN_TABLES
+        | JOB_TABLES
+        | INFERENCE_TABLES
+        | {"alembic_version"}
+    )
+    tables = {row[0]: row for row in first["tables"]}
+    assert all(tables[t][2] and tables[t][3] for t in INFERENCE_TABLES)  # FORCE RLS
+    assert {row[0] for row in first["policies"]} >= INFERENCE_TABLES
+    job_checks = {r[1]: r[2] for r in first["constraints"] if r[0] == "core.job"}
+    assert "'inference_chunk'" in job_checks["job_kind_check"]
+    assert "model_run_chunk_id" in job_checks["job_target_matches_kind"]
+    grants = {(r[0], r[1], r[2]) for r in first["table_grants"]}
+    for table in ("prediction", "human_review"):  # append-only: no UPDATE or DELETE
+        assert {p for t, g, p in grants if t == table and g == APP_ROLE} == {"SELECT", "INSERT"}
+    triggers = {(r[0], r[1]) for r in first["triggers"]}
+    assert ("core.prediction", "prediction_no_update") in triggers
+    assert ("core.human_review", "human_review_no_update") in triggers
+    assert ("core.model_run", "model_run_requires_open_inspection") in triggers
+    claimer_columns = {
+        r[1] for r in first["column_grants"] if r[0] == "job" and r[2] == JOB_CLAIMER_ROLE
+    }
+    assert "model_run_chunk_id" in claimer_columns
+    assert "model_run_chunk_id" in pg_function_def(first, "claim_next_job")
     assert first["version"] == [(HEAD,)]
     # The claimer can use the schema but not create in it once the migration is done.
     assert first["schema_usage"] == [(True, True, False)]
@@ -226,6 +268,8 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     )
 
     # Downgrade one revision at a time: exactly the earlier catalogs again.
+    command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0005
     command.downgrade(cfg, "-1")
     assert snapshot(db) == at_0004
     command.downgrade(cfg, "-1")

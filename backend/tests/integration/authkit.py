@@ -17,6 +17,10 @@ from app.core.tenancy import TenantContext, global_session, tenant_session
 
 PASSWORD = "correct horse battery staple"
 
+# Organisations created by the running test; the integration conftest cancels
+# whatever jobs they leave behind (see ``_cancel_leftover_jobs``).
+CREATED_ORGS: set[uuid.UUID] = set()
+
 
 def unique_email(label: str) -> str:
     return f"{label}-{uuid.uuid4().hex[:12]}@example.test"
@@ -38,6 +42,7 @@ class Org:
 
 async def create_org(db: Database, label: str = "org") -> Org:
     org_id = uuid.uuid7()
+    CREATED_ORGS.add(org_id)
     slug = f"{label}-{org_id.hex[-12:]}"
     async with tenant_session(db, TenantContext(org_id)) as s:
         await s.execute(
