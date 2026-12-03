@@ -26,6 +26,7 @@ from tests.integration.rlskit import (
     INFERENCE_TABLES,
     INSUFFICIENT_PRIVILEGE,
     INVALID_TEXT,
+    INVENTORY_TABLES,
     JOB_TABLES,
     TENANT_TABLES,
     World,
@@ -456,9 +457,13 @@ async def test_tables_have_rls_enabled_and_forced(app_db: Database) -> None:
     )
     flags = {r.relname: (r.relrowsecurity, r.relforcerowsecurity) for r in rows}
     assert set(flags) == (
-        set(TENANT_TABLES) | set(JOB_TABLES) | set(INFERENCE_TABLES) | set(GLOBAL_TABLES)
+        set(TENANT_TABLES)
+        | set(JOB_TABLES)
+        | set(INFERENCE_TABLES)
+        | set(INVENTORY_TABLES)
+        | set(GLOBAL_TABLES)
     )
-    for table in [*TENANT_TABLES, *JOB_TABLES, *INFERENCE_TABLES]:
+    for table in [*TENANT_TABLES, *JOB_TABLES, *INFERENCE_TABLES, *INVENTORY_TABLES]:
         assert flags[table] == (True, True), table
     for table in GLOBAL_TABLES:
         assert flags[table] == (False, False), table
@@ -483,7 +488,7 @@ async def test_policies_apply_to_core_app_only(app_db: Database) -> None:
     )
     assert {r.tablename for r in rows} == set(TENANT_TABLES) | set(JOB_TABLES) | set(
         INFERENCE_TABLES
-    )
+    ) | set(INVENTORY_TABLES)
     claimer = {(r.tablename, r.policyname, r.cmd) for r in rows if list(r.roles) != [APP_ROLE]}
     assert claimer == CLAIMER_POLICIES
     for r in rows:

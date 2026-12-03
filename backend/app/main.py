@@ -16,6 +16,7 @@ from app.api.deps import csrf_protect
 from app.api.v1 import (
     auth,
     inspections,
+    inventory,
     loads,
     media,
     model_runs,
@@ -92,4 +93,5 @@ def create_app(settings: Settings | None = None, *, email: EmailSender | None = 
     app.include_router(media.router, prefix=API_PREFIX)
     app.include_router(model_runs.router, prefix=API_PREFIX)
     app.include_router(reviews.router, prefix=API_PREFIX)
+    app.include_router(inventory.router, prefix=API_PREFIX)
     return app

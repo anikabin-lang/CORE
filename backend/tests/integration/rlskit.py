@@ -41,6 +41,8 @@ GLOBAL_TABLES = ["user", "session", "auth_event", "auth_throttle"]
 JOB_TABLES = ["job", "job_execution"]
 # Task 08: tenant tables whose isolation is tested in test_inference_db.py.
 INFERENCE_TABLES = ["model_run", "model_run_chunk", "model_run_input", "prediction", "human_review"]
+# Task 09: tenant tables whose isolation is tested in test_inventory_db.py.
+INVENTORY_TABLES = ["component_inventory_item", "component_evidence"]
 INSUFFICIENT_PRIVILEGE = "42501"
 FOREIGN_KEY_VIOLATION = "23503"
 CHECK_VIOLATION = "23514"

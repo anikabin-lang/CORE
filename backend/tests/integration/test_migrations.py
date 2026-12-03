@@ -150,7 +150,8 @@ INFERENCE_TABLES = {  # revision 0006
     "prediction",
     "human_review",
 }
-HEAD = "0006"
+INVENTORY_TABLES = {"component_inventory_item", "component_evidence"}  # revision 0007
+HEAD = "0007"
 
 
 def pg_function_def(snap: dict[str, list[tuple[Any, ...]]], name: str) -> str:
@@ -224,7 +225,11 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
         IDENTITY_TABLES | AUTH_TABLES | DOMAIN_TABLES | JOB_TABLES | {"alembic_version"}
     )
 
-    # Head (0006): model runs, predictions, reviews; inference_chunk jobs.
+    # Revision 0006: model runs, predictions, reviews; inference_chunk jobs.
+    command.upgrade(cfg, "0006")
+    at_0006 = snapshot(db)
+
+    # Head (0007): component inventory and evidence.
     command.upgrade(cfg, "head")
     first = snapshot(db)
     assert _tables(first) == (
@@ -233,11 +238,17 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
         | DOMAIN_TABLES
         | JOB_TABLES
         | INFERENCE_TABLES
+        | INVENTORY_TABLES
         | {"alembic_version"}
     )
     tables = {row[0]: row for row in first["tables"]}
-    assert all(tables[t][2] and tables[t][3] for t in INFERENCE_TABLES)  # FORCE RLS
-    assert {row[0] for row in first["policies"]} >= INFERENCE_TABLES
+    assert all(tables[t][2] and tables[t][3] for t in INFERENCE_TABLES | INVENTORY_TABLES)
+    assert {row[0] for row in first["policies"]} >= INFERENCE_TABLES | INVENTORY_TABLES
+    assert {
+        p
+        for t, g, p in {(r[0], r[1], r[2]) for r in first["table_grants"]}
+        if t == "component_evidence" and g == APP_ROLE
+    } == {"SELECT", "INSERT"}
     job_checks = {r[1]: r[2] for r in first["constraints"] if r[0] == "core.job"}
     assert "'inference_chunk'" in job_checks["job_kind_check"]
     assert "model_run_chunk_id" in job_checks["job_target_matches_kind"]
@@ -248,6 +259,13 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     assert ("core.prediction", "prediction_no_update") in triggers
     assert ("core.human_review", "human_review_no_update") in triggers
     assert ("core.model_run", "model_run_requires_open_inspection") in triggers
+    assert ("core.component_inventory_item", "component_inventory_item_guard") in triggers
+    assert ("core.component_evidence", "component_evidence_guard") in triggers
+    assert ("core.component_evidence", "component_evidence_no_update") in triggers
+    assert (
+        "core.pre_demolition_survey",
+        "pre_demolition_survey_completion_guard",
+    ) in triggers
     claimer_columns = {
         r[1] for r in first["column_grants"] if r[0] == "job" and r[2] == JOB_CLAIMER_ROLE
     }
@@ -268,6 +286,8 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     )
 
     # Downgrade one revision at a time: exactly the earlier catalogs again.
+    command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0006
     command.downgrade(cfg, "-1")
     assert snapshot(db) == at_0005
     command.downgrade(cfg, "-1")
