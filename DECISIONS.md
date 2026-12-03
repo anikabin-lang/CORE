@@ -299,3 +299,17 @@ Implements DATABASE §4.6 and DATA_FLOW §7 (Task 09, migration `0007`).
 - **Not built (later tasks):** inventory CSV export, removing evidence, a survey-level "withdraw after completion", bulk creation, passports, marketplace.
 - **Limitations:** confirmed items cannot be changed after the survey completes (a reopen rule is undecided); the one-detection-one-item rule uses an advisory lock per detection, so very high contention on one detection serialises; manual items are not constrained to have evidence.
 
+### D-029 — Frontend skeleton
+**Proposed** · application · 2026-12-03
+Implements FRONTEND_GUIDELINES (Task 10). Choices made while building it:
+- **Versions:** React 19.3, TypeScript 6.0 (7.x exists but typed-lint support is still catching up, so the guideline's "6.0 for now" stands), Vite 8, React Router 8 in data mode (SPA mode works; no fallback to 7 needed), TanStack Query 5, `openapi-fetch` + `openapi-typescript`, react-hook-form + zod, Vitest 5 + Testing Library + MSW 3 (tests only), ESLint 10 + Prettier. pnpm 12 is pinned in `packageManager`; Node 24+.
+- **Same origin:** the dev server proxies `/api` to the backend, so cookies are same-origin and the backend needs no CORS. A production deployment must serve the app and `/api` from one origin (reverse proxy); that is a deployment task.
+- **Auth:** HttpOnly session cookie (backend); CSRF token from login or `GET /auth/csrf`, in memory only, sent as `X-CSRF-Token` on unsafe requests and refreshed once on `csrf_failed`. Nothing in web storage. `401` on a request that needed a session sets a "session ended" notice and the signed-out state; `/auth/me` is the single source of "who am I".
+- **Organisations:** the route `/orgs/:orgId/...` is only a request. It is used when it is one of the `/me` memberships **and** `GET /orgs/{id}` succeeds; otherwise a "no access" page is shown and no organisation data is requested. Org-scoped query keys start with `["org", orgId]`, and switching or signing out drops cached data of the previous organisation.
+- **Role hints:** the navigation hides "Members" from roles other than `org_admin` (the only role-dependent item so far). This is a UI hint, not a copy of the permission matrix: the backend refuses every unauthorised request.
+- **API client:** generated from a committed OpenAPI snapshot (`frontend/openapi.json`, produced by `python -m app.admin.openapi`); CI checks both the snapshot against the application and the generated types against the snapshot.
+- **Mock data:** `SourceBadge` shows a yellow **MOCK DATA** badge whenever a record's `source` is `mock` and nothing otherwise. The app is not run on MSW (the whole-app banner in the guidelines is for a later `VITE_USE_MSW` mode).
+- **No dialog or menu library:** native elements and a small account menu were enough; a headless library can be added later with its own entry.
+- **Not built:** the workflow screens, upload, viewer, overlays, review, inventory screens (Task 11 and later). D-028 and the Anika-dependent decisions are unchanged.
+- **Limitations:** the member list, organisation settings and password flows are not built; there is no end-to-end (Playwright) test yet; the production build is not deployed anywhere.
+
