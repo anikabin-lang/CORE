@@ -113,6 +113,42 @@ async def test_unexpected_errors_are_retried_without_storing_their_message(
     assert any(e["event"] == "job.finished" and e["outcome"] == "rescheduled" for e in logs)
 
 
+@pytest.mark.parametrize("statement", ["SELECT 1 / 0", "SELECT * FROM core.no_such_table"])
+async def test_a_failing_apply_is_retried_and_the_worker_keeps_going(
+    drained: Database, world: World, statement: str
+) -> None:
+    """An error in the domain writes (not a JobError, not a lost connection)
+    rolls them back and reschedules the job; it never stops the worker."""
+    job = await enqueue(drained, world.a)
+
+    async def body(c: Claim) -> Apply:
+        async def apply(s: Any) -> None:
+            await marker("never written")(s)
+            await s.execute(text(statement))
+
+        return apply
+
+    w = worker(drained, Handler(body))
+    assert await w.run_once() is Outcome.RESCHEDULED
+    row = await job_row(drained, world.a.org, job)
+    assert (row.status, row.last_error_code) == ("queued", "unexpected_error")
+    assert row.last_error_detail in {"DBAPIError", "ProgrammingError", "DataError"}
+    assert await markers(drained, world.a.org) == []
+
+    # And the loop itself survives an exception escaping an iteration.
+    halt = asyncio.Event()
+
+    async def explode(stop: asyncio.Event | None = None) -> Outcome | None:
+        halt.set()
+        raise ValueError("boom")
+
+    w.run_once = explode  # type: ignore[method-assign]
+    with structlog.testing.capture_logs() as logs:
+        await asyncio.wait_for(w.run(halt), 5)
+    assert any(e["event"] == "worker.iteration_failed" for e in logs)
+    assert "boom" not in repr(logs)
+
+
 async def test_permanent_errors_fail_the_job(drained: Database, world: World) -> None:
     job = await enqueue(drained, world.a, max_attempts=5)
 
