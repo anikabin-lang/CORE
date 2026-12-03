@@ -16,6 +16,11 @@ from app.modules.media.sniff import sniff
 MIB = 1024 * 1024
 
 
+@pytest.fixture(autouse=True)
+def _no_settings_env(clean_env: pytest.MonkeyPatch) -> None:
+    """CI sets S3_* for the whole job; these tests must not see it."""
+
+
 def settings(**values: Any) -> Settings:
     return Settings(_env_file=None, **values)
 
