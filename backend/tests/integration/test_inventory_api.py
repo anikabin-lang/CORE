@@ -91,7 +91,7 @@ async def test_inventory_flow_over_http(
         == 422
     )
 
-    photo = next(m for m in d.media if m not in {e["media_asset_id"] for e in got["evidence"]})
+    photo = next(m for m in d.media if str(m) not in {e["media_asset_id"] for e in got["evidence"]})
     more = media_api.post(
         f"{url}/inventory-items/{item['id']}/evidence", json={"media_asset_id": str(photo)}
     )
