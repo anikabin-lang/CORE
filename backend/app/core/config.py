@@ -132,6 +132,42 @@ class Settings(BaseSettings):
     job_backoff_base_s: float = Field(default=30.0, gt=0)
     job_backoff_max_s: float = Field(default=3600.0, gt=0)
 
+    # Object storage (S3 API only, FILE_STORAGE_AND_MEDIA.md §1; same S3_*
+    # variables as infrastructure/.env). The API and worker call S3 at
+    # S3_ENDPOINT_URL; URLs for the browser are signed for S3_PUBLIC_ENDPOINT_URL.
+    s3_endpoint_url: str | None = None
+    s3_public_endpoint_url: str | None = None
+    s3_internal_endpoint_url: str | None = None
+    s3_bucket: str | None = None
+    s3_region: str = "us-east-1"
+    s3_addressing_style: Literal["path", "virtual"] = "path"
+    s3_access_key_id: SecretStr | None = None
+    s3_secret_access_key: SecretStr | None = None
+    s3_max_concurrency: int = Field(default=8, ge=1, le=64)
+    s3_connect_timeout_s: float = Field(default=5.0, gt=0)
+    s3_read_timeout_s: float = Field(default=60.0, gt=0)
+
+    # Media (D-026). Limits per kind, upload window and URL lifetimes.
+    media_max_image_bytes: int = Field(default=25 * 1024 * 1024, ge=1)
+    media_max_video_bytes: int = Field(default=500 * 1024 * 1024, ge=1)
+    media_max_document_bytes: int = Field(default=25 * 1024 * 1024, ge=1)
+    media_max_files_per_intent: int = Field(default=20, ge=1, le=100)
+    media_upload_window_s: int = Field(default=24 * 3600, ge=60)
+    media_upload_url_ttl_s: int = Field(default=15 * 60, ge=10, le=7 * 24 * 3600)
+    media_download_url_ttl_s: int = Field(default=10 * 60, ge=10, le=24 * 3600)
+    # Above the threshold the browser uploads in parts of MULTIPART_PART_BYTES.
+    media_multipart_threshold_bytes: int = Field(default=16 * 1024 * 1024, ge=5 * 1024 * 1024)
+    media_multipart_part_bytes: int = Field(
+        default=16 * 1024 * 1024, ge=5 * 1024 * 1024, le=1024 * 1024 * 1024
+    )
+    media_heic_enabled: bool = True
+    # Renditions: the preview is the upright, metadata-free JPEG used for
+    # display and (Task 08) inference; its long edge is agreed with Krish.
+    media_preview_max_px: int = Field(default=2048, ge=64, le=16384)
+    media_thumbnail_max_px: int = Field(default=512, ge=32, le=4096)
+    media_jpeg_quality: int = Field(default=85, ge=50, le=95)
+    media_max_image_pixels: int = Field(default=100_000_000, ge=1_000_000)
+
     @field_validator("database_url", mode="after")
     @classmethod
     def _check_database_url(cls, value: SecretStr | None) -> SecretStr | None:
@@ -177,6 +213,34 @@ class Settings(BaseSettings):
         if self.job_backoff_max_s < self.job_backoff_base_s:
             raise ValueError("JOB_BACKOFF_MAX_S must not be below JOB_BACKOFF_BASE_S")
         return self
+
+    @field_validator("s3_access_key_id", "s3_secret_access_key", mode="after")
+    @classmethod
+    def _blank_s3_secret_is_unset(cls, value: SecretStr | None) -> SecretStr | None:
+        return _blank_is_none(value)
+
+    @model_validator(mode="after")
+    def _check_media_settings(self) -> Settings:
+        if self.media_multipart_part_bytes > self.media_multipart_threshold_bytes:
+            raise ValueError("MEDIA_MULTIPART_PART_BYTES must not exceed the multipart threshold")
+        largest = max(
+            self.media_max_image_bytes, self.media_max_video_bytes, self.media_max_document_bytes
+        )
+        if largest > self.media_multipart_part_bytes * 10_000:
+            raise ValueError("a maximum media size needs more than 10000 multipart parts")
+        if self.media_thumbnail_max_px > self.media_preview_max_px:
+            raise ValueError("MEDIA_THUMBNAIL_MAX_PX must not exceed MEDIA_PREVIEW_MAX_PX")
+        return self
+
+    @property
+    def storage_configured(self) -> bool:
+        return None not in (
+            self.s3_endpoint_url,
+            self.s3_public_endpoint_url,
+            self.s3_bucket,
+            self.s3_access_key_id,
+            self.s3_secret_access_key,
+        )
 
     @property
     def email_delivery(self) -> Literal["console", "disabled"]:

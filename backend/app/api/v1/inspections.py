@@ -1,8 +1,4 @@
-"""Inspections and media metadata: /api/v1/orgs/{org_id}/…
-
-Media endpoints are read-only in Task 05. Media is created by the upload
-flow (``POST /media/upload-intents``, Task 07).
-"""
+"""Inspections: /api/v1/orgs/{org_id}/… (media: app.api.v1.media)."""
 
 from __future__ import annotations
 
@@ -20,7 +16,6 @@ from app.modules.inspections.schemas import (
     InspectionOut,
     InspectionStatus,
     InspectionStatusUpdate,
-    MediaOut,
 )
 from app.modules.inspections.service import InspectionsService
 
@@ -93,26 +88,3 @@ async def change_inspection_status(
     rid: RequestId,
 ) -> InspectionOut:
     return await svc.change_status(ctx, inspection_id, body, rid)
-
-
-@router.get("/media", summary="List media of one inspection or one load")
-async def list_media(
-    ctx: CanRead,
-    svc: Inspections,
-    inspection_id: uuid.UUID | None = None,
-    load_id: uuid.UUID | None = None,
-    limit: Limit = DEFAULT_LIMIT,
-    cursor: Cursor = None,
-) -> Page[MediaOut]:
-    return await svc.list_media(
-        ctx,
-        inspection_id=inspection_id,
-        load_id=load_id,
-        cursor=decode_cursor(cursor),
-        limit=limit,
-    )
-
-
-@router.get("/media/{media_id}", summary="Get media metadata")
-async def get_media(media_id: uuid.UUID, ctx: CanRead, svc: Inspections) -> MediaOut:
-    return await svc.get_media(ctx, media_id)

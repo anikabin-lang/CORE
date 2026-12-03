@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI
 
 from app.api import health
 from app.api.deps import csrf_protect
-from app.api.v1 import auth, inspections, loads, organizations, places
+from app.api.v1 import auth, inspections, loads, media, organizations, places
 from app.core.config import Settings, load_settings
 from app.core.db import Database
 from app.core.email import EmailSender, email_sender_from_settings
@@ -21,6 +21,7 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.request_context import RequestContextMiddleware
 from app.core.security import PasswordHashing
+from app.core.storage import ObjectStorage
 from app.modules.identity.service import IdentityService
 
 API_PREFIX = "/api/v1"
@@ -38,6 +39,8 @@ def create_app(settings: Settings | None = None, *, email: EmailSender | None = 
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         db = Database.from_settings(settings) if settings.database is not None else None
         app.state.db = db
+        # S3 clients sign locally and connect lazily: creating them needs no network.
+        app.state.storage = ObjectStorage.from_settings(settings)
         app.state.identity = (
             IdentityService(db, settings, passwords, email_sender) if db is not None else None
         )
@@ -45,6 +48,7 @@ def create_app(settings: Settings | None = None, *, email: EmailSender | None = 
             "app.started",
             app_env=settings.app_env,
             database=settings.database_display,
+            storage="configured" if app.state.storage is not None else "not configured",
         )
         try:
             yield
@@ -66,6 +70,7 @@ def create_app(settings: Settings | None = None, *, email: EmailSender | None = 
     app.state.settings = settings
     app.state.db = None
     app.state.identity = None
+    app.state.storage = None
 
     app.add_middleware(RequestContextMiddleware)
     register_error_handlers(app)
@@ -75,4 +80,5 @@ def create_app(settings: Settings | None = None, *, email: EmailSender | None = 
     app.include_router(places.router, prefix=API_PREFIX)
     app.include_router(loads.router, prefix=API_PREFIX)
     app.include_router(inspections.router, prefix=API_PREFIX)
+    app.include_router(media.router, prefix=API_PREFIX)
     return app
