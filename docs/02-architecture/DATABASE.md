@@ -134,7 +134,7 @@ Migration `0005` (Task 07, D-026) adds `upload_expires_at`, `multipart_upload_id
 
 ### 4.5 Jobs and inference
 
-See D-010 and D-020, and `DATA_FLOW.md` §3–5 for states and transactions.
+See D-010, D-020 and D-027, and `DATA_FLOW.md` §3–5 for states and transactions. **Built in Task 08** (migration `0006`): `model_run`, `model_run_chunk`, `model_run_input`, `prediction` and `human_review`, and the `inference_chunk` job kind. Differences from the sketch below: prediction types are `instance | region | composition` (D-027); each input stores a snapshot of the rendition it sent (key, SHA-256 bytes, width, height, preprocessing version); `human_review.media_asset_id` is always set and it also records `reviewer_id` and, for added detections, `prediction_type` and the taxonomy; `model_run_chunk.raw_result_key` must lie under the finalising execution's prefix; `media_asset` gains `rendition_version`. No delete or truncate is possible on any of the five tables, and `core_app` cannot update a prediction or a review.
 
 **ModelRun**: a user's request to run inference over N media items of one inspection.
 `id, organization_id, inspection_id, context, tasks text[], status (queued | running | succeeded | partially_succeeded | failed | cancelled), cancel_requested_at, retry_of_model_run_id (nullable, same org), adapter (mock | http), source (mock | live), contract_version, model_name, model_version, taxonomy_id, taxonomy_version, requested_by, queued_at, started_at, finished_at`
@@ -145,7 +145,7 @@ See D-010 and D-020, and `DATA_FLOW.md` §3–5 for states and transactions.
 **ModelRunInput**: one media item in one run.
 `id, organization_id, model_run_id, model_run_chunk_id, media_asset_id, status (pending | succeeded | failed | cancelled), error_code, error_retryable bool, finished_at`. Unique on `(model_run_id, media_asset_id)`. Each item belongs to exactly one chunk.
 
-**Job**: a queue row. Targets are **typed foreign keys**, never a generic `(target_type, target_id)` pair. **Built in Task 06** (migration `0004`, D-025) for the two media kinds; Task 08 adds `inference_chunk`.
+**Job**: a queue row. Targets are **typed foreign keys**, never a generic `(target_type, target_id)` pair. **Built in Task 06** (migration `0004`, D-025) for the two media kinds; Task 08 added `inference_chunk`.
 
 | Column | Notes |
 |---|---|
@@ -178,10 +178,10 @@ No `priority` column: nothing needs one yet. A new job kind is a migration that 
 **Privileges and RLS (both tables):** ENABLE and FORCE RLS; `tenant_isolation` for `core_app`; `core_job_claimer` policies limited to unfinished rows (AUTH §5.4). `core_app` has `SELECT`, column-level `INSERT` on `job (id, organization_id, kind, media_asset_id, available_at, max_attempts)`, column-level `UPDATE` for heartbeat, finish, retry and cancel, **no** `INSERT` on `job_execution`, and no `DELETE` on either (rows are kept; triggers also refuse `DELETE` and `TRUNCATE`).
 
 **Prediction** (append-only; D-003, D-016): one AI output for one input.
-`id, organization_id, model_run_id, model_run_chunk_id, model_run_input_id, media_asset_id, job_execution_id, result_index, type (detection | segmentation | composition), taxonomy_id, taxonomy_version, label_code (null for composition), confidence numeric(5,4), payload jsonb, schema_version, source (mock | live), created_at`
+`id, organization_id, model_run_id, model_run_chunk_id, model_run_input_id, media_asset_id, job_execution_id, result_index, type (instance | region | composition), taxonomy_id, taxonomy_version, label_code (null for composition), confidence numeric(5,4), payload jsonb, schema_version, source (mock | live), created_at`
 
 - Unique on `(model_run_chunk_id, media_asset_id, result_index)`, which makes finalisation insert-once.
-- Payloads follow the contract: a normalised box for detection; a mask key, area and optional polygon for segmentation; class fractions for composition.
+- Payloads follow the contract: a normalised box and optional mask for an instance; a mask, area fraction and polygons for a region; class fractions for a composition.
 - **No code path updates or deletes a prediction.** Retries never remove earlier predictions (D-016).
 
 **HumanReview** (append-only): `id, organization_id, prediction_id (nullable), media_asset_id (nullable), reviewer_id, decision (accepted | corrected | rejected | added), corrected_label_code, corrected_payload jsonb, comment, created_at`

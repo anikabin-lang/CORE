@@ -41,7 +41,7 @@ flowchart LR
 |---|---|---|
 | Web client | UI, forms, upload, inspection viewer, review, reports | Application |
 | API service | Auth, tenancy, domain CRUD, validation, presigning, audit, OpenAPI | Application |
-| Job worker | Claims jobs (inference chunks, media renditions, expiry) through `core.claim_next_job`, calls the inference adapter, normalises and persists predictions. **Task 06:** the loop, leases, heartbeats, fencing, retries and graceful shutdown exist (`uv run python -m app.worker`, as `core_app`); **Task 07:** media expiry and rendition handlers (inference in Task 08) | Application |
+| Job worker | Claims jobs (inference chunks, media renditions, expiry) through `core.claim_next_job`, calls the inference adapter, normalises and persists predictions. **Task 06:** the loop, leases, heartbeats, fencing, retries and graceful shutdown exist (`uv run python -m app.worker`, as `core_app`); **Task 07:** media expiry and rendition handlers; **Task 08:** the inference chunk handler with the **mock** adapter, fenced finalisation of predictions and masks (D-027) | Application |
 | PostgreSQL | System of record | Application |
 | Object storage | Original media, thumbnails, mask images, exports | Application (bucket layout); AI reads |
 | Inference service | Runs models and returns contract-shaped results | AI |

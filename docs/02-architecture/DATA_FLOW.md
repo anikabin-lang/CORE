@@ -167,6 +167,8 @@ Every move is audited (`*.status_changed`, with `status_from` and `status_to`), 
 
 ## 5. Idempotency and recovery
 
+> **Implemented in Task 08 with the mock adapter (D-027):** the application side of §5.2–5.4 (request id = chunk id, fingerprint without URLs, re-signing on dispatch, replay, crash after submit, fenced finalisation) is built and tested; the service side is `MockInferenceClient`. §5.2–5.4 remain proposals until Anika agrees them.
+
 ### 5.1 Application API
 
 `POST /model-runs` and `POST /media/upload-intents` accept an `Idempotency-Key` header (required for upload intents since Task 07), stored in `idempotency_key` in the same transaction as the work:

@@ -144,6 +144,12 @@ jobs:
       - name: Media uploads, expiry and renditions (real S3)
         run: uv run pytest -v -ra tests/integration/test_media_api.py tests/integration/test_media_jobs.py
 
+      # Model runs against the MOCK inference adapter: chunking, replay,
+      # fingerprint, crash recovery and fencing, partial success, cancellation,
+      # append-only predictions, reviews, isolation and permissions.
+      - name: Model runs, mock inference, predictions and reviews (real S3)
+        run: uv run pytest -v -ra tests/integration/test_inference_runs.py tests/integration/test_inference_db.py tests/integration/test_inference_api.py
+
       # Auth, sessions, CSRF, permissions (role x endpoint), invitations,
       # domain API (404 across organisations), audit, /readyz as core_app.
       - name: API, authentication and permission tests (as core_app)
@@ -157,3 +163,6 @@ jobs:
           --ignore=tests/integration/test_worker.py
           --ignore=tests/integration/test_media_api.py
           --ignore=tests/integration/test_media_jobs.py
+          --ignore=tests/integration/test_inference_runs.py
+          --ignore=tests/integration/test_inference_db.py
+          --ignore=tests/integration/test_inference_api.py

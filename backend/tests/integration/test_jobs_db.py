@@ -425,6 +425,10 @@ async def test_claimer_cannot_reach_anything_else(
     drained: Database, world: World, migrator: asyncpg.Connection, sql: str
 ) -> None:
     await enqueue(drained, world.a, available_at=FAR_FUTURE)
+    # A running execution must exist: the guard on job_execution refuses the
+    # claimer's UPDATE per row, so it is only reached when there is a row.
+    await enqueue(drained, world.a)
+    assert await claim(drained) is not None
     with pytest.raises(asyncpg.InsufficientPrivilegeError):
         await _as_claimer(migrator, sql)
 
@@ -465,6 +469,9 @@ async def test_concurrent_claimers_get_one_job_once(wide_db: Database, world: Wo
         assert len(winners) == 1
         assert winners[0].job_id == job
         assert len(await executions(wide_db, world.a.org, job)) == 1
+        # Don't leave it running: its 30 s lease would lapse in the middle of a later test.
+        await expire_lease(wide_db, world.a.org, job)
+    await drain(wide_db)
 
 
 async def test_many_jobs_many_claimers_each_claimed_exactly_once(
@@ -488,6 +495,11 @@ async def test_many_jobs_many_claimers_each_claimed_exactly_once(
     assert len(claimed) == len(set(claimed)) == len(expected)
     assert set(claimed) == expected
     assert sum(1 for b in batches if b) > 1  # the work really was spread
+    # Don't leave them running: their 30 s leases would lapse in the middle of later tests.
+    for job_id in expected:
+        for org in (world.a.org, world.b.org):
+            await expire_lease(wide_db, org, job_id)
+    await drain(wide_db)
 
 
 async def test_claim_skips_a_job_being_finalised(drained: Database, world: World) -> None:
