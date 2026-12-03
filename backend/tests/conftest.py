@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.config import Settings
+from app.core.config import AdminSettings, Settings
 
-# Every variable Settings and AdminSettings read. Tests clear them so a developer's shell or
-# infrastructure/.env can never make a test pass by accident.
-SETTINGS_ENV_VARS = [
+# Every variable Settings and AdminSettings read. Tests clear them so a developer's shell,
+# CI's job environment or infrastructure/.env can never make a test pass (or fail) by
+# accident. Derived from the models, so a new setting is always covered.
+_EXTRA_ENV_VARS = [
     "APP_ENV",
     "LOG_LEVEL",
     "LOG_FORMAT",
@@ -27,6 +28,10 @@ SETTINGS_ENV_VARS = [
     "DB_CONNECT_TIMEOUT_S",
     "READINESS_TIMEOUT_S",
 ]
+SETTINGS_ENV_VARS = sorted(
+    {name.upper() for model in (Settings, AdminSettings) for name in model.model_fields}
+    | set(_EXTRA_ENV_VARS)
+)
 
 
 @pytest.fixture
