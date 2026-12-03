@@ -120,6 +120,10 @@ jobs:
       - name: Mypy
         run: uv run mypy
 
+      # The frontend's typed client is generated from this snapshot (Task 10).
+      - name: OpenAPI snapshot is up to date
+        run: uv run python -m app.admin.openapi | diff -u ../frontend/openapi.json -
+
       - name: Unit tests
         run: uv run pytest -v -ra tests/unit
 
