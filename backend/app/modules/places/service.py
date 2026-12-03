@@ -21,6 +21,7 @@ from app.core.tenancy import TenantContext, tenant_session
 from app.modules import lifecycle
 from app.modules.common import unknown_reference
 from app.modules.identity.permissions import Permission, authorize
+from app.modules.inventory import service as inventory
 from app.modules.places import repository as repo
 from app.modules.places.schemas import (
     BuildingCreate,
@@ -290,7 +291,8 @@ class PlacesService:
     ) -> SurveyOut:
         """``draft -> in_progress -> completed``. Completing records the date.
 
-        Task 09 adds the documented completion rule (no draft inventory items).
+        Completing needs no draft inventory item (D-028). Whether every inspection of
+        the survey must be closed first is undecided and not enforced (D-028).
         """
         authorize(ctx, Permission.PROJECT_WRITE)
         async with tenant_session(self.db, ctx) as s:
@@ -301,6 +303,16 @@ class PlacesService:
             completed_on = None
             if body.status == "completed":
                 completed_on = body.completed_on or datetime.now(UTC).date()
+                # The survey row is locked FOR UPDATE, and every inventory write takes
+                # it FOR SHARE, so no draft can appear after this check (and a
+                # database trigger refuses completion with drafts regardless).
+                drafts = await inventory.count_drafts(s, ctx.org_id, survey_id)
+                if drafts:
+                    raise inventory.SurveyHasDraftInventory(
+                        f"The survey still has {drafts} draft inventory item(s): confirm or "
+                        "withdraw them first.",
+                        errors=[{"field": "status", "message": f"{drafts} draft item(s)"}],
+                    )
                 started = current["started_on"]
                 if started is not None and completed_on < started:
                     raise ValidationFailed(
