@@ -54,6 +54,8 @@ known-first-party = ["app", "tests"]
 "app/modules/inspections/repository.py" = ["S608"]
 "app/modules/jobs/repository.py" = ["S608"]
 "app/modules/media/repository.py" = ["S608"]
+"app/modules/inference/repository.py" = ["S608"]
+"app/modules/reviews/service.py" = ["S608"]
 # The job-queue migration interpolates only its own constant kind list.
 "../database/migrations/versions/20261203_0004_job_queue.py" = ["S608"]
 
