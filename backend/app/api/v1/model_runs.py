@@ -119,6 +119,14 @@ async def cancel_model_run(
 
 
 @router.post(
+    "/model-runs/{run_id}/reconcile",
+    summary="Repair a run whose job ended without updating its chunk (reads never write)",
+)
+async def reconcile_model_run(run_id: uuid.UUID, ctx: CanRun, svc: Runs) -> ModelRunOut:
+    return await svc.reconcile(ctx, run_id)
+
+
+@router.post(
     "/model-runs/{run_id}/retry",
     status_code=status.HTTP_202_ACCEPTED,
     summary="Start a new run over this run's failed or cancelled media (Idempotency-Key required)",

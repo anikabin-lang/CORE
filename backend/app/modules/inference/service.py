@@ -132,7 +132,7 @@ class ModelRunService:
             stored = await idempotency.begin(s, ctx, key, digest)
             if stored is not None:
                 return await self._out(s, ctx, uuid.UUID(stored["model_run_id"]))
-            original = await self._run(s, ctx, run_id)
+            original = await self._run(s, ctx, run_id, repair=True)
             if original["status"] not in repo.FINAL_RUN:
                 raise ModelRunNotFinished("The model run has not finished yet.")
             candidates = await repo.retryable_media(s, ctx.org_id, run_id)
@@ -311,7 +311,7 @@ class ModelRunService:
     async def cancel(self, ctx: TenantContext, run_id: uuid.UUID, rid: str | None) -> ModelRunOut:
         authorize(ctx, Permission.INSPECTION_WRITE)
         async with tenant_session(self.db, ctx) as s:
-            run = await self._run(s, ctx, run_id)
+            run = await self._run(s, ctx, run_id, repair=True)
             if run["status"] in repo.FINAL_RUN:
                 if run["cancel_requested_at"] is None:
                     raise ModelRunFinished(f"The model run has already {run['status']}.")
@@ -331,6 +331,15 @@ class ModelRunService:
                 )
                 log.info("model_run.cancel_requested", model_run_id=str(run_id), chunks=stopped)
             await state.rollup(s, ctx, run_id, request_id=rid)
+            return await self._out(s, ctx, run_id)
+
+    async def reconcile(self, ctx: TenantContext, run_id: uuid.UUID) -> ModelRunOut:
+        """Explicit repair: a job the claim function failed by itself (lease expired
+        on its last attempt) cannot update its chunk, so a run can look stuck
+        ``running``. Idempotent; terminal runs are unchanged."""
+        authorize(ctx, Permission.INSPECTION_WRITE)
+        async with tenant_session(self.db, ctx) as s:
+            await self._run(s, ctx, run_id, repair=True)
             return await self._out(s, ctx, run_id)
 
     # -------------------------------------------------------------- reads
@@ -392,11 +401,15 @@ class ModelRunService:
             raise NotFound("Prediction not found.")
         return self.prediction_out(row)
 
-    async def _run(self, s: AsyncSession, ctx: TenantContext, run_id: uuid.UUID) -> RowMapping:
+    async def _run(
+        self, s: AsyncSession, ctx: TenantContext, run_id: uuid.UUID, *, repair: bool = False
+    ) -> RowMapping:
+        """The run. Reads never write: only ``repair=True`` (cancel, retry and the
+        explicit reconcile operation) brings chunks in line with their jobs."""
         run = await repo.get_run(s, ctx.org_id, run_id)
         if run is None:
             raise NotFound("Model run not found.")
-        if run["status"] not in repo.FINAL_RUN:
+        if repair and run["status"] not in repo.FINAL_RUN:
             await state.reconcile(s, ctx, run_id)
             run = await repo.get_run(s, ctx.org_id, run_id)
             assert run is not None
