@@ -43,6 +43,14 @@ log = get_logger("app.worker")
 TRANSIENT = (DBAPIError, InterfaceError, OperationalError, OSError, TimeoutError)
 
 
+def _connection_trouble(exc: BaseException) -> bool:
+    """True for a lost or failing connection; False for an error in the SQL
+    itself (constraint, syntax), which retrying the same finish cannot fix."""
+    if isinstance(exc, (InterfaceError, OperationalError, OSError, TimeoutError)):
+        return True
+    return isinstance(exc, DBAPIError) and exc.connection_invalidated
+
+
 def default_worker_id() -> str:
     return f"{socket.gethostname()}-{os.getpid()}"[:200]
 
@@ -96,7 +104,11 @@ class Worker:
             log.warning("worker.no_handlers", worker_id=self.config.worker_id)
             await stop.wait()
         while not stop.is_set():
-            processed = await self.run_once(stop)
+            try:
+                processed = await self.run_once(stop)
+            except Exception as exc:  # last resort: one bad job must not stop the worker
+                log.error("worker.iteration_failed", error=type(exc).__name__)
+                processed = None
             if not processed:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop.wait(), self.config.poll_interval_s)
@@ -146,9 +158,16 @@ class Worker:
                 outcome = await jobs.finish(self.db, c, work.result())
             except JobError as error:  # raised by the Apply callback
                 return await self._fail(c, error)
-            except TRANSIENT as error:
-                log.warning("job.finalise_failed", error=type(error).__name__, **_fields(c))
-                return Outcome.NOT_CURRENT
+            except Exception as error:
+                if _connection_trouble(error):
+                    # Nothing was written; the lease expires and the job is retried.
+                    log.warning("job.finalise_failed", error=type(error).__name__, **_fields(c))
+                    return Outcome.NOT_CURRENT
+                # The Apply callback failed (its transaction rolled back, so this
+                # execution is still current): retry, keeping only the class name.
+                return await self._fail(
+                    c, RetryableJobError("unexpected_error", type(error).__name__)
+                )
             self._log_outcome(c, outcome)
             return outcome
         if isinstance(exc, JobError):
