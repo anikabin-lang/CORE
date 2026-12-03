@@ -59,6 +59,10 @@ def configure_logging(level: str = "INFO", fmt: Literal["json", "console"] = "js
         lg = logging.getLogger(name)
         lg.handlers = []
         lg.propagate = True
+    # boto3/botocore/urllib3 log request URLs (signed URLs are credentials) at DEBUG.
+    for name in ("boto3", "botocore", "s3transfer", "urllib3"):
+        logging.getLogger(name).setLevel(max(logging.WARNING, root.level))
+
     access = logging.getLogger("uvicorn.access")
     access.handlers = []
     access.propagate = False

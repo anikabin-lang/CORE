@@ -14,6 +14,9 @@ dependencies = [
     "structlog>=26.1,<27",
     "alembic>=1.20,<1.21",
     "argon2-cffi>=25.1,<26",
+    "boto3>=1.44,<1.45",  # S3 API (D-026)
+    "pillow>=13,<14",  # renditions (D-026)
+    "pillow-heif>=1.9,<2",  # HEIC decode; wheels are GPLv2 (x265), see D-026
 ]
 
 [dependency-groups]
@@ -50,6 +53,7 @@ known-first-party = ["app", "tests"]
 "app/modules/loads/repository.py" = ["S608"]
 "app/modules/inspections/repository.py" = ["S608"]
 "app/modules/jobs/repository.py" = ["S608"]
+"app/modules/media/repository.py" = ["S608"]
 # The job-queue migration interpolates only its own constant kind list.
 "../database/migrations/versions/20261203_0004_job_queue.py" = ["S608"]
 
@@ -61,6 +65,10 @@ packages = ["app", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["asyncpg", "asyncpg.*"]  # ships no type information
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["boto3", "boto3.*", "botocore", "botocore.*"]  # no inline types (stubs are separate)
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
