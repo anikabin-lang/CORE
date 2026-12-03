@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-03 · **Current phase:** Phase 1.1 (application walking skeleton), Tasks 01–05 done. Phase 1.0 is recorded, with shared items pending Krish.
+**Last updated:** 2026-12-03 · **Current phase:** Phase 1.1 (application walking skeleton), Tasks 01–06 done. Phase 1.0 is recorded, with shared items pending Krish.
 
 ## Done (published to `origin/main`)
 - **Phase 0A (shared foundation)** and **Phase 0B (application foundation):** see [`docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md`](docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md).
@@ -16,6 +16,7 @@
 - **Phase 1.1 Task 03 (identity database, roles, RLS):** bootstrap for the `core_migrator`, `core_app` and `core_job_claimer` roles (`python -m app.admin.bootstrap`); Alembic in `database/`; migration `0001` with organization, user, session, membership, invitation, audit_event and idempotency_key; forced RLS on tenant tables; composite tenant keys; minimal `core_app` grants; append-only audit. Tested as `core_app` on a dedicated test database; `/readyz` refuses roles that bypass RLS.
 - **Phase 1.1 Task 04 (authentication, sessions, permissions):** the bootstrap no longer rotates the shared role passwords (explicit `--rotate-passwords`); Argon2id login with uniform failures and PostgreSQL-backed throttling; server-side sessions (hashed tokens, idle and absolute expiry, rotation); CSRF; `/api/v1/auth/*`; permission matrix; members and invitations with token-scoped RLS acceptance; `create_organization` CLI; migration `0002` (`auth_event`, `auth_throttle`). D-023.
 - **Phase 1.1 Task 05 (core business domain):** migration `0003` with site, project, building, pre_demolition_survey, incoming_load (declared origin), weighbridge_record (append-only, net-only or gross/tare, same-load corrections), inspection (one subject, `open | completed | void`) and media_asset (one owner, metadata only); APIs for both workflows with permissions, audit, lifecycle rules and cursor pagination. D-024.
+- **Phase 1.1 Task 06 (job queue and worker):** migration `0004` with `job` and `job_execution` (typed `media_asset` target, controlled kinds, trigger-enforced states, append-only), `core.claim_next_job` owned by `core_job_claimer` with column grants and RLS policies limited to unfinished queue rows; bootstrap grants `core_migrator` `SET`-only membership of the claimer; transactional enqueue; worker (`python -m app.worker`) with leases, heartbeats, fencing by execution id, backoff retries, cancellation and graceful shutdown. No job kind has a handler yet and nothing enqueues jobs. D-025 (including known limitations: one job per worker process, no per-organisation fairness, no retention yet).
 
 ## Pending Krish
 - **Windows/AMD64 native run** of `check-local-env.sh` ([`docs/04-development/LOCAL_SETUP.md`](docs/04-development/LOCAL_SETUP.md) §7).
@@ -31,8 +32,8 @@
 - Product and pilot questions in `CONTEXT.md`: pilot customer type; obligations under the C&D Rules 2025 and the DPDP Act; GPS and photo privacy; training consent; data residency; component categories; resumable uploads; Hindi UI.
 
 ## Next
-- Phase 1.1 Task 06: job, job_execution, `core.claim_next_job`, worker loop with lease and heartbeat (`ROADMAP.md`).
+- Phase 1.1 Task 07: media upload intent → PUT → complete; enqueue `media_pending_expiry` and `media_rendition` and implement their handlers (`ROADMAP.md`).
 - Decisions needed before the pilot: password reset, platform-admin powers, retention of auth data (AUTH §4).
 
 ## Application code
-Local infrastructure (Task 01), the backend skeleton (Task 02) the identity schema with roles and RLS (Task 03), authentication with sessions, CSRF, permissions and invitations (Task 04), and the core domain: sites, projects, buildings, surveys, loads, weighing, inspections and media metadata (Task 05). No worker, uploads, frontend or inference code yet.
+Local infrastructure (Task 01), the backend skeleton (Task 02) the identity schema with roles and RLS (Task 03), authentication with sessions, CSRF, permissions and invitations (Task 04), and the core domain: sites, projects, buildings, surveys, loads, weighing, inspections and media metadata (Task 05), and the PostgreSQL job queue with its worker loop (Task 06, no handlers yet). No uploads, renditions, frontend or inference code yet.

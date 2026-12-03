@@ -64,6 +64,11 @@ class HttpInferenceClient: ...   # talks to contracts/inference/v1 over HTTP
 - **Stale workers.** A worker that loses its lease (heartbeat updates zero rows, or the finalise check fails) stops without writing to the database. Its object-storage writes are confined to its own execution prefix.
 - **Idempotent finalisation, never by deletion.** Predictions are inserted with a unique key (`model_run_chunk_id, media_asset_id, result_index`), so a repeated finalisation is a no-op. **No handler updates or deletes a prediction** (D-003, D-016). A user retry is a new model run.
 - **No separate scheduler or broker.** Delayed work uses `available_at`. Expired leases are reclaimed by the claim function itself.
+- **As built (Task 06, D-025):**
+  - `app/modules/jobs/`: `kinds.py` (the controlled `JobKind` list), `errors.py`, `repository.py`, `service.py` (`enqueue`, `claim`, `heartbeat`, `finish`, `fail`, `cancel`). `app/worker/`: `loop.py` (`Worker`), `handlers.py` (registry, empty until Task 07), `__main__.py`.
+  - **Enqueue inside the domain transaction:** `await jobs.enqueue(s, ctx.org_id, JobKind.X, media_asset_id=..., max_attempts=settings.job_max_attempts, available_at=...)` with the service's own `tenant_session`. It never commits, so a rolled-back domain change leaves no job. There are no public job endpoints.
+  - **A handler** implements `async def run(self, claim) -> Apply | None`. It does its I/O with no transaction open and returns an optional `apply(session)` callback with its domain writes; the worker runs it inside the fenced finishing transaction. It signals failure with `RetryableJobError(code, detail)` or `PermanentJobError(code, detail)`. Codes are short snake_case; details must contain no secrets or personal data. Any other exception (from the handler or from `apply`, e.g. a constraint violation) is retried as `unexpected_error`, keeping only its class name; only a lost database connection during finalisation leaves the job to lease expiry.
+  - The worker claims only kinds with a registered handler. Without one (Task 06) it idles and logs `worker.no_handlers`.
 
 ## 6. Errors, logging, audit
 
