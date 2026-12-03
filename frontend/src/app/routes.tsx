@@ -4,7 +4,17 @@ import { EmptyState } from "../components/States";
 import { LoginPage } from "../features/auth/LoginPage";
 import { useMe } from "../features/auth/queries";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
+import { InspectionDetailPage } from "../features/inspections/InspectionDetailPage";
+import { InspectionsPage } from "../features/inspections/InspectionsPage";
+import { LoadDetailPage } from "../features/loads/LoadDetailPage";
+import { LoadsPage } from "../features/loads/LoadsPage";
 import { PlaceholderPage } from "../features/placeholders/PlaceholderPage";
+import { BuildingDetailPage } from "../features/projects/BuildingDetailPage";
+import { ProjectDetailPage } from "../features/projects/ProjectDetailPage";
+import { ProjectsPage } from "../features/projects/ProjectsPage";
+import { SiteDetailPage } from "../features/sites/SiteDetailPage";
+import { SitesPage } from "../features/sites/SitesPage";
+import { SurveyDetailPage } from "../features/surveys/SurveyDetailPage";
 
 import { OrgLayout } from "./OrgLayout";
 import { RequireAuth } from "./RequireAuth";
@@ -46,11 +56,16 @@ export const routes: RouteObject[] = [
         errorElement: <RouteError />,
         children: [
           { index: true, element: <DashboardPage /> },
-          placeholder("projects", "Projects and buildings"),
-          placeholder("surveys", "Surveys"),
-          placeholder("loads", "Incoming loads"),
-          placeholder("inspections", "Inspections"),
-          placeholder("media", "Media"),
+          { path: "sites", element: <SitesPage /> },
+          { path: "sites/:siteId", element: <SiteDetailPage /> },
+          { path: "projects", element: <ProjectsPage /> },
+          { path: "projects/:projectId", element: <ProjectDetailPage /> },
+          { path: "buildings/:buildingId", element: <BuildingDetailPage /> },
+          { path: "surveys/:surveyId", element: <SurveyDetailPage /> },
+          { path: "loads", element: <LoadsPage /> },
+          { path: "loads/:loadId", element: <LoadDetailPage /> },
+          { path: "inspections", element: <InspectionsPage /> },
+          { path: "inspections/:inspectionId", element: <InspectionDetailPage /> },
           placeholder("inventory", "Inventory"),
           {
             element: <RequireRole roles={["org_admin"]} />,

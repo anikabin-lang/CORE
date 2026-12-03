@@ -1,0 +1,54 @@
+.picker {
+  margin-bottom: var(--space-3);
+}
+.items {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}
+.item {
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+.itemHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.size {
+  color: var(--colour-muted);
+  font-size: 0.9rem;
+}
+.item progress {
+  display: block;
+  width: 100%;
+  margin: var(--space-2) 0;
+}
+.itemError,
+.refused {
+  color: var(--colour-danger);
+  margin: var(--space-2) 0;
+}
+.itemActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.itemActions:empty {
+  display: none;
+}
+.file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.file img {
+  object-fit: cover;
+  border-radius: 0.25rem;
+}
