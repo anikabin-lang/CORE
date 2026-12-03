@@ -47,14 +47,15 @@ sequenceDiagram
     FE->>API: POST /loads
     API->>DB: insert incoming_load, weighbridge_record, audit_event
     Op->>FE: Start inspection, select photos
-    FE->>API: POST /inspections, POST /media/upload-intents
-    API->>DB: insert inspection, media_asset(pending), job(media_pending_expiry, +24h)
-    API-->>FE: presigned PUT URL(s) (public endpoint)
-    FE->>OBJ: PUT file
+    FE->>API: POST /inspections, POST /media/upload-intents (Idempotency-Key)
+    API->>DB: one transaction: media_asset(pending), job(media_pending_expiry, at window end), idempotency_key
+    API-->>FE: signed PUT URL, or signed part URLs above 16 MB (public endpoint)
+    FE->>OBJ: PUT file (If-None-Match: *) or PUT parts
     FE->>API: POST /media/{id}/complete (sha256)
-    API->>OBJ: HEAD (verify size/type)
-    API->>DB: media_asset uploaded; job(media_rendition) queued
-    WK->>DB: claim rendition job; write rendition + thumbnail
+    API->>OBJ: list + complete parts (multipart); stream object, SHA-256 + size + magic bytes (no transaction open)
+    API->>DB: lock row; still pending → uploaded (or rejected); job(media_rendition) queued for images
+    WK->>OBJ: read original, verify SHA-256; write preview + thumbnail under renditions/{execution_id}/
+    WK->>DB: fenced apply: record rendition keys, sizes, hashes
     Op->>FE: Run AI inspection
     FE->>API: POST /model-runs (Idempotency-Key)
     API->>DB: insert model_run, inputs, chunks (request_id + fingerprint), jobs
@@ -168,10 +169,10 @@ Every move is audited (`*.status_changed`, with `status_from` and `status_to`), 
 
 ### 5.1 Application API
 
-`POST /model-runs` and `POST /media/upload-intents` accept an `Idempotency-Key` header, stored in `idempotency_key`:
+`POST /model-runs` and `POST /media/upload-intents` accept an `Idempotency-Key` header (required for upload intents since Task 07), stored in `idempotency_key` in the same transaction as the work:
 
-- same key and same request hash → the stored response;
-- same key and a different hash → `409`.
+- same key and same request hash → the stored response (for upload intents: the same assets, with freshly signed URLs);
+- same key and a different hash → `409 idempotency_key_reused`.
 
 ### 5.2 Request ID and fingerprint (D-020)
 

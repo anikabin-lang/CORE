@@ -143,7 +143,7 @@ DOMAIN_TABLES = {  # revision 0003
     "media_asset",
 }
 JOB_TABLES = {"job", "job_execution"}  # revision 0004
-HEAD = "0004"
+HEAD = "0005"
 
 
 def _tables(snap: dict[str, list[tuple[Any, ...]]]) -> set[str]:
@@ -187,9 +187,27 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     assert at_0003["triggers"]
     assert at_0003["indexes"]
 
-    # Head (0004): the job queue and the claim function.
+    # Revision 0004: the job queue and the claim function.
+    command.upgrade(cfg, "0004")
+    at_0004 = snapshot(db)
+    assert _tables(at_0004) == (
+        IDENTITY_TABLES | AUTH_TABLES | DOMAIN_TABLES | JOB_TABLES | {"alembic_version"}
+    )
+
+    # Head (0005): media upload state, status machine and new column grants.
     command.upgrade(cfg, "head")
     first = snapshot(db)
+    assert "media_asset_guard" in {row[0] for row in first["functions"]}
+    assert ("core.media_asset", "media_asset_guard") in {(r[0], r[1]) for r in first["triggers"]}
+    statuses = {r[1]: r[2] for r in first["constraints"] if r[0] == "core.media_asset"}
+    assert "'expired'" in statuses["media_asset_status_check"]
+    assert "'cancelled'" in statuses["media_asset_status_check"]
+    assert {"media_asset_rendition_key_scoped", "media_asset_thumbnail_key_scoped"} <= set(statuses)
+    media_updates = {
+        r[1] for r in first["column_grants"] if r[0] == "media_asset" and r[3] == "UPDATE"
+    }
+    assert {"processing_status", "objects_removed_at", "verified_at"} <= media_updates
+    assert "storage_key" not in media_updates  # keys are fixed at creation
     assert _tables(first) == (
         IDENTITY_TABLES | AUTH_TABLES | DOMAIN_TABLES | JOB_TABLES | {"alembic_version"}
     )
@@ -208,6 +226,8 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     )
 
     # Downgrade one revision at a time: exactly the earlier catalogs again.
+    command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0004
     command.downgrade(cfg, "-1")
     assert snapshot(db) == at_0003
     command.downgrade(cfg, "-1")

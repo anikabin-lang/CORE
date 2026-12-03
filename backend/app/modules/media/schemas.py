@@ -1,7 +1,9 @@
 """API shapes for media (API_CONTRACTS.md §3.1, D-026).
 
-Object keys, bucket names, GPS and multipart upload ids are never exposed.
-Signed URLs are short-lived and only for the browser-facing endpoint.
+Object keys, the bucket name and multipart upload ids are never response
+fields; they appear only inside the short-lived signed URLs (path-style
+addressing), which are signed for the browser-facing endpoint. GPS is never
+returned.
 """
 
 from __future__ import annotations

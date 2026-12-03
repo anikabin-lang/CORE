@@ -34,8 +34,8 @@ async def add_media(db: Database, tenant: Tenant, count: int = 1) -> list[uuid.U
             await s.execute(
                 text(
                     "INSERT INTO core.media_asset (id, organization_id, inspection_id, kind, "
-                    "storage_key, content_type, byte_size) VALUES (:id, :org, :inspection, "
-                    "'image', :key, 'image/jpeg', 10)"
+                    "storage_key, content_type, byte_size, upload_expires_at) VALUES (:id, :org, "
+                    ":inspection, 'image', :key, 'image/jpeg', 10, now() + interval '1 day')"
                 ),
                 {
                     "id": media_id,

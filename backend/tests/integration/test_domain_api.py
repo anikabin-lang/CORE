@@ -17,10 +17,11 @@ from sqlalchemy import text
 
 from app.core.config import Settings
 from app.core.db import Database
-from app.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
+from app.core.errors import Conflict, PermissionDenied
 from app.core.tenancy import TenantContext, tenant_session
 from app.modules.identity.permissions import Role
-from app.modules.inspections.service import InspectionsService, MediaRegistration
+from app.modules.media.schemas import UploadFile, UploadIntentCreate
+from app.modules.media.service import MediaService
 from app.modules.places.schemas import SiteCreate
 from app.modules.places.service import PlacesService
 from tests.integration.authkit import Member, Org, add_member, create_org, csrf, login, problem
@@ -518,10 +519,16 @@ async def test_every_endpoint_requires_authentication(
 
 
 async def test_services_check_permissions_themselves(
-    app_db: Database, seeded: tuple[Org, Domain]
+    app_db: Database, auth_settings: Settings, seeded: tuple[Org, Domain]
 ) -> None:
     org, d = seeded
-    places, inspections = PlacesService(app_db), InspectionsService(app_db)
+    places = PlacesService(app_db)
+    # No storage: the permission check comes before anything touches it.
+    media = MediaService(app_db, auth_settings, None)
+    intent = UploadIntentCreate(
+        inspection_id=d.load_inspection,
+        files=[UploadFile(content_type="image/jpeg", byte_size=1)],
+    )
     for ctx in (
         TenantContext(org.id, uuid.uuid7(), Role.VIEWER),
         TenantContext(org.id, uuid.uuid7(), None),  # no role: fails closed
@@ -529,76 +536,12 @@ async def test_services_check_permissions_themselves(
         with pytest.raises(PermissionDenied):
             await places.create_site(ctx, SiteCreate(name="x", kind="other"), None)
         with pytest.raises(PermissionDenied):
-            await inspections.register_media(
-                ctx,
-                MediaRegistration(kind="image", content_type="image/jpeg", byte_size=1),
-                inspection_id=d.load_inspection,
-            )
+            await media.create_intents(ctx, intent, idempotency_key="k", path="/x")
     # Reading needs only a role (viewer can).
     viewer = TenantContext(org.id, uuid.uuid7(), Role.VIEWER)
     assert (await places.get_site(viewer, d.site)).id == d.site
     with pytest.raises(PermissionDenied):
         await places.get_site(TenantContext(org.id, uuid.uuid7(), None), d.site)
-
-
-# ------------------------------------------------------------------ media rules
-
-
-async def test_media_registration_rules(
-    app_db: Database, auth_settings: Settings, seeded: tuple[Org, Domain]
-) -> None:
-    org, d = seeded
-    admin = await add_member(app_db, auth_settings, org, "org_admin")
-    ctx = admin_ctx(org.id, admin.user_id)
-    svc = InspectionsService(app_db)
-
-    def reg(
-        kind: Any = "image", content_type: str = "image/jpeg", size: int = 10
-    ) -> MediaRegistration:
-        return MediaRegistration(kind=kind, content_type=content_type, byte_size=size)
-
-    photo = await svc.register_media(ctx, reg(), inspection_id=d.load_inspection)
-    assert (photo.status, photo.inspection_id, photo.load_id) == (
-        "pending",
-        d.load_inspection,
-        None,
-    )
-    challan = await svc.register_media(ctx, reg("document"), load_id=d.load)
-    assert (challan.kind, challan.load_id) == ("document", d.load)
-
-    bad: list[tuple[MediaRegistration, dict[str, Any], type[Exception]]] = [
-        (reg(), {"load_id": d.load}, ValidationFailed),  # photo straight onto a load
-        (reg(), {}, ValidationFailed),  # no owner
-        (reg(), {"inspection_id": d.load_inspection, "load_id": d.load}, ValidationFailed),
-        (
-            reg(content_type="application/zip"),
-            {"inspection_id": d.load_inspection},
-            ValidationFailed,
-        ),
-        (reg("video", "image/jpeg"), {"inspection_id": d.load_inspection}, ValidationFailed),
-        (reg(size=26 * 1024 * 1024), {"inspection_id": d.load_inspection}, ValidationFailed),
-        (reg(), {"inspection_id": uuid.uuid7()}, NotFound),
-    ]
-    for media, owner, error in bad:
-        with pytest.raises(error):
-            await svc.register_media(ctx, media, **owner)
-
-    # Completed or void inspections accept no new media.
-    from app.modules.inspections.schemas import InspectionStatusUpdate
-
-    await svc.change_status(
-        ctx, d.survey_inspection, InspectionStatusUpdate(status="completed"), None
-    )
-    with pytest.raises(Conflict):
-        await svc.register_media(ctx, reg(), inspection_id=d.survey_inspection)
-    await svc.change_status(
-        ctx,
-        d.load_inspection,
-        InspectionStatusUpdate(status="void", void_reason="wrong load"),
-        None,
-    )
-    with pytest.raises(Conflict):
-        await svc.register_media(ctx, reg(), inspection_id=d.load_inspection)
 
 
 async def test_inspection_status_rules(
@@ -672,9 +615,7 @@ async def test_audit_events(api: TestClient, app_db: Database, auth_settings: Se
         ("weighbridge.recorded", d.weighbridge),
         ("inspection.created", d.load_inspection),
         ("load.status_changed", d.load),
-        ("media.registered", d.media),
-        ("media.registered", d.document),
-    ]
+    ]  # seeded media is inserted directly (upload intents are audited in test_media_api)
     assert all(r["actor_user_id"] == admin.user_id for r in rows)
     by_action = {r["action"]: r["changes"] for r in rows}
     assert by_action["load.status_changed"] == {

@@ -22,7 +22,7 @@ The frontend only ever talks to the application API. It never calls the inferenc
 | Pagination | Cursor based: `?limit=50&cursor=…` → `{ "items": [...], "next_cursor": "…" | null }` |
 | Filtering | Plain query params (`?project_id=…&status=received`) |
 | Errors | RFC 9457 `application/problem+json`: `{type, title, status, detail, errors?: [{field, message}]}` |
-| Idempotency | `Idempotency-Key` header accepted on `POST /model-runs` and `POST /media/upload-intents` |
+| Idempotency | `Idempotency-Key` header **required** on `POST /media/upload-intents` (Task 07) and accepted on `POST /model-runs`. Same key and body: the stored result (signed URLs refreshed); same key, different body: `409 idempotency_key_reused` |
 | Decimals | Measured quantities (weights) are JSON strings, e.g. `"8250.000"`, to keep precision (D-024) |
 | Foreign ids | An id of another organisation (or an unknown one) is `404` in the path and `422` (`errors[].field`) in a body |
 | Schema source | FastAPI OpenAPI at `/api/v1/openapi.json`, from which the TS client is generated |
@@ -41,7 +41,7 @@ Prefix: `/api/v1/orgs/{org_id}`, except auth and the current user.
 | Surveys | `GET/POST /buildings/{id}/surveys` ✅ · `GET/PATCH /surveys/{id}` ✅ (PATCH: status) |
 | Loads | `GET/POST /loads` ✅ (POST may include the first weighbridge ticket) · `GET /loads/{id}` ✅ (with all weighbridge records) · `PATCH /loads/{id}` ✅ (status; origin edits later) · `GET/POST /loads/{id}/weighbridge-records` ✅ |
 | Inspections | `POST /surveys/{id}/inspections` ✅ · `POST /loads/{id}/inspections` ✅ · `GET /inspections?survey_id=&load_id=&status=` ✅ · `GET/PATCH /inspections/{id}` ✅ (PATCH: complete or void) |
-| Media | `POST /media/upload-intents` · `POST /media/{id}/complete` · `GET /media?inspection_id=` or `?load_id=` ✅ · `GET /media/{id}` ✅ (metadata in Task 05; short-lived `download_url`, `thumbnail_url` in Task 07) |
+| Media | `POST /media/upload-intents` ✅ · `POST /media/{id}/complete` ✅ · `POST /media/{id}/abort` ✅ · `GET /media?inspection_id=` or `?load_id=` ✅ · `GET /media/{id}` ✅ (Task 07: signed `download_url`, `preview_url`, `thumbnail_url`) |
 | Inference | `POST /model-runs` · `GET /model-runs?inspection_id=` · `GET /model-runs/{id}` · `POST /model-runs/{id}/cancel` · `POST /model-runs/{id}/retry` (new run for failed/cancelled inputs) · `GET /model-runs/{id}/predictions?type=&media_asset_id=` |
 | Review | `GET /predictions/{id}` · `POST /predictions/{id}/reviews` · `POST /media/{id}/reviews` (missed object) · `GET /review-queue` |
 | Component inventory | `GET/POST /surveys/{id}/inventory-items` · `GET/PATCH /inventory-items/{id}` · `POST /inventory-items/{id}/confirm` · `POST /inventory-items/{id}/evidence` · `GET /surveys/{id}/inventory.csv` |
@@ -54,21 +54,53 @@ Prefix: `/api/v1/orgs/{org_id}`, except auth and the current user.
 
 ### 3.1 Upload inspection media
 
+Implemented in Task 07 (D-026; flow in `FILE_STORAGE_AND_MEDIA.md` §3). Requires `inspection:write`. The owner is an **open** inspection, or a load (documents only).
+
 ```http
 POST /api/v1/orgs/{org_id}/media/upload-intents
-{ "inspection_id": "…",
-  "files": [{ "filename": "IMG_0012.jpg", "content_type": "image/jpeg", "byte_size": 4821330 }] }
+Idempotency-Key: 6f1c…            (required, 1–255 printable characters)
+{ "inspection_id": "…",            (or "load_id"; exactly one)
+  "files": [{ "filename": "IMG_0012.jpg", "content_type": "image/jpeg", "byte_size": 4821330,
+              "kind": "image", "captured_at": null }] }      (kind, captured_at, filename optional)
 
-201 → { "items": [{ "media_asset_id": "…", "upload_url": "https://…", "method": "PUT",
-                     "headers": { "Content-Type": "image/jpeg" }, "expires_at": "…" }] }
+201 → { "items": [
+  { "media_asset_id": "…", "status": "pending", "method": "PUT",
+    "upload_url": "http://localhost:8333/…", "headers": { "Content-Type": "image/jpeg", "If-None-Match": "*" },
+    "part_size": null, "parts": null, "expires_at": "…", "upload_expires_at": "…" },
+  { "media_asset_id": "…", "status": "pending", "method": "multipart",
+    "upload_url": null, "headers": {}, "part_size": 16777216,
+    "parts": [{ "part_number": 1, "byte_size": 16777216, "upload_url": "…" }, …],
+    "expires_at": "…", "upload_expires_at": "…" } ] }
 ```
 
-The browser sends a `PUT` to `upload_url`, then:
+- **Single PUT:** send exactly `byte_size` bytes with exactly the returned headers. A `412` means the object is already stored: call `complete`.
+- **Multipart:** `PUT` each part, with exactly its `byte_size`, to its URL. No ETags need to be collected.
+- `expires_at` is when these URLs stop working. For new URLs, repeat the same request with the same `Idempotency-Key`; it works until `upload_expires_at`, after which `method` is `null`.
 
 ```http
-POST /api/v1/orgs/{org_id}/media/{id}/complete   { "sha256": "…" }
-200 → MediaAsset { id, status: "uploaded", kind, width, height, thumbnail_url, … }
+POST /api/v1/orgs/{org_id}/media/{id}/complete   { "sha256": "<hex of the whole file>" }
+200 → MediaAsset { id, status: "uploaded", kind, sha256, verified_at, processing_status: "queued" | "not_applicable", … }
+409 upload_incomplete   (object or parts not all there yet: finish uploading and retry)
+409 upload_closed       (expired, cancelled or deleted)
+409 checksum_conflict   (already uploaded with a different sha256)
+422 upload_rejected     (stored bytes differ from the intent: size, type or checksum; the asset is now "rejected")
+
+POST /api/v1/orgs/{org_id}/media/{id}/abort       → 200 MediaAsset { status: "cancelled" }   (409 upload_closed once uploaded)
+GET  /api/v1/orgs/{org_id}/media?inspection_id=…  |  /media/{id}
 ```
+
+`MediaAsset` fields:
+
+| Fields | Meaning |
+|---|---|
+| `status` | `pending · uploaded · rejected · expired · cancelled · deleted` |
+| `rejection_code` | Why an asset was rejected |
+| `processing_status` | `queued · succeeded · failed · not_applicable`, with `processing_error_code` |
+| `width`, `height`, `captured_at` | Of the upright original (images) |
+| `preview_width`/`_height`, `thumbnail_width`/`_height` | Rendition sizes |
+| `download_url`, `preview_url`, `thumbnail_url` | Signed GET URLs, uploaded assets only, `MEDIA_DOWNLOAD_URL_TTL_S` |
+
+Object keys, the bucket and multipart upload ids are never response fields; they appear only inside the short-lived signed URLs (path-style addressing). GPS is never returned. `complete` and `abort` are idempotent. `503 storage_not_configured` or `storage_unavailable` when object storage is missing or failing.
 
 ### 3.2 Create an inference job
 

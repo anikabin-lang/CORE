@@ -219,8 +219,8 @@ async def seed_domain(s: AsyncSession, org: uuid.UUID, user: uuid.UUID) -> dict[
         "INSERT INTO core.inspection (id, organization_id, context, incoming_load_id) "
         "VALUES (:inspection, :org, 'incoming_load', :incoming_load)",
         "INSERT INTO core.media_asset (id, organization_id, inspection_id, kind, storage_key, "
-        "content_type, byte_size) VALUES (:media_asset, :org, :inspection, 'image', "
-        ":key, 'image/jpeg', 10)",
+        "content_type, byte_size, upload_expires_at) VALUES (:media_asset, :org, :inspection, "
+        "'image', :key, 'image/jpeg', 10, now() + interval '1 day')",
     ]
     params: dict[str, Any] = {
         **{k: str(v) for k, v in ids.items()},

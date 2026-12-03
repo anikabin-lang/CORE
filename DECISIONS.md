@@ -229,3 +229,35 @@ Implements D-010, DATABASE.md §4.5 and AUTH §5.4–5.5 (Task 06, migration `00
   - Self-fencing uses the worker's monotonic clock while leases use the database's `now()`, so a stale handler may run briefly past its lease. Its database writes are still fenced; its object-storage writes must stay in its own execution prefix (Task 07/08).
   - A lost connection during finalisation leaves the job to lease expiry (up to `JOB_LEASE_S`) before it is retried.
   - `/readyz` and the worker refuse an application role that is a member of any role. A hosted PostgreSQL that adds memberships (e.g. `pg_monitor`) to the app role will need this check revisited.
+
+### D-026 — Media uploads: intents, verification, expiry and renditions
+**Proposed** · application · 2026-12-03
+Implements FILE_STORAGE_AND_MEDIA §3–§5 and API_CONTRACTS §3.1 (Task 07, migration `0005`). Choices the design left open:
+- **Libraries:** `boto3` (S3 API, presigning), `Pillow` and `pillow-heif` (decoding and renditions). boto3 runs in worker threads behind its own `anyio.CapacityLimiter` (`S3_MAX_CONCURRENCY`), separate from the Argon2 pool. **Licence flag (legal/product):** the `pillow-heif` binary wheels are GPLv2, because they bundle the x265 encoder; libheif and libde265 are LGPLv3. HEVC decoding may also carry patent obligations. This is acceptable for local development and the pilot build, but it needs a licence and patent review before CORE is distributed or hosted commercially. `MEDIA_HEIC_ENABLED=false` removes HEIC from the accepted types and does not register the decoder.
+- **Statuses:** `pending → uploaded | rejected | expired | cancelled`, and `uploaded → deleted`. A trigger enforces these moves, and keeps `sha256` and `verified_at` immutable once an asset leaves `pending`. `expired` and `cancelled` are new in `0005`. `rejected` records a `rejection_code` (`size_mismatch`, `content_type_mismatch`, `content_mismatch`, `checksum_mismatch`). `processing_status` is `queued | succeeded | failed | not_applicable`. Reads report `failed` when the asset is still `queued` but its rendition job has failed (attempts exhausted), so a job's final failure never needs a second write.
+- **Contracts:**
+  - `POST /orgs/{org}/media/upload-intents` (one owner: an inspection that is open, or a load, which accepts documents only; up to `MEDIA_MAX_FILES_PER_INTENT` files) requires an **`Idempotency-Key`**. The key, the request hash and the response are stored in the same transaction as the assets and their expiry jobs. A replay returns the same assets, signed afresh, and the same key with a different body is `409 idempotency_key_reused`.
+  - `POST /media/{id}/complete {sha256}` and `POST /media/{id}/abort` are idempotent.
+  - `GET /media`, `GET /media/{id}` return short-lived signed URLs for uploaded assets.
+  - Keys, the bucket name and multipart upload ids are never response fields; they appear only inside the short-lived signed URLs. GPS is never returned. The server generates every key: `orgs/{org}/media/{id}/original.{ext}`.
+- **Write-once originals:** single PUTs are signed with `Content-Type`, `Content-Length` and `If-None-Match: *`, and multipart completion uses `If-None-Match: *`. An original can therefore be written once and never replaced, and a second PUT gets `412`. The compatibility check covers both.
+- **Multipart above 16 MB** (`MEDIA_MULTIPART_THRESHOLD_BYTES`, parts of `MEDIA_MULTIPART_PART_BYTES`). This replaces FILE_STORAGE §3's "single PUT up to 100 MB, multipart deferred". The server creates the upload and signs every part with its exact length. On `complete` it lists the parts and requires exactly the planned numbers and sizes, then completes the upload itself; the client never sends ETags.
+- **Verification is a streamed SHA-256 of the stored object,** compared with the client's hash, the declared size and the declared type (magic bytes). Multipart ETags and S3 composite checksums are not content hashes, so they are not used. No transaction is open during S3 calls. The final step locks the row and accepts only a still-`pending` asset, so completion and expiry can race safely in either order. A completion never revives an expired asset.
+- **Expiry:** `media_pending_expiry` is enqueued with each asset, due at `upload_expires_at` (`MEDIA_UPLOAD_WINDOW_S`, 24 h). It expires only an asset that is still `pending`, aborts its multipart uploads, deletes the original (missing objects are fine) and sets `objects_removed_at`. It also cleans `rejected` and `cancelled` assets. Storage failures retry. There is no bucket-wide sweeper.
+- **Renditions:** `media_rendition` is queued for JPEG, PNG, WebP and HEIC. Documents and videos are `not_applicable`; video processing is not implemented. The job:
+  - checks the original's SHA-256 again;
+  - applies the EXIF orientation;
+  - converts to sRGB (ICC profile; alpha flattened on white);
+  - strips all metadata;
+  - writes a preview (`MEDIA_PREVIEW_MAX_PX`, 2048) and a thumbnail (`MEDIA_THUMBNAIL_MAX_PX`, 512) as JPEG, under `.../renditions/{execution_id}/`;
+  - records the keys, sizes and SHA-256 hashes only in the fenced apply. CHECKs require those keys to be under the asset's `renditions/` prefix.
+
+  The preview uses the `rendition_*` columns (D-024) and is the image that inference will use. Its size limit is still to be agreed with Anika (`INFERENCE_RENDITION_MAX_PX`). A file that cannot be decoded is a handled outcome (`failed` with a code, no retries).
+- **Jobs:** `jobs.fenced()` runs a step in a transaction that has locked a still-current execution, without finishing it. Expiry uses it to change status before its S3 deletes.
+- **GPS** is read from EXIF and stored only if the organisation's `settings.store_gps` is true (default false). `captured_at` is taken from EXIF only when it has a time-zone offset.
+- **Known limitations (accepted for the pilot):**
+  - `complete` hashes the whole object inside the request, which takes several seconds for a 500 MB video. Moving verification into a job is a later option.
+  - Rendition objects written by an execution that never finalised (a stale worker) are left in its execution prefix. Cleaning them up waits for asset deletion.
+  - The upload window is computed by the database, while URL lifetimes are signed with the API host's clock. Clock skew shortens or lengthens URLs slightly; the database window always decides.
+  - A checksum mismatch rejects the asset permanently. The client starts a new intent.
+  - Asset deletion (`uploaded → deleted`), duplicate-hash warnings and automatic blurring are not implemented.

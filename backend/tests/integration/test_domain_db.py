@@ -87,13 +87,13 @@ CROSS_TENANT_INSERTS = {
     ),
     "media -> B inspection": (
         "INSERT INTO core.media_asset (id, organization_id, inspection_id, kind, storage_key, "
-        "content_type, byte_size) VALUES (:mid, :a, :b_inspection, 'image', :key, "
-        "'image/jpeg', 1)"
+        "content_type, byte_size, upload_expires_at) VALUES (:mid, :a, :b_inspection, 'image', "
+        ":key, 'image/jpeg', 1, now() + interval '1 day')"
     ),
     "media -> B load": (
         "INSERT INTO core.media_asset (id, organization_id, incoming_load_id, kind, storage_key, "
-        "content_type, byte_size) VALUES (:mid, :a, :b_load, 'document', :key, "
-        "'application/pdf', 1)"
+        "content_type, byte_size, upload_expires_at) VALUES (:mid, :a, :b_load, 'document', "
+        ":key, 'application/pdf', 1, now() + interval '1 day')"
     ),
 }
 
@@ -465,8 +465,8 @@ async def _media(
         db,
         org,
         "INSERT INTO core.media_asset (id, organization_id, inspection_id, incoming_load_id, "
-        "kind, storage_key, content_type, byte_size) VALUES (:id, :org, :i, :l, :kind, :key, "
-        "'image/jpeg', 10)",
+        "kind, storage_key, content_type, byte_size, upload_expires_at) VALUES (:id, :org, :i, :l, "
+        ":kind, :key, 'image/jpeg', 10, now() + interval '1 day')",
         {
             "id": mid,
             "org": org,
@@ -613,8 +613,8 @@ CROSS_TENANT_ROWS = {
     ),
     "media_asset": (
         "INSERT INTO core.media_asset (id, organization_id, incoming_load_id, kind, storage_key, "
-        "content_type, byte_size) VALUES (:mid, :b, :b_load, 'document', :b_key, "
-        "'application/pdf', 1)"
+        "content_type, byte_size, upload_expires_at) VALUES (:mid, :b, :b_load, 'document', "
+        ":b_key, 'application/pdf', 1, now() + interval '1 day')"
     ),
 }
 
