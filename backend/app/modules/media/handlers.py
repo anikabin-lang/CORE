@@ -1,0 +1,203 @@
+"""Worker handlers for the media job kinds (D-025, D-026).
+
+Both follow the Task 06 rules: no transaction is open during storage I/O or
+image work, and domain results are written only by the ``Apply`` callback that
+the worker runs inside the fenced finishing transaction. A stale execution
+therefore never changes an asset.
+
+**media_pending_expiry** (due when the upload window closes):
+
+1. A short fenced transaction locks the asset. ``pending`` becomes ``expired``
+   (irrevocably: completion locks the same row and accepts only ``pending``).
+   ``expired``, ``rejected`` and ``cancelled`` assets whose objects are not yet
+   removed are cleaned too. ``uploaded`` (or anything else): nothing to do.
+2. No transaction: abort unfinished multipart uploads for the asset's key and
+   delete the object. Missing is fine. A storage failure is retried with
+   backoff (``storage_unavailable``).
+3. Apply: ``objects_removed_at = now()``.
+
+**media_rendition** (queued when an image upload completes):
+
+1. Read the asset. Only an ``uploaded`` asset whose processing is ``queued``
+   is processed (a repeated job does nothing).
+2. No transaction: read the original, check its SHA-256 against the verified
+   one, render (``renditions.render``) and write the preview and thumbnail
+   under ``.../renditions/{execution_id}/``. A storage failure is retried.
+3. Apply: record the keys, sizes and hashes; ``processing_status =
+   succeeded``. A file that cannot be rendered is a handled outcome: the
+   apply records ``failed`` with a code and the job succeeds.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import uuid
+
+import anyio
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.audit import record_audit
+from app.core.config import Settings
+from app.core.db import Database
+from app.core.logging import get_logger
+from app.core.storage import ObjectMissing, ObjectStorage, StorageError
+from app.core.tenancy import tenant_session
+from app.modules.jobs import service as jobs
+from app.modules.jobs.errors import RetryableJobError
+from app.modules.jobs.service import Apply, Claim, Fence
+from app.modules.media import repository as repo
+from app.modules.media.policy import RENDERABLE, rendition_prefix
+from app.modules.media.renditions import Options, ProcessingFailed, register_heif, render
+from app.modules.media.service import remove_upload_objects
+
+log = get_logger("app.media")
+
+_CLEANUP = ("expired", "rejected", "cancelled")
+
+
+def _asset(c: Claim) -> uuid.UUID:
+    assert c.media_asset_id is not None, "media jobs always target a media asset"
+    return c.media_asset_id
+
+
+def _storage_error(exc: StorageError) -> RetryableJobError:
+    return RetryableJobError("storage_unavailable", str(exc)[:100] or None)
+
+
+class PendingExpiryHandler:
+    def __init__(self, db: Database, storage: ObjectStorage) -> None:
+        self.db = db
+        self.storage = storage
+
+    async def run(self, c: Claim) -> Apply | None:
+        media_id = _asset(c)
+
+        async def decide(s: AsyncSession) -> str | None:
+            row = await repo.state(s, c.org_id, media_id, lock=True)
+            if row is None:
+                return None
+            if row["status"] == "pending":
+                await repo.set_status(s, c.org_id, media_id, "expired")
+                await record_audit(
+                    s,
+                    c.ctx,
+                    action="media.upload_expired",
+                    entity_type="media_asset",
+                    entity_id=media_id,
+                    changes={"status_from": "pending", "status_to": "expired"},
+                    request_id=None,
+                )
+                log.info("media.upload_expired", media_id=str(media_id), job_id=str(c.job_id))
+                key: str = row["storage_key"]
+                return key
+            if row["status"] in _CLEANUP and row["objects_removed_at"] is None:
+                return str(row["storage_key"])
+            return None  # uploaded, deleted or already cleaned: nothing to remove
+
+        fence, key = await jobs.fenced(self.db, c, decide)
+        if fence is Fence.NOT_CURRENT or key is None:
+            return None
+        try:
+            await remove_upload_objects(self.storage, key)
+        except StorageError as exc:
+            raise _storage_error(exc) from None
+
+        async def apply(s: AsyncSession) -> None:
+            if await repo.mark_objects_removed(s, c.org_id, media_id):
+                log.info("media.objects_removed", media_id=str(media_id), job_id=str(c.job_id))
+
+        return apply
+
+
+class RenditionHandler:
+    def __init__(self, db: Database, storage: ObjectStorage, settings: Settings) -> None:
+        self.db = db
+        self.storage = storage
+        self.options = Options.from_settings(settings)
+        register_heif(settings.media_heic_enabled)
+
+    async def run(self, c: Claim) -> Apply | None:
+        media_id = _asset(c)
+        async with tenant_session(self.db, c.ctx) as s:
+            row = await repo.state(s, c.org_id, media_id)
+            store_gps = await repo.store_gps_allowed(s, c.org_id)
+        if row is None or row["status"] != "uploaded" or row["processing_status"] != "queued":
+            return None
+        if row["content_type"] not in RENDERABLE:
+            return self._outcome(c, "not_applicable", None)
+        try:
+            data = await self.storage.get_bytes(row["storage_key"], row["byte_size"])
+        except ObjectMissing:
+            return self._outcome(c, "failed", "original_missing")
+        except StorageError as exc:
+            raise _storage_error(exc) from None
+        if len(data) != row["byte_size"] or hashlib.sha256(data).digest() != bytes(row["sha256"]):
+            return self._outcome(c, "failed", "original_integrity_mismatch")
+        try:
+            rendered = await anyio.to_thread.run_sync(render, data, self.options)
+        except ProcessingFailed as failure:
+            return self._outcome(c, "failed", failure.code)
+
+        prefix = rendition_prefix(c.org_id, media_id, c.execution_id)
+        preview_key, thumbnail_key = prefix + "preview.jpg", prefix + "thumbnail.jpg"
+        try:
+            await self.storage.put_bytes(preview_key, rendered.preview.data, "image/jpeg")
+            await self.storage.put_bytes(thumbnail_key, rendered.thumbnail.data, "image/jpeg")
+        except StorageError as exc:
+            raise _storage_error(exc) from None
+        gps = rendered.gps if store_gps else None
+        values = {
+            "width": rendered.width,
+            "height": rendered.height,
+            "captured_at": rendered.captured_at,
+            "gps_lat": gps[0] if gps else None,
+            "gps_lon": gps[1] if gps else None,
+            "preview_key": preview_key,
+            "preview_sha256": rendered.preview.sha256,
+            "preview_width": rendered.preview.width,
+            "preview_height": rendered.preview.height,
+            "thumbnail_key": thumbnail_key,
+            "thumbnail_sha256": rendered.thumbnail.sha256,
+            "thumbnail_width": rendered.thumbnail.width,
+            "thumbnail_height": rendered.thumbnail.height,
+        }
+
+        async def apply(s: AsyncSession) -> None:
+            if await repo.record_rendition(s, c.org_id, media_id, values):
+                await record_audit(
+                    s,
+                    c.ctx,
+                    action="media.processed",
+                    entity_type="media_asset",
+                    entity_id=media_id,
+                    changes={"processing_status": "succeeded", "execution_id": str(c.execution_id)},
+                    request_id=None,
+                )
+                log.info(
+                    "media.rendition_succeeded",
+                    media_id=str(media_id),
+                    execution_id=str(c.execution_id),
+                    width=rendered.width,
+                    height=rendered.height,
+                )
+
+        return apply
+
+    def _outcome(self, c: Claim, status: str, code: str | None) -> Apply:
+        media_id = _asset(c)
+        if code is not None:
+            log.warning("media.rendition_failed", media_id=str(media_id), error_code=code)
+
+        async def apply(s: AsyncSession) -> None:
+            if await repo.record_processing(s, c.org_id, media_id, status, code):
+                await record_audit(
+                    s,
+                    c.ctx,
+                    action="media.processed",
+                    entity_type="media_asset",
+                    entity_id=media_id,
+                    changes={"processing_status": status, "error_code": code},
+                    request_id=None,
+                )
+
+        return apply

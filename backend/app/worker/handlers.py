@@ -8,15 +8,17 @@ transaction, so a worker that lost its lease never writes results.
 A handler signals failure with ``RetryableJobError`` or ``PermanentJobError``
 (app.modules.jobs.errors); anything else is retried as ``unexpected_error``.
 
-No kind has a handler yet: media pending-expiry and renditions arrive with the
-upload flow (Task 07). The worker claims only kinds registered here.
+Task 07 registers the media kinds (app.modules.media.handlers). The worker
+claims only kinds registered here.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Protocol
 
+from app.core.config import Settings
+from app.core.db import Database
+from app.core.storage import ObjectStorage
 from app.modules.jobs.kinds import JobKind
 from app.modules.jobs.service import Apply, Claim
 
@@ -25,4 +27,16 @@ class JobHandler(Protocol):
     async def run(self, claim: Claim) -> Apply | None: ...
 
 
-HANDLERS: Mapping[JobKind, JobHandler] = {}
+def build_handlers(
+    db: Database, settings: Settings, storage: ObjectStorage | None
+) -> dict[JobKind, JobHandler]:
+    """Every kind with a handler. Media kinds need object storage; without it
+    the worker claims none of them (and says so at start-up)."""
+    from app.modules.media.handlers import PendingExpiryHandler, RenditionHandler
+
+    if storage is None:
+        return {}
+    return {
+        JobKind.MEDIA_PENDING_EXPIRY: PendingExpiryHandler(db, storage),
+        JobKind.MEDIA_RENDITION: RenditionHandler(db, storage, settings),
+    }

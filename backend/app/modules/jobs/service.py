@@ -116,6 +116,19 @@ async def _lock_current(s: AsyncSession, c: Claim) -> dict[str, int] | None:
     return {"attempts": row["attempts"], "max_attempts": row["max_attempts"]}
 
 
+async def fenced[T](
+    db: Database, c: Claim, step: Callable[[AsyncSession], Awaitable[T]]
+) -> tuple[Fence, T | None]:
+    """Run ``step`` in a short tenant transaction while this execution is still
+    current, without finalising the job: for a handler that must commit a
+    decision before its I/O (media expiry marks the asset before deleting).
+    ``(Fence.NOT_CURRENT, None)`` if the execution is stale; nothing is run."""
+    async with tenant_session(db, c.ctx) as s:
+        if await _lock_current(s, c) is None:
+            return Fence.NOT_CURRENT, None
+        return Fence.APPLIED, await step(s)
+
+
 async def finish(db: Database, c: Claim, apply: Apply | None = None) -> Outcome:
     """Succeed the job, writing ``apply``'s domain changes in the same fenced
     transaction."""

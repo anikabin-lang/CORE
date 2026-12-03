@@ -13,7 +13,8 @@ import sys
 from app.core.config import load_settings
 from app.core.db import Database
 from app.core.logging import configure_logging, get_logger
-from app.worker.handlers import HANDLERS
+from app.core.storage import ObjectStorage
+from app.worker.handlers import build_handlers
 from app.worker.loop import Worker, WorkerConfig
 
 
@@ -27,9 +28,13 @@ async def _main() -> int:
         if problems:
             log.error("worker.unsafe_database_role", problems=problems)
             return 1
+        storage = ObjectStorage.from_settings(settings)
+        if storage is None:
+            log.warning("worker.storage_not_configured")
+        handlers = build_handlers(db, settings, storage)
         stop = asyncio.Event()
         _install_signal_handlers(stop)
-        await Worker(db, WorkerConfig.from_settings(settings), HANDLERS).run(stop)
+        await Worker(db, WorkerConfig.from_settings(settings), handlers).run(stop)
         return 0
     finally:
         await db.dispose()
