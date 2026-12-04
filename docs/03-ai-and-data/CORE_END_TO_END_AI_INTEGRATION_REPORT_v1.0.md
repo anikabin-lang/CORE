@@ -16,7 +16,7 @@ The model is a **research baseline**. It is not production or field validated.
 |---|---|
 | Local `main` before synchronisation | `5706967` |
 | Synchronised `origin/main` (start of this work) | `aac5add813825bd44e6352cf09563d7f91addbff` |
-| Head before this report | `62f70cfea851fa8bab43a06dba3610368c81e42e` |
+| Head before the first version of this report | `62f70cfea851fa8bab43a06dba3610368c81e42e` |
 
 The 39 upstream commits and the decision renumbering (D-030–D-033 → D-042–D-045) are recorded in
 [`MAIN_SYNCHRONISATION_REPORT.md`](MAIN_SYNCHRONISATION_REPORT.md). A final fetch showed 0 commits behind.
@@ -50,6 +50,12 @@ Backups: `C:\core-data\recovery\core-main-integration\`. The pre-sync stash is k
 
 Commits use the configured Git identity. Files per commit are in the appendix.
 
+Commits after the table (the report commit and the review fixes; this update follows them):
+
+- `3e33a89` docs(ai): add end-to-end AI integration report
+- `58b960e` shared change: state the composition denominator in the inference contract
+- `69a83e5` feat(frontend): label composition as share of material and mark the container
+
 ## 4. Changes in Anika's areas (please review)
 
 - `backend/`: `http` inference adapter (`inference/http.py`), live catalog from the contract, PNG masks,
@@ -74,16 +80,26 @@ Model `core-seg-e2-seed123-repro` `v1.0`; head SHA-256
 
 | Suite | Result |
 |---|---|
+| Backend, full suite at `69a83e5`, nothing else using the test database | 723 passed |
+| `test_live_inference.py` on its own, 4 runs | 7 passed each time |
 | ML (`ml/tests`) | 120 passed |
 | Dataset tools | 151 passed |
-| Frontend (Vitest) | 153 passed; typecheck, lint, format clean |
-| Backend | full run 722 passed, 1 failed; the failure was the migration test lacking a step for `0008`; after the fix its file passed 9/9. Ruff and mypy clean |
-| Playwright `live-model.spec.ts` | passed against the running stack |
+| Frontend (Vitest) | 155 passed; typecheck, lint, format clean |
+| Playwright `journeys.spec.ts` + `app.spec.ts`, mock adapter, final build | 14 passed, 1 skipped (viewer permissions: no viewer account was created) |
+| Playwright `live-model.spec.ts`, real model, final build | passed |
+
+`ml/tests/test_serving.py` also needs `jsonschema` and `httpx`, which `ml/serving/requirements.txt` (runtime
+only) does not list. The first mock browser run failed one sign-in test because I had named the test user
+"Demo Admin" while the test expects "E2E Admin"; after renaming that disposable user the whole suite passed.
+I cleared the disposable database's login throttle between runs.
 
 **Real end-to-end run** (disposable database `core_e2e_test`, production frontend build):
 
-- Inputs: CDW-Seg **validation** image `2022_0062`, and a CC0 Wikimedia rubble photograph already held
-  locally (privacy not formally checked; used only for this local demonstration, never for training).
+- Inputs: CDW-Seg **validation** image `2022_0062`, and a photograph already held locally:
+  Wikimedia Commons [File:Brick_debris_-_30_May_2026.jpg](https://commons.wikimedia.org/wiki/File:Brick_debris_-_30_May_2026.jpg),
+  author Aethonatic, CC0-1.0 (as recorded in the local web manifest; privacy not formally checked; used only
+  for this local demonstration, never for training). Although the file is titled brick debris, the model has no
+  brick class and labelled most of the scene concrete: a concrete example of the missing unknown class.
 - Both succeeded (`source = live`, adapter `http`, 15 predictions, no confidence values stored).
 - All masks downloaded in the browser at preview size; overlay toggle and opacity worked; no sideways
   scroll at 390 px.
@@ -100,10 +116,8 @@ Latency, memory and image limits: [`INFERENCE_SERVICE.md`](INFERENCE_SERVICE.md)
 
 ## 7. Not done or not verified
 
-- **No clean pre-change backend baseline.** Earlier attempts were too slow or ran concurrently with my own
-  tests. One failure seen in a partial early run was never identified; the later full run had only the
-  failure described above.
-- Anika's mock Playwright journeys (`journeys.spec.ts`, `app.spec.ts`) were not re-run.
+- **No pre-change backend baseline** was completed on `aac5add`; the full suite passes after the changes.
+  Some live tests failed intermittently while two test sessions shared one database; they pass alone.
 - Service-down, busy, invalid-result and retry paths are covered by automated tests, not exercised in
   the browser.
 - No GPU/CUDA, no concurrency test, no HEIC upload in the live run.
@@ -112,6 +126,17 @@ Latency, memory and image limits: [`INFERENCE_SERVICE.md`](INFERENCE_SERVICE.md)
 - Stored `raw_result.json` repeats the masks in base64, duplicating the mask objects.
 - Pre-demolition component detection has no model; in `http` mode such runs are refused.
 - No container or hosted deployment; the service has no authentication and binds to `127.0.0.1`.
+
+## 7a. Corrections made after review (same day)
+
+- The composition card said "share of the visible area in this photograph" while the figures are shares of
+  the pixels classed as material, so one class showed two different percentages without explanation. The card,
+  `taxonomy.json`, the result schema and D-046 now state the denominator.
+- The container's card read "Material region". It now reads "Region (not a material)".
+- Still cosmetic: composition bars show labels derived from class codes ("Metal Ferrous") while the results
+  table shows the taxonomy names ("Ferrous metal").
+- Stopping a background task did not always stop its child server on Windows; an old preview server was found
+  and stopped before the final browser runs. No application server is left running.
 
 ## 8. Model limitations
 
