@@ -45,3 +45,9 @@ E2E_VIEWER_EMAIL=viewer@example.invalid E2E_VIEWER_PASSWORD=… pnpm e2e
 The viewer is optional: without it the permission test is skipped. Screenshots of the major pages, states and layouts go to `test-results/screens/`, or to `E2E_SCREENSHOT_DIR`. A failing test keeps its trace in `test-results/`.
 
 Without `CORE_E2E_DISPOSABLE=yes` the tests refuse to start. They use the installed Google Chrome (`E2E_BROWSER_CHANNEL` to change it). The photographs in `fixtures/` are renders of CORE's own procedural 3D scene, not site photographs.
+
+## Real model (opt-in)
+
+`live-model.spec.ts` runs the incoming-load workflow against the real model. Start the inference service
+(`python -m serving` from `ml/`), run the API and worker with `INFERENCE_ADAPTER=http`, then add
+`E2E_LIVE_MODEL=yes` and run `pnpm e2e live-model.spec.ts`. The other journeys expect the mock adapter.
