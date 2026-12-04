@@ -238,3 +238,4 @@ These were verified with scripted browser input, on synthetic images only. See [
   - Finish with **Change job state → completed**.
 - **Issues and comments are not part of the annotation export.** They stay in CVAT. Record each issue's outcome in the adjudication log (`reason`), or summarise it in the review submission's `notes`.
 - **Mixed components** are stored in taxonomy order, not typed order. The list is a set; dominance is `dominant_component`.
+

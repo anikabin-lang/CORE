@@ -9,3 +9,10 @@
 *.webp binary
 *.mov binary
 *.pdf binary
+
+# Historical records, kept byte-for-byte as originally produced (external hash records cover them).
+datasets/manifests/public/cdw-seg/v1/reports/evaluation.md -whitespace
+datasets/manifests/public/codd/v3/reports/evaluation.md -whitespace
+datasets/tools/field/cvat/docker-compose.core.yml -whitespace
+docs/03-ai-and-data/ANNOTATION_WORKFLOW_GUIDE.md -whitespace
+docs/03-ai-and-data/CORE_E5_COMPARISON_REPORT_v0.1.md -whitespace
