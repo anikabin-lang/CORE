@@ -1,0 +1,10 @@
+# Runtime of the local inference service (python -m serving, from ml/). CPU only.
+# Versions are the ones the E2 package was verified with.
+torch==2.14.0
+transformers==5.17.0
+numpy==2.5.3
+pillow==12.3.0
+safetensors
+pyyaml
+fastapi>=0.136
+uvicorn>=0.46
