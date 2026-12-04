@@ -1,12 +1,63 @@
 .state {
-  padding: var(--space-8) var(--space-4);
-  text-align: center;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-6);
   color: var(--colour-muted);
   background: var(--colour-surface);
-  border: 1px dashed var(--colour-border);
+  border: 1px dashed var(--colour-border-strong);
   border-radius: var(--radius);
+}
+.state h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.35rem;
+  color: var(--colour-text);
+}
+.state p {
+  margin: 0;
+  max-width: 40rem;
+}
+.loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-style: solid;
+  border-color: var(--colour-border);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+}
+.bar {
+  position: relative;
+  width: 3rem;
+  height: 2px;
+  overflow: hidden;
+  background: var(--colour-border);
+}
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--colour-accent);
+  animation: slide 1.1s var(--ease) infinite;
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
 }
 .error {
   color: var(--colour-danger);
   border-style: solid;
+  border-color: color-mix(in srgb, var(--colour-danger) 40%, transparent);
+  background: var(--colour-danger-bg);
+}
+.actions {
+  margin-top: var(--space-2);
 }

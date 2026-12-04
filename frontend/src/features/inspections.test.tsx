@@ -97,8 +97,8 @@ describe("inspection detail", () => {
       "href",
       `${A}/loads/${load.id}`,
     );
-    const table = await screen.findByRole("table", { name: "Photographs" });
-    const row = (name: string) => within(table).getByText(name).closest("tr") as HTMLElement;
+    const gallery = await screen.findByRole("list", { name: "Photographs" });
+    const row = (name: string) => within(gallery).getByText(name).closest("li") as HTMLElement;
     expect(within(row("pile.jpg")).getByText("Ready")).toBeInTheDocument();
     expect(within(row("queued.jpg")).getByText("Processing")).toBeInTheDocument();
     expect(within(row("late.jpg")).getByText("Expired")).toBeInTheDocument();

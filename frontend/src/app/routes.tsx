@@ -1,14 +1,11 @@
-import { Navigate, type RouteObject } from "react-router";
+import { Link, Navigate, useSearchParams, type RouteObject } from "react-router";
 
-import { EmptyState } from "../components/States";
 import { LoginPage } from "../features/auth/LoginPage";
 import { useMe } from "../features/auth/queries";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
-import { InspectionDetailPage } from "../features/inspections/InspectionDetailPage";
 import { InspectionsPage } from "../features/inspections/InspectionsPage";
 import { LoadDetailPage } from "../features/loads/LoadDetailPage";
 import { LoadsPage } from "../features/loads/LoadsPage";
-import { PlaceholderPage } from "../features/placeholders/PlaceholderPage";
 import { BuildingDetailPage } from "../features/projects/BuildingDetailPage";
 import { ProjectDetailPage } from "../features/projects/ProjectDetailPage";
 import { ProjectsPage } from "../features/projects/ProjectsPage";
@@ -16,35 +13,62 @@ import { SiteDetailPage } from "../features/sites/SiteDetailPage";
 import { SitesPage } from "../features/sites/SitesPage";
 import { SurveyDetailPage } from "../features/surveys/SurveyDetailPage";
 
+import { NAV_GROUPS } from "./navigation";
 import { OrgLayout } from "./OrgLayout";
 import { RequireAuth } from "./RequireAuth";
 import { RequireRole } from "./RequireRole";
 import { NotFound, RouteError } from "./RouteError";
+import { StatusScreen } from "./StatusScreen";
 
-/** ``/``: the first organisation of the signed-in user (validated again by OrgLayout). */
+/** Sections ``/?to=`` may open: the workspace navigation's own entries, nothing else. */
+const SECTIONS = new Set(NAV_GROUPS.flatMap((g) => g.items.map((i) => i.to)).filter(Boolean));
+
+/**
+ * ``/``: the first organisation of the signed-in user (validated again by OrgLayout).
+ * ``/?to=<section>`` opens that section of it, so public pages can link into the workspace
+ * without knowing an organisation; anything not in the navigation falls back to the dashboard.
+ */
 function OrgRedirect() {
   const me = useMe();
+  const [search] = useSearchParams();
+  const to = search.get("to") ?? "";
+  const section = SECTIONS.has(to) ? `/${to}` : "";
   const first = me.data?.memberships[0];
   if (!first) {
     return (
-      <main style={{ padding: "2rem", maxWidth: "40rem", margin: "0 auto" }}>
-        <EmptyState title="No organisations">
+      <StatusScreen
+        code="Account"
+        title="No organisations"
+        actions={<Link to="/overview">The CORE story</Link>}
+      >
+        <p>
           Your account is not a member of any organisation yet. Ask an administrator for an
           invitation.
-        </EmptyState>
-      </main>
+        </p>
+      </StatusScreen>
     );
   }
-  return <Navigate to={`/orgs/${first.organization_id}`} replace />;
+  return <Navigate to={`/orgs/${first.organization_id}${section}`} replace />;
 }
 
-const placeholder = (path: string, title: string): RouteObject => ({
-  path,
-  element: <PlaceholderPage title={title} />,
-});
-
 export const routes: RouteObject[] = [
+  {
+    // The cinematic Overview. Public and data-free; its heavy 3D code loads only here.
+    path: "/overview",
+    lazy: async () => ({
+      Component: (await import("../features/overview/OverviewPage")).OverviewPage,
+    }),
+    errorElement: <RouteError />,
+  },
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
+  // Public: the link in the invitation email (token in the URL fragment).
+  {
+    path: "/invitations/accept",
+    lazy: async () => ({
+      Component: (await import("../features/auth/AcceptInvitationPage")).AcceptInvitationPage,
+    }),
+    errorElement: <RouteError />,
+  },
   {
     element: <RequireAuth />,
     errorElement: <RouteError />,
@@ -65,11 +89,36 @@ export const routes: RouteObject[] = [
           { path: "loads", element: <LoadsPage /> },
           { path: "loads/:loadId", element: <LoadDetailPage /> },
           { path: "inspections", element: <InspectionsPage /> },
-          { path: "inspections/:inspectionId", element: <InspectionDetailPage /> },
-          placeholder("inventory", "Inventory"),
+          {
+            path: "inspections/:inspectionId",
+            lazy: async () => ({
+              Component: (await import("../features/inspections/InspectionDetailPage"))
+                .InspectionDetailPage,
+            }),
+          },
+          {
+            path: "inventory",
+            lazy: async () => ({
+              Component: (await import("../features/inventory/InventoryPage")).InventoryPage,
+            }),
+          },
+          {
+            path: "inventory-items/:itemId",
+            lazy: async () => ({
+              Component: (await import("../features/inventory/InventoryItemPage"))
+                .InventoryItemPage,
+            }),
+          },
           {
             element: <RequireRole roles={["org_admin"]} />,
-            children: [placeholder("members", "Members")],
+            children: [
+              {
+                path: "members",
+                lazy: async () => ({
+                  Component: (await import("../features/members/MembersPage")).MembersPage,
+                }),
+              },
+            ],
           },
         ],
       },

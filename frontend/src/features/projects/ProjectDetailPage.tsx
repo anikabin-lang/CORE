@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router";
 import { z } from "zod";
 
-import { Badge } from "../../components/Badge";
+import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { SelectField, TextAreaField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
@@ -183,7 +183,7 @@ export function ProjectDetailPage() {
           <Breadcrumbs
             items={[{ label: "Projects", to: `/orgs/${orgId}/projects` }, { label: p.name }]}
           />
-          <PageHeader title={p.name} badges={<Badge>{label(p.status)}</Badge>} />
+          <PageHeader title={p.name} eyebrow="Project" badges={<StatusBadge status={p.status} />} />
           <Facts
             rows={[
               [

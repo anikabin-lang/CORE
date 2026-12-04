@@ -1,16 +1,19 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
-import { Navigate, useLocation } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { z } from "zod";
 
 import { isApiError } from "../../api/problem";
 import { Button } from "../../components/Button";
 import { LoadingState } from "../../components/States";
 import { TextField } from "../../components/TextField";
+import { BrandMark } from "../../app/BrandMark";
+import { Blueprint } from "../../components/cinematic/Blueprint";
 
-import { expiredKey, useLogin, useMe } from "./queries";
 import styles from "./LoginPage.module.css";
+import { expiredKey, useLogin, useMe } from "./queries";
+import { useOutsideWorkspace } from "../../app/appearance";
 
 const schema = z.object({
   email: z.string().min(1, "Enter your email address").email("Enter a valid email address"),
@@ -25,6 +28,7 @@ function safeNext(from: unknown): string {
 }
 
 export function LoginPage() {
+  useOutsideWorkspace();
   const me = useMe();
   const location = useLocation();
   const client = useQueryClient();
@@ -45,40 +49,64 @@ export function LoginPage() {
 
   return (
     <main className={styles.page}>
-      <form
-        className={styles.card}
-        onSubmit={(e) => void handleSubmit((v) => login.mutate(v))(e)}
-        noValidate
-      >
-        <h1>Sign in to CORE</h1>
-        {expired ? (
-          <p role="status" className={styles.notice}>
-            Your session ended. Sign in again to continue.
+      <section className={styles.brandPanel} aria-label="About CORE">
+        <Link to="/overview" className={styles.mark} aria-label="CORE overview">
+          <BrandMark size={30} />
+          CORE
+        </Link>
+        <Blueprint className={styles.drawing} />
+        <div>
+          <p className={styles.statement}>
+            Every building is a stock of materials. CORE records what comes down and where it goes.
           </p>
-        ) : null}
-        {serverError ? (
-          <p role="alert" className={styles.error}>
-            {serverError}
+          <p>
+            <Link to="/overview" className={styles.story}>
+              See how it works →
+            </Link>
           </p>
-        ) : null}
-        <TextField
-          label="Email"
-          type="email"
-          autoComplete="username"
-          error={formState.errors.email?.message}
-          {...register("email")}
-        />
-        <TextField
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          error={formState.errors.password?.message}
-          {...register("password")}
-        />
-        <Button type="submit" busy={login.isPending}>
-          Sign in
-        </Button>
-      </form>
+        </div>
+      </section>
+      <section className={styles.formPanel}>
+        <form
+          className={styles.card}
+          onSubmit={(e) => void handleSubmit((v) => login.mutate(v))(e)}
+          noValidate
+        >
+          <p className={styles.eyebrow}>Workspace access</p>
+          <h1>Sign in to CORE</h1>
+          {expired ? (
+            <p role="status" className={styles.notice}>
+              Your session ended. Sign in again to continue.
+            </p>
+          ) : null}
+          {serverError ? (
+            <p role="alert" className={styles.error}>
+              {serverError}
+            </p>
+          ) : null}
+          <TextField
+            label="Email"
+            type="email"
+            autoComplete="username"
+            error={formState.errors.email?.message}
+            {...register("email")}
+          />
+          <TextField
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            error={formState.errors.password?.message}
+            {...register("password")}
+          />
+          <Button type="submit" busy={login.isPending}>
+            Sign in
+          </Button>
+          <p className={styles.help}>
+            New to an organisation? Open the invitation link you were sent. Accounts are created by
+            invitation only.
+          </p>
+        </form>
+      </section>
     </main>
   );
 }

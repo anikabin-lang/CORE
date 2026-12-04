@@ -32,3 +32,9 @@ export const SURVEY_ACCEPTS_INSPECTIONS = ["draft", "in_progress"];
 export const LOAD_ACCEPTS_INSPECTIONS = ["received", "inspecting", "reviewed"];
 
 export const label = (value: string): string => value.replaceAll("_", " ");
+
+/** The same words with a capital first letter, for the start of a line. */
+export const sentence = (value: string): string => {
+  const s = label(value);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};

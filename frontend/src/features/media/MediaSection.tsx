@@ -7,6 +7,7 @@ import { dateTime } from "../common/format";
 import { PagedTable, Section } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
 
+import { MediaGallery } from "./MediaGallery";
 import styles from "./media.module.css";
 import { shownState, useMediaList, type Shown } from "./queries";
 import { acceptedFor, useUploads } from "./useUploads";
@@ -47,6 +48,8 @@ export function MediaSection({
   title,
   transport,
   pollMs,
+  onOpen,
+  selectedId,
 }: {
   target: Target;
   canUpload: boolean;
@@ -55,6 +58,10 @@ export function MediaSection({
   title: string;
   transport?: Transport;
   pollMs?: number;
+  /** Show the media as a gallery of photographs; ready ones open with this callback. */
+  onOpen?: (media: Media) => void;
+  /** The photograph open in a viewer, marked in the gallery. */
+  selectedId?: string | null;
 }) {
   const { orgId } = useOrg();
   const media = useMediaList(orgId, target);
@@ -143,29 +150,39 @@ export function MediaSection({
           ))}
         </ul>
       ) : null}
-      <PagedTable
-        query={media}
-        caption={title}
-        rowKey={(m: Media) => m.id}
-        empty={{ title: "Nothing attached yet" }}
-        columns={[
-          {
-            header: "File",
-            cell: (m: Media) => (
-              <span className={styles.file}>
-                {m.thumbnail_url ? (
-                  <img src={m.thumbnail_url} alt="" width={48} height={48} />
-                ) : null}
-                {m.original_filename ?? m.kind}
-              </span>
-            ),
-          },
-          { header: "Type", cell: (m: Media) => m.content_type },
-          { header: "Size", cell: (m: Media) => kb(m.byte_size) },
-          { header: "State", cell: (m: Media) => <Badge>{SHOWN[shownState(m)]}</Badge> },
-          { header: "Added", cell: (m: Media) => dateTime(m.created_at) },
-        ]}
-      />
+      {onOpen ? (
+        <MediaGallery
+          query={media}
+          label={title}
+          stateText={SHOWN}
+          selectedId={selectedId}
+          onOpen={onOpen}
+        />
+      ) : (
+        <PagedTable
+          query={media}
+          caption={title}
+          rowKey={(m: Media) => m.id}
+          empty={{ title: "Nothing attached yet" }}
+          columns={[
+            {
+              header: "File",
+              cell: (m: Media) => (
+                <span className={styles.file}>
+                  {m.thumbnail_url ? (
+                    <img src={m.thumbnail_url} alt="" width={48} height={48} />
+                  ) : null}
+                  {m.original_filename ?? m.kind}
+                </span>
+              ),
+            },
+            { header: "Type", cell: (m: Media) => m.content_type },
+            { header: "Size", cell: (m: Media) => kb(m.byte_size) },
+            { header: "State", cell: (m: Media) => <Badge>{SHOWN[shownState(m)]}</Badge> },
+            { header: "Added", cell: (m: Media) => dateTime(m.created_at) },
+          ]}
+        />
+      )}
     </Section>
   );
 }

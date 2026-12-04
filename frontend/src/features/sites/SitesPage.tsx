@@ -17,6 +17,7 @@ import {
   Breadcrumbs,
   FormCard,
   FormError,
+  Filters,
   FormGrid,
   PageHeader,
   PagedTable,
@@ -127,23 +128,27 @@ export function SitesPage() {
       <Breadcrumbs items={[{ label: "Sites" }]} />
       <PageHeader
         title="Sites"
+        eyebrow="Records"
+        description="Demolition sites where buildings are surveyed, and recovery facilities that receive incoming loads."
         actions={
           canWrite && !creating ? <Button onClick={() => setCreating(true)}>New site</Button> : null
         }
       />
       {creating ? <NewSiteForm onDone={() => setCreating(false)} /> : null}
-      <SelectField
-        label="Kind"
-        value={kind ?? ""}
-        onChange={(e) => setParams(e.target.value ? { kind: e.target.value } : {})}
-      >
-        <option value="">All kinds</option>
-        {KINDS.map((k) => (
-          <option key={k} value={k}>
-            {label(k)}
-          </option>
-        ))}
-      </SelectField>
+      <Filters>
+        <SelectField
+          label="Kind"
+          value={kind ?? ""}
+          onChange={(e) => setParams(e.target.value ? { kind: e.target.value } : {})}
+        >
+          <option value="">All kinds</option>
+          {KINDS.map((k) => (
+            <option key={k} value={k}>
+              {label(k)}
+            </option>
+          ))}
+        </SelectField>
+      </Filters>
       <PagedTable
         query={sites}
         caption="Sites"

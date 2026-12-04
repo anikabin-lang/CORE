@@ -1,20 +1,73 @@
 .wrap {
   position: relative;
 }
+/* Corbel's account chip: the initials in a soft circle inside a glass ring */
+.trigger {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.125rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cb-glass-2);
+  box-shadow: inset 0 0 0 1px var(--cb-rim);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+  background: var(--cb-glass-3);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 50%;
+  background: hsl(206 62% 88%);
+  color: hsl(206 45% 24%);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+:global(:root[data-theme="dark"]) .avatar {
+  background: hsl(206 32% 28%);
+  color: hsl(206 80% 88%);
+}
+:global(:root[data-palette="mono"]) .avatar {
+  background: #e4e4e1;
+  color: #121212;
+}
 .menu {
   position: absolute;
   right: 0;
-  top: calc(100% + var(--space-2));
-  min-width: 16rem;
-  padding: var(--space-4);
-  background: var(--colour-surface);
-  border: 1px solid var(--colour-border);
-  border-radius: var(--radius);
+  top: calc(100% + 0.625rem);
   z-index: 20;
   display: grid;
   gap: var(--space-3);
+  min-width: 17rem;
+  padding: 1rem;
+  border-radius: 20px;
+  background: var(--cb-float);
+  box-shadow:
+    var(--cb-shadow-pop),
+    inset 0 0 0 1px var(--cb-line);
+  animation: pop 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
 }
 .who {
   margin: 0;
   overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}
+.meta {
+  font-size: var(--text-xs);
+  color: var(--colour-muted);
 }

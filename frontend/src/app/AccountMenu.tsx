@@ -4,8 +4,17 @@ import { useNavigate } from "react-router";
 import { Button } from "../components/Button";
 import { useLogout } from "../features/auth/queries";
 import { useOrg } from "../features/organizations/OrgContext";
+import { label } from "../lib/lifecycle";
 
 import styles from "./AccountMenu.module.css";
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join("") || "?";
 
 export function AccountMenu() {
   const { me, membership } = useOrg();
@@ -33,20 +42,26 @@ export function AccountMenu() {
 
   return (
     <div ref={ref} className={styles.wrap}>
-      <Button
-        variant="secondary"
+      <button
+        type="button"
+        className={styles.trigger}
+        aria-label={me.user.display_name}
         aria-expanded={open}
         aria-haspopup="true"
         onClick={() => setOpen(!open)}
       >
-        {me.user.display_name}
-      </Button>
+        <span className={styles.avatar} aria-hidden="true">
+          {initials(me.user.display_name)}
+        </span>
+      </button>
       {open ? (
         <div className={styles.menu} role="group" aria-label="Account">
           <p className={styles.who}>
-            <strong>{me.user.email}</strong>
+            <strong>{me.user.display_name}</strong>
             <br />
-            {membership.role.replace("_", " ")}
+            {me.user.email}
+            <br />
+            <span className={styles.meta}>{label(membership.role)}</span>
           </p>
           <Button
             variant="secondary"

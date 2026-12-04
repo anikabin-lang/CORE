@@ -44,7 +44,8 @@ export function useCreateSurvey(orgId: string, buildingId: string) {
           body,
         }),
       ),
-    onSuccess: () => invalidateResources(client, orgId, "surveys"),
+    // Completing a survey freezes its inventory, so inventory views refresh too.
+    onSuccess: () => invalidateResources(client, orgId, "surveys", "inventory"),
   });
 }
 
@@ -58,6 +59,7 @@ export function useSetSurveyStatus(orgId: string, surveyId: string) {
           body,
         }),
       ),
-    onSuccess: () => invalidateResources(client, orgId, "surveys"),
+    // Completing a survey freezes its inventory, so inventory views refresh too.
+    onSuccess: () => invalidateResources(client, orgId, "surveys", "inventory"),
   });
 }

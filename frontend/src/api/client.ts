@@ -13,7 +13,13 @@ import type { paths } from "./schema";
 const ORIGIN = globalThis.location?.origin ?? "http://localhost";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const CSRF_HEADER = "X-CSRF-Token";
-const AUTH_QUIET = ["/api/v1/auth/login", "/api/v1/auth/me", "/api/v1/auth/csrf"];
+const AUTH_QUIET = [
+  "/api/v1/auth/login",
+  "/api/v1/auth/me",
+  "/api/v1/auth/csrf",
+  // a 401 here means "sign in first", not "your session ended"
+  "/api/v1/auth/invitations/accept",
+];
 
 let csrfToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;

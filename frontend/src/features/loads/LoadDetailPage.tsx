@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router";
 import { z } from "zod";
 
 import type { LoadDetail, Weighbridge } from "../../api/types";
-import { Badge } from "../../components/Badge";
+import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { DataTable } from "../../components/DataTable";
 import { TextField } from "../../components/TextField";
@@ -246,7 +246,11 @@ export function LoadDetailPage() {
               { label: l.reference },
             ]}
           />
-          <PageHeader title={`Load ${l.reference}`} badges={<Badge>{label(l.status)}</Badge>} />
+          <PageHeader
+            title={`Load ${l.reference}`}
+            eyebrow="Incoming load"
+            badges={<StatusBadge status={l.status} />}
+          />
           <Facts
             rows={[
               [

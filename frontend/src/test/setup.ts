@@ -6,6 +6,10 @@ import { setCsrfToken, setUnauthorizedHandler } from "../api/client";
 
 import { server } from "./server";
 
+// jsdom has no 2D canvas: say so quietly (null, as a browser without one would) instead of
+// logging "not implemented" for every canvas-drawing component under test
+HTMLCanvasElement.prototype.getContext = () => null;
+
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterAll(() => server.close());
 

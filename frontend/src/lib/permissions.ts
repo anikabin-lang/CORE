@@ -5,15 +5,23 @@ import type { Role } from "../api/types";
  * decide which controls to show. The backend still decides every request: a hidden
  * control is a convenience, never the protection.
  */
-export type Permission = "site.write" | "project.write" | "load.write" | "inspection.write";
+export type Permission =
+  | "members.manage"
+  | "site.write"
+  | "project.write"
+  | "load.write"
+  | "inspection.write"
+  | "review.submit"
+  | "inventory.write";
 
 const OPERATOR: readonly Permission[] = ["load.write", "inspection.write"];
-const PROJECT_MANAGER: readonly Permission[] = [...OPERATOR, "site.write", "project.write"];
+const REVIEWER: readonly Permission[] = [...OPERATOR, "review.submit", "inventory.write"];
+const PROJECT_MANAGER: readonly Permission[] = [...REVIEWER, "site.write", "project.write"];
 
 const MATRIX: Record<Role, readonly Permission[]> = {
-  org_admin: PROJECT_MANAGER,
+  org_admin: [...PROJECT_MANAGER, "members.manage"],
   project_manager: PROJECT_MANAGER,
-  reviewer: OPERATOR,
+  reviewer: REVIEWER,
   operator: OPERATOR,
   viewer: [],
 };

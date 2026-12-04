@@ -1,23 +1,23 @@
 import { Link, Outlet, useParams } from "react-router";
 
 import { isApiError } from "../api/problem";
-import { EmptyState, ErrorState, LoadingState } from "../components/States";
+import { ErrorState, LoadingState } from "../components/States";
 import { useMe } from "../features/auth/queries";
 import { OrgContext } from "../features/organizations/OrgContext";
 import { useOrganization } from "../features/organizations/queries";
 
 import { Shell } from "./Shell";
+import { StatusScreen } from "./StatusScreen";
 
 function NoAccess() {
   return (
-    <main style={{ padding: "2rem", maxWidth: "40rem", margin: "0 auto" }}>
-      <EmptyState title="No access to this organisation">
-        You are not a member of this organisation, or it does not exist.
-      </EmptyState>
-      <p style={{ textAlign: "center" }}>
-        <Link to="/">Choose another organisation</Link>
-      </p>
-    </main>
+    <StatusScreen
+      code="403 · Organisation"
+      title="No access to this organisation"
+      actions={<Link to="/">Choose another organisation</Link>}
+    >
+      <p>You are not a member of this organisation, or it does not exist.</p>
+    </StatusScreen>
   );
 }
 

@@ -3,31 +3,52 @@
   flex-direction: column;
   gap: var(--space-1);
   margin-bottom: var(--space-4);
+  min-width: 0;
 }
 .field label {
+  font-size: var(--text-sm);
   font-weight: 600;
+  color: var(--colour-text);
 }
 .field input,
 .field select,
 .field textarea {
+  width: 100%;
   min-height: var(--tap);
   padding: 0 var(--space-3);
   font: inherit;
-  background: var(--colour-surface);
-  border: 1px solid var(--colour-border);
+  font-size: var(--text-md);
+  color: var(--colour-text);
+  background: var(--colour-glass-2);
+  border: 1px solid var(--colour-border-strong);
   border-radius: var(--radius);
+  transition: border-color 0.15s var(--ease);
+}
+.field input:hover,
+.field select:hover,
+.field textarea:hover {
+  border-color: var(--colour-faint);
+}
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline-offset: 0;
+  border-color: var(--colour-text);
 }
 .field input[aria-invalid="true"],
 .field select[aria-invalid="true"],
 .field textarea[aria-invalid="true"] {
   border-color: var(--colour-danger);
+  background: var(--colour-danger-bg);
 }
 .error {
   margin: 0;
   color: var(--colour-danger);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 .field textarea {
+  min-height: 5.5rem;
   padding: var(--space-2) var(--space-3);
+  resize: vertical;
 }

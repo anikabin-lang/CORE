@@ -7,7 +7,8 @@ import styles from "./States.module.css";
 
 export function LoadingState({ label = "Loading…" }: { label?: string }) {
   return (
-    <div role="status" className={styles.state}>
+    <div role="status" className={`${styles.state} ${styles.loading}`}>
+      <span className={styles.bar} aria-hidden="true" />
       {label}
     </div>
   );
@@ -26,11 +27,20 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <div className={styles.state}>
       <h2>{title}</h2>
       {children ? <p>{children}</p> : null}
+      {action ? <div className={styles.actions}>{action}</div> : null}
     </div>
   );
 }

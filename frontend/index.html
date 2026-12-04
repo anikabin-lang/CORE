@@ -3,9 +3,43 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0f1214" />
+    <meta name="description" content="CORE: construction material intelligence and recovery." />
     <title>CORE</title>
+    <style>
+      html,
+      body {
+        background: #eef2f6;
+      }
+    </style>
+    <script>
+      /* Workspace pages open straight in the chosen theme and palette (D-041); the Shell keeps
+         these in step once it mounts, and clears them on the landing page and login. */
+      (function () {
+        var p = location.pathname;
+        if (p !== "/" && p.indexOf("/orgs/") !== 0) return;
+        var h = document.documentElement;
+        var get = function (k, ok, d) {
+          try {
+            var v = localStorage.getItem(k);
+            return ok.indexOf(v) >= 0 ? v : d;
+          } catch (e) {
+            return d;
+          }
+        };
+        h.setAttribute("data-ws", "");
+        h.setAttribute("data-theme", get("core.workspace.theme", ["light", "dark"], "light"));
+        h.setAttribute(
+          "data-palette",
+          get("core.workspace.palette", ["pastel", "mono", "ocean", "sage"], "pastel"),
+        );
+      })();
+    </script>
   </head>
   <body>
+    <noscript>
+      <p style="padding: 2rem; font-family: system-ui">CORE needs JavaScript to run.</p>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

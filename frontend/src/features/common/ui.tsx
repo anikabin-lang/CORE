@@ -33,37 +33,56 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
   );
 }
 
+/**
+ * The top of every workspace page: what kind of record this is (eyebrow), its name,
+ * its status, a one-line explanation, and the actions that apply to it.
+ */
 export function PageHeader({
   title,
+  eyebrow,
   badges,
   actions,
+  description,
 }: {
   title: string;
+  eyebrow?: string;
   badges?: ReactNode;
   actions?: ReactNode;
+  description?: ReactNode;
 }) {
   return (
-    <div className={styles.header}>
-      <h1>{title}</h1>
-      {badges}
-      <span className={styles.spacer} />
-      {actions}
-    </div>
+    <header className={styles.header}>
+      <div className={styles.headline}>
+        {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
+        <div className={styles.titleRow}>
+          <h1>{title}</h1>
+          {badges ? <div className={styles.badges}>{badges}</div> : null}
+        </div>
+        {description ? <p className={styles.description}>{description}</p> : null}
+      </div>
+      {actions ? <div className={styles.actions}>{actions}</div> : null}
+    </header>
   );
 }
 
+/** A titled block of a page. ``actions`` sit at the right of its heading. */
 export function Section({
   title,
   children,
   note,
+  actions,
 }: {
   title: string;
   children: ReactNode;
-  note?: string;
+  note?: ReactNode;
+  actions?: ReactNode;
 }) {
   return (
     <section className={styles.section} aria-label={title}>
-      <h2>{title}</h2>
+      <div className={styles.sectionHead}>
+        <h2>{title}</h2>
+        {actions ? <div className={styles.sectionActions}>{actions}</div> : null}
+      </div>
       {note ? <p className={styles.note}>{note}</p> : null}
       {children}
     </section>
@@ -121,6 +140,11 @@ export function FormError({ message }: { message: string | null }) {
       {message}
     </p>
   ) : null;
+}
+
+/** A row of compact list filters. */
+export function Filters({ children }: { children: ReactNode }) {
+  return <div className={styles.filters}>{children}</div>;
 }
 
 export function FormGrid({ children }: { children: ReactNode }) {

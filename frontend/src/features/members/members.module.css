@@ -1,0 +1,37 @@
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.rowActions > div {
+  margin-bottom: 0;
+}
+.person {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.person span {
+  color: var(--colour-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.you {
+  margin-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.01em;
+  color: var(--colour-muted);
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.warning {
+  margin: 0;
+  max-width: 22rem;
+  color: var(--colour-warning);
+  font-size: var(--text-sm);
+}

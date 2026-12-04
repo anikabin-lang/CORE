@@ -1,0 +1,401 @@
+/*
+ * The workspace's look (D-041): Corbel's glass-on-pastel style. The Shell marks <html> with
+ * data-ws while a workspace page is open, plus data-theme (light | dark) and data-palette
+ * (pastel | mono | ocean | sage). The landing page, login and status screens never carry
+ * data-ws, so they keep the dark :root tokens in index.css.
+ *
+ * The --cb-* values are Corbel's own; the --colour-* names the app already uses are mapped
+ * onto them once, at the end, so every module follows the palette without its own edits.
+ */
+:root[data-ws] {
+  --cb-bg: #e6ecef;
+  --cb-mesh-a: #bcd9f2;
+  --cb-mesh-b: #bfe6d6;
+  --cb-mesh-c: #f6cfc7;
+  --cb-glass: rgba(255, 255, 255, 0.5);
+  --cb-glass-2: rgba(255, 255, 255, 0.66);
+  --cb-glass-3: rgba(255, 255, 255, 0.86);
+  --cb-rim: rgba(255, 255, 255, 0.82);
+  --cb-float: #fbfcfd;
+  --cb-surface: #fbfcfd;
+  --cb-surface-2: rgba(255, 255, 255, 0.55);
+  --cb-well: rgba(20, 32, 42, 0.06);
+  --cb-line: rgba(20, 32, 42, 0.09);
+  --cb-line-2: rgba(20, 32, 42, 0.16);
+  --cb-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 24px 48px -30px rgba(28, 60, 82, 0.3);
+  --cb-shadow-lift: 0 1px 2px rgba(20, 32, 42, 0.05), 0 14px 30px -16px rgba(28, 60, 82, 0.3);
+  --cb-shadow-pop: 0 24px 60px -18px rgba(20, 40, 56, 0.34), 0 2px 6px rgba(20, 40, 56, 0.08);
+  --cb-text: #14202a;
+  --cb-muted: #4c5a65;
+  --cb-faint: #5f6d78;
+  --cb-primary: #2a6f9a;
+  --cb-primary-2: #8ec3ea;
+  --cb-primary-ink: #1d5578;
+  --cb-primary-soft: #d6e8f5;
+  --cb-pill: #14202a;
+  --cb-on-pill: #f3f7f8;
+  --cb-dock: #14202a;
+  --cb-on-dock: #f3f7f8;
+  --cb-sky: #a9d2f1;
+  --cb-mint: #a7e1ca;
+  --cb-coral: #f6b4a3;
+  --cb-lemon: #f1e08f;
+  --cb-ocean: #1f4d6a;
+  --cb-oc-1: #a9d2f1;
+  --cb-oc-2: #a7e1ca;
+  --cb-oc-3: #f1e08f;
+  --cb-c1: #2a6f9a;
+  --cb-c2: #8ec3ea;
+  --cb-c3: #2f9a7e;
+  --cb-c4: #df7659;
+  --cb-c5: #cf9426;
+  --cb-hatch: rgba(42, 111, 154, 0.22);
+  --cb-hatch-bg: rgba(42, 111, 154, 0.05);
+  --cb-heat-0: #e3ebef;
+  --cb-heat-1: #cbe1f0;
+  --cb-heat-2: #98c5e5;
+  --cb-heat-3: #5a9bc8;
+  --cb-heat-4: #2a6f9a;
+  --cb-up: #22735c;
+  --cb-up-soft: #d5eee4;
+  --cb-down: #b1412a;
+  --cb-down-soft: #f8e1da;
+  --cb-warn: #85580a;
+  --cb-warn-soft: #f5ead2;
+  --cb-sea: #1b6e78;
+  --cb-sea-soft: #d3ecee;
+  color-scheme: light;
+}
+
+:root[data-ws][data-theme="dark"] {
+  --cb-bg: #0c1216;
+  --cb-mesh-a: rgba(70, 140, 200, 0.32);
+  --cb-mesh-b: rgba(46, 160, 128, 0.24);
+  --cb-mesh-c: rgba(230, 120, 95, 0.15);
+  --cb-glass: rgba(255, 255, 255, 0.05);
+  --cb-glass-2: rgba(255, 255, 255, 0.085);
+  --cb-glass-3: #1d272e;
+  --cb-rim: rgba(255, 255, 255, 0.075);
+  --cb-float: #1a242b;
+  --cb-surface: #172129;
+  --cb-surface-2: rgba(255, 255, 255, 0.06);
+  --cb-well: rgba(255, 255, 255, 0.065);
+  --cb-line: rgba(255, 255, 255, 0.085);
+  --cb-line-2: rgba(255, 255, 255, 0.16);
+  --cb-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -30px rgba(0, 0, 0, 0.7);
+  --cb-shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 32px -16px rgba(0, 0, 0, 0.75);
+  --cb-shadow-pop: 0 24px 60px -18px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --cb-text: #e8eef1;
+  --cb-muted: #a7b3bb;
+  --cb-faint: #8d9aa3;
+  --cb-primary: #79b6e3;
+  --cb-primary-2: #a9d2f1;
+  --cb-primary-ink: #a9d2f1;
+  --cb-primary-soft: rgba(121, 182, 227, 0.15);
+  --cb-pill: #e8eef1;
+  --cb-on-pill: #0f171c;
+  --cb-dock: rgba(255, 255, 255, 0.08);
+  --cb-on-dock: #e8eef1;
+  --cb-ocean: #24597a;
+  --cb-c1: #79b6e3;
+  --cb-c2: #b8daf3;
+  --cb-c3: #5fcaa8;
+  --cb-c4: #f09a82;
+  --cb-c5: #e7b552;
+  --cb-hatch: rgba(140, 195, 235, 0.26);
+  --cb-hatch-bg: rgba(140, 195, 235, 0.06);
+  --cb-heat-0: #172128;
+  --cb-heat-1: #1d3a50;
+  --cb-heat-2: #27597b;
+  --cb-heat-3: #3e83b4;
+  --cb-heat-4: #8ec3ea;
+  --cb-up: #6fd3b0;
+  --cb-up-soft: rgba(111, 211, 176, 0.13);
+  --cb-down: #f2937c;
+  --cb-down-soft: rgba(242, 147, 124, 0.13);
+  --cb-warn: #e8bd62;
+  --cb-warn-soft: rgba(232, 189, 98, 0.13);
+  --cb-sea: #6ccbd3;
+  --cb-sea-soft: rgba(108, 203, 211, 0.13);
+  color-scheme: dark;
+}
+
+/* ---------- mono: black and white ---------- */
+:root[data-ws][data-palette="mono"] {
+  --cb-bg: #efefed;
+  --cb-mesh-a: #e1e1de;
+  --cb-mesh-b: #f9f9f7;
+  --cb-mesh-c: #e6e6e3;
+  --cb-glass: rgba(255, 255, 255, 0.64);
+  --cb-glass-2: rgba(255, 255, 255, 0.78);
+  --cb-glass-3: rgba(255, 255, 255, 0.94);
+  --cb-rim: rgba(255, 255, 255, 0.92);
+  --cb-float: #fcfcfb;
+  --cb-surface: #fcfcfb;
+  --cb-well: rgba(17, 17, 17, 0.06);
+  --cb-line: rgba(17, 17, 17, 0.09);
+  --cb-line-2: rgba(17, 17, 17, 0.17);
+  --cb-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 22px 44px -30px rgba(0, 0, 0, 0.22);
+  --cb-text: #121212;
+  --cb-muted: #4f4f4c;
+  --cb-faint: #636360;
+  --cb-primary: #121212;
+  --cb-primary-2: #a3a39e;
+  --cb-primary-ink: #121212;
+  --cb-primary-soft: #e4e4e1;
+  --cb-pill: #121212;
+  --cb-on-pill: #f6f6f4;
+  --cb-dock: #121212;
+  --cb-on-dock: #f6f6f4;
+  --cb-sky: #121212;
+  --cb-mint: #ffffff;
+  --cb-lemon: #e2e2de;
+  --cb-coral: #d2d2cd;
+  --cb-ocean: #121212;
+  --cb-oc-1: #ffffff;
+  --cb-oc-2: #8e8e89;
+  --cb-oc-3: #cfcfca;
+  --cb-c1: #121212;
+  --cb-c2: #b4b4af;
+  --cb-c3: #6a6a66;
+  --cb-c4: #8e8e89;
+  --cb-c5: #c8c8c3;
+  --cb-hatch: rgba(0, 0, 0, 0.16);
+  --cb-hatch-bg: rgba(0, 0, 0, 0.035);
+  --cb-heat-0: #e8e8e5;
+  --cb-heat-1: #d0d0cc;
+  --cb-heat-2: #a6a6a1;
+  --cb-heat-3: #696965;
+  --cb-heat-4: #121212;
+  --cb-sea: #3f3f3c;
+  --cb-sea-soft: #e4e4e1;
+}
+:root[data-ws][data-palette="mono"][data-theme="dark"] {
+  --cb-bg: #0b0b0b;
+  --cb-mesh-a: rgba(255, 255, 255, 0.05);
+  --cb-mesh-b: rgba(255, 255, 255, 0.025);
+  --cb-mesh-c: rgba(255, 255, 255, 0.035);
+  --cb-glass: rgba(255, 255, 255, 0.045);
+  --cb-glass-2: rgba(255, 255, 255, 0.08);
+  --cb-glass-3: #202020;
+  --cb-rim: rgba(255, 255, 255, 0.075);
+  --cb-float: #1a1a1a;
+  --cb-surface: #161616;
+  --cb-well: rgba(255, 255, 255, 0.065);
+  --cb-line: rgba(255, 255, 255, 0.085);
+  --cb-line-2: rgba(255, 255, 255, 0.16);
+  --cb-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -30px rgba(0, 0, 0, 0.8);
+  --cb-text: #ededeb;
+  --cb-muted: #a9a9a5;
+  --cb-faint: #8e8e8a;
+  --cb-primary: #ededeb;
+  --cb-primary-2: #6c6c68;
+  --cb-primary-ink: #ffffff;
+  --cb-primary-soft: rgba(255, 255, 255, 0.1);
+  --cb-pill: #ededeb;
+  --cb-on-pill: #111111;
+  --cb-dock: rgba(255, 255, 255, 0.08);
+  --cb-on-dock: #ededeb;
+  --cb-sky: #f0f0ee;
+  --cb-mint: #d6d6d2;
+  --cb-lemon: #c2c2bd;
+  --cb-coral: #ababa6;
+  --cb-ocean: #222222;
+  --cb-c1: #ededeb;
+  --cb-c2: #6c6c68;
+  --cb-c3: #a9a9a5;
+  --cb-c4: #8e8e8a;
+  --cb-c5: #c4c4bf;
+  --cb-hatch: rgba(255, 255, 255, 0.2);
+  --cb-hatch-bg: rgba(255, 255, 255, 0.04);
+  --cb-heat-0: #1a1a1a;
+  --cb-heat-1: #2e2e2e;
+  --cb-heat-2: #4c4c4a;
+  --cb-heat-3: #8a8a86;
+  --cb-heat-4: #ededeb;
+  --cb-sea: #c4c4bf;
+  --cb-sea-soft: rgba(255, 255, 255, 0.1);
+}
+
+/* ---------- ocean ---------- */
+:root[data-ws][data-palette="ocean"] {
+  --cb-bg: #e4ebf0;
+  --cb-mesh-a: #b4d3ef;
+  --cb-mesh-b: #b6e2e6;
+  --cb-mesh-c: #cfe0f3;
+  --cb-sky: #9fcbef;
+  --cb-mint: #9fdce0;
+  --cb-lemon: #cfe3f5;
+  --cb-coral: #8fc6d6;
+  --cb-ocean: #173f5f;
+  --cb-oc-1: #9fcbef;
+  --cb-oc-2: #9fdce0;
+  --cb-oc-3: #ffffff;
+}
+:root[data-ws][data-palette="ocean"][data-theme="dark"] {
+  --cb-bg: #0a1118;
+  --cb-mesh-a: rgba(60, 130, 200, 0.34);
+  --cb-mesh-b: rgba(40, 160, 170, 0.24);
+  --cb-mesh-c: rgba(90, 140, 210, 0.16);
+  --cb-ocean: #1e4c70;
+}
+
+/* ---------- sage ---------- */
+:root[data-ws][data-palette="sage"] {
+  --cb-bg: #e9ebe4;
+  --cb-mesh-a: #cfe3c8;
+  --cb-mesh-b: #e6e2c6;
+  --cb-mesh-c: #c9e2d6;
+  --cb-primary: #2f6b4f;
+  --cb-primary-2: #9ccdb2;
+  --cb-primary-ink: #245640;
+  --cb-primary-soft: #dcede3;
+  --cb-sky: #bfe0c4;
+  --cb-mint: #a9dcc6;
+  --cb-lemon: #ece2a8;
+  --cb-coral: #e9c9a7;
+  --cb-ocean: #234a3a;
+  --cb-oc-1: #bfe0c4;
+  --cb-oc-2: #ece2a8;
+  --cb-oc-3: #ffffff;
+  --cb-c1: #2f6b4f;
+  --cb-c2: #9ccdb2;
+  --cb-c3: #5c9a3e;
+  --cb-c4: #d0864f;
+  --cb-c5: #c79a2a;
+  --cb-hatch: rgba(47, 107, 79, 0.22);
+  --cb-hatch-bg: rgba(47, 107, 79, 0.05);
+  --cb-heat-0: #e5ebe3;
+  --cb-heat-1: #cfe5d6;
+  --cb-heat-2: #9fcbb0;
+  --cb-heat-3: #5f9e7c;
+  --cb-heat-4: #2f6b4f;
+}
+:root[data-ws][data-palette="sage"][data-theme="dark"] {
+  --cb-bg: #0c120f;
+  --cb-mesh-a: rgba(80, 160, 110, 0.28);
+  --cb-mesh-b: rgba(200, 180, 90, 0.14);
+  --cb-mesh-c: rgba(60, 150, 130, 0.2);
+  --cb-primary: #8fd1ad;
+  --cb-primary-2: #b9e3c8;
+  --cb-primary-ink: #b9e3c8;
+  --cb-primary-soft: rgba(143, 209, 173, 0.15);
+  --cb-ocean: #2a5845;
+  --cb-c1: #8fd1ad;
+  --cb-c2: #c9e8d3;
+  --cb-c3: #a6d36f;
+  --cb-c4: #f0a576;
+  --cb-c5: #e7c159;
+  --cb-hatch: rgba(150, 215, 175, 0.26);
+  --cb-hatch-bg: rgba(150, 215, 175, 0.06);
+  --cb-heat-0: #151d18;
+  --cb-heat-1: #1d3a2b;
+  --cb-heat-2: #295c43;
+  --cb-heat-3: #3f8d64;
+  --cb-heat-4: #8fd1ad;
+}
+
+/* ---------- categorical series ----------
+   Corbel's c1–c3 are two blues and a green: too close to tell three groups apart (the dataviz
+   validator fails them in every palette). Charts that name groups by colour use this set
+   instead; it passes all six checks on the light and the dark surfaces, and stays the same in
+   every palette so a group keeps its colour when the palette changes. */
+:root[data-ws] {
+  --cb-series-1: #2f7fc4;
+  --cb-series-2: #c9781e;
+  --cb-series-3: #b44d9c;
+}
+:root[data-ws][data-theme="dark"] {
+  --cb-series-1: #4f8fd0;
+  --cb-series-2: #c98a1f;
+  --cb-series-3: #c35f9a;
+}
+
+/* ---------- the app's names, pointed at Corbel's ---------- */
+:root[data-ws] {
+  --colour-bg: var(--cb-bg);
+  --colour-surface: var(--cb-float);
+  --colour-surface-2: var(--cb-surface-2);
+  --colour-glass: var(--cb-glass);
+  --colour-glass-2: var(--cb-glass-2);
+  --colour-glass-3: var(--cb-glass-3);
+  --colour-rim: var(--cb-rim);
+  --colour-well: var(--cb-well);
+  --colour-border: var(--cb-line);
+  --colour-border-strong: var(--cb-line-2);
+  --colour-text: var(--cb-text);
+  --colour-muted: var(--cb-muted);
+  --colour-faint: var(--cb-faint);
+  --colour-primary: var(--cb-pill);
+  --colour-primary-text: var(--cb-on-pill);
+  --colour-link: var(--cb-primary-ink);
+  --colour-accent: var(--cb-primary);
+  --colour-danger: var(--cb-down);
+  --colour-danger-bg: var(--cb-down-soft);
+  --colour-success: var(--cb-up);
+  --colour-success-bg: var(--cb-up-soft);
+  --colour-warning: var(--cb-warn);
+  --colour-warning-bg: var(--cb-warn-soft);
+  --colour-info: var(--cb-sea);
+  --colour-info-bg: var(--cb-sea-soft);
+  --colour-focus: var(--cb-text);
+  --shadow-1: var(--cb-shadow);
+  --shadow-2: var(--cb-shadow-pop);
+  --radius: 14px;
+  --font-sans:
+    "CORE Sans", "Urbanist", "Avenir Next", "Avenir", "Segoe UI", "Helvetica Neue", ui-sans-serif,
+    system-ui, -apple-system, sans-serif;
+  /* Corbel has one family: labels, figures and headings are all the sans */
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-sans);
+  --text-xs: 0.75rem;
+  --text-sm: 0.84rem;
+  --text-md: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-ws] body {
+  background: var(--cb-bg);
+}
+:root[data-ws] h1 {
+  font-weight: 600;
+  font-size: clamp(1.75rem, 2.4vw, 2.375rem);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+}
+:root[data-ws] h2 {
+  font-size: 0.94rem;
+}
+:root[data-ws] :focus-visible {
+  outline: 2px solid var(--cb-text);
+  outline-offset: 2px;
+}
+:root[data-ws] ::selection {
+  background: var(--cb-sky);
+  color: #14202a;
+}
+:root[data-ws] a:hover {
+  color: var(--cb-text);
+}
+
+/* the ink tab pill's edges (PillTabs): registered so each edge can transition on its own */
+@property --l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --t {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --b {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
