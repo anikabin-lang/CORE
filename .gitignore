@@ -42,3 +42,7 @@ ml/runs/
 
 # Frontend build info
 *.tsbuildinfo
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/

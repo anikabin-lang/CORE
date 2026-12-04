@@ -3,6 +3,7 @@
 **Last updated:** 2026-12-03 · **Current phase:** Phase 1.1 (application walking skeleton), Tasks 01–07 done. Phase 1.0 is recorded, with shared items pending Krish.
 
 ## Done (published to `origin/main`)
+
 - **Phase 0A (shared foundation)** and **Phase 0B (application foundation):** see [`docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md`](docs/phase-reports/PHASE_0B_APPLICATION_COMPLETION.md).
 - **Phase 1.0 (architecture alignment), application side:**
   - decisions D-006 to D-011 revised; D-014 to D-022 added;
@@ -25,6 +26,7 @@
 - **Phase 1.1 Task 11 (operational workflows and media upload UI):** responsive, organisation-scoped screens for sites, projects, buildings, surveys, incoming loads (declared origin and measured weighbridge records shown apart, corrections as new records), and inspections under a survey or a load (complete, void, media). Controls follow the backend's role matrix and state machines (a hint only; `403`/`409` are shown). Direct-to-storage uploads: single and multipart presigned, per-file progress, completion with SHA-256, abort, retry, and URL refresh by replaying the same `Idempotency-Key` and body. 74 frontend tests. No backend change.
 
 ## Pending Krish
+
 - **Windows/AMD64 native run** of `check-local-env.sh` ([`docs/04-development/LOCAL_SETUP.md`](docs/04-development/LOCAL_SETUP.md) §7).
 - **D-021:** how to mark the inference contract as a draft (keep `v1/` with `1.0-draft.N`, recommended, or `v0/` with an amended D-004).
 - **D-027 mock defaults:** contexts, taxonomies, instance versus region, box and mask format, coordinates, input size and preprocessing version, per-media status, provenance, replay and retention are labelled mock defaults (see D-027).
@@ -33,15 +35,20 @@
 - Contract topics in `docs/02-architecture/API_CONTRACTS.md` §4 (contexts, taxonomies, instances vs regions, box/mask format, coordinate frame, rendition size, per-media status, provenance, sync vs async). These are needed before Phase 2, not for Phase 1.1, because the mock adapter uses the application's proposed defaults.
 
 ## In progress
+
+- **Frontend redesign and the rest of Task 11 (not yet committed):** the CORE Overview (`/overview`, D-030, opening on the story's first frame over the city, in clear air, D-039; a planted city and a working site, D-037; ground surfaces without overlaps or flicker, D-038); a figures dashboard built only from list endpoints, D-040; the workspace in Corbel's style (pastel glass, ink tabs, a tools dock, four palettes in light and dark), D-041; one design system and a new shell for the whole app; inspection gallery, viewer and prediction review; model runs; component inventory; members and invitations; public invitation acceptance; an operational dashboard (D-031). Two Playwright journeys in `frontend/e2e/`, run only against a disposable `*_test` backend.
 - Phase 0B (AI workstream): taxonomies, dataset strategy and inference-service design (Krish).
 
 ## Open items
+
 - Product and pilot questions in `CONTEXT.md`: pilot customer type; obligations under the C&D Rules 2025 and the DPDP Act; GPS and photo privacy; training consent; data residency; component categories; resumable uploads; Hindi UI.
 
 ## Next
-- Rest of Phase 1.1 Task 11: inspection image viewer, prediction review and inventory screens on the workflow screens (`ROADMAP.md`).
+
+- Review and commit the redesign (D-030, D-031); run the Playwright journeys in CI against a disposable backend.
 - Product/legal: HEIC/HEVC licence review (D-026); agree the inference rendition size with Krish (`INFERENCE_RENDITION_MAX_PX`; previews are 2048 px now).
 - Decisions needed before the pilot: password reset, platform-admin powers, retention of auth data (AUTH §4).
 
 ## Application code
-Local infrastructure (Task 01), the backend skeleton (Task 02) the identity schema with roles and RLS (Task 03), authentication with sessions, CSRF, permissions and invitations (Task 04), and the core domain: sites, projects, buildings, surveys, loads, weighing, inspections and media metadata (Task 05), the PostgreSQL job queue with its worker loop (Task 06), media uploads with verification, expiry and image renditions (Task 07), model runs with a mock inference adapter, predictions and human reviews (Task 08), and the component inventory with its evidence rules (Task 09), the frontend skeleton (Task 10), and the first workflow screens with media upload (Task 11). No image viewer, review screen or real inference yet.
+
+Local infrastructure (Task 01), the backend skeleton (Task 02) the identity schema with roles and RLS (Task 03), authentication with sessions, CSRF, permissions and invitations (Task 04), and the core domain: sites, projects, buildings, surveys, loads, weighing, inspections and media metadata (Task 05), the PostgreSQL job queue with its worker loop (Task 06), media uploads with verification, expiry and image renditions (Task 07), model runs with a mock inference adapter, predictions and human reviews (Task 08), and the component inventory with its evidence rules (Task 09), the frontend skeleton (Task 10), and the first workflow screens with media upload (Task 11). The image viewer, review, inventory and members screens are built but not yet committed (D-031). No real inference yet.
