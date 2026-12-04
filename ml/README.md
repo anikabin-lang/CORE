@@ -1,5 +1,15 @@
 # ml/
 
-**Owner:** AI and data workstream (Anika) · **Status:** placeholder. Contents are defined by the AI workstream.
+**Owner:** AI and data workstream (Anika) · **Status:** Phase 0B (AI): evaluation harness, the E2 runner and grouped cross-validation; research models trained on public CDW-Seg data only (no field or production model)
 
-This folder holds models, training and evaluation code, and the inference service. The inference service must implement [`contracts/inference/`](../contracts/). ML tests live in `ml/tests/`. Model weights are never committed (see `.gitignore`).
+| Path | Contents |
+|---|---|
+| `evaluation/` | Semantic-segmentation and visible-area composition metrics plus no-learning baselines (numpy only). See [`docs/03-ai-and-data/EVALUATION_HARNESS.md`](../docs/03-ai-and-data/EVALUATION_HARNESS.md) |
+| `experiments/` | Experiment runners. E2: frozen DINOv2-S + linear head ([`E2_EXPERIMENT.md`](../docs/03-ai-and-data/E2_EXPERIMENT.md)), test-split guard, feature cache, run records, pinned weights |
+| `segdata/` | Frozen CDW-Seg snapshot: train/val-only builder and audit, checksum-verifying loader ([launch instructions](../docs/03-ai-and-data/CORE_TRAINING_LAUNCH_INSTRUCTIONS.md)) |
+| `experiments/grouped_cv.py` | Grouped cross-validation of E2 ([report](../docs/03-ai-and-data/CORE_GROUPED_CV_E2_REPORT_v0.1.md)). Its analysis script also needs SciPy (used: 1.18.1) |
+| `experiments/e5.py`, `experiments/e5_decision.py` | E5 head comparison and its preregistered decision rule ([report](../docs/03-ai-and-data/CORE_E5_COMPARISON_REPORT_v0.1.md): rejected) |
+| `inference/` | Packaged-model inference: predictor (masks, overlays, uncalibrated confidence, JSON), rendering, package builder. See the [model card](../docs/03-ai-and-data/CORE_MATERIAL_SEGMENTATION_MODEL_CARD.md) |
+| `tests/` | Synthetic unit tests: `python -m unittest discover -s ml/tests -v` (run without `-I`; set `CORE_DATA_ROOT` to include the real-checkpoint smoke test) |
+
+Planned: model code, training and evaluation runners, and the inference service. The inference service must implement [`contracts/inference/`](../contracts/). Model weights, caches and run outputs are never committed. They live under `$CORE_DATA_ROOT` (see `.gitignore`).
