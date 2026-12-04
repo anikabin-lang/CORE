@@ -1,0 +1,27 @@
+id: web-commons
+name: Web-sourced supplementary candidates (Wikimedia Commons)
+version: v0.1                      # CORE's collection version; the source has no dataset version
+provenance: public
+source_url: https://commons.wikimedia.org/
+licence:
+  spdx: mixed-per-file            # see manifest.jsonl: licence_id, licence_url, licence_category per image
+  commercial_use: attribution-required   # for licence_category eligible_for_research_training only
+  attribution: "per file (manifest.jsonl: author, attribution, source_page_url)"
+  verified_on: 2026-12-04
+  verified_from: Wikimedia Commons file metadata (machine-readable; NOT checked page by page by a person)
+accessed_on: 2026-12-04            # collection and download 2026-12-03/04
+files_root: web-acquisition/v0.1   # recorded deviation from public/<id>/<version>/: multi-source, per-file licences
+domain:
+  geography: international; India only where the source says so (manifest.jsonl india_evidence)
+  scene: unreviewed web photographs found by construction/demolition/waste queries
+  stage: unknown
+annotation:
+  types: []                        # none
+status: unreviewed                 # relevance_review_status: pending_human_review for every image
+known_limitations:
+  - not labelled; no human relevance review yet
+  - many images are irrelevant on visual inspection (see WEB_DATASET_ACQUISITION_REPORT.md)
+  - files with licence_category requires_legal_review are held in quarantine/ and must not be used
+  - grouping is inferred (author and title series) and incomplete
+use_restriction: supplementary training candidates only after review; never in CDW-Seg/CODD evaluation splits;
+  not Indian field validation
