@@ -63,6 +63,7 @@
     }
   ],
   "composition_basis": "visible_area_fraction",
+  "composition_denominator": "Fractions are shares of the pixels the model classed as a material (non-material classes such as container are excluded); a region's area_fraction is its share of the whole image.",
   "limitations": [
     "Research baseline, not validated for production use or on field sites.",
     "Recognises only the materials listed here. Brick, glass, ceramics, aerated concrete, stone, PVC and reusable components are not recognised.",

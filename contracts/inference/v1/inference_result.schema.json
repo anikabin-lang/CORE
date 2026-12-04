@@ -356,7 +356,8 @@
                       }
                     }
                   }
-                }
+                },
+                "description": "Fractions are shares of the pixels the model classed as a material (non-material classes such as container are excluded); a region's area_fraction is its share of the whole image."
               },
               {
                 "type": "null"
