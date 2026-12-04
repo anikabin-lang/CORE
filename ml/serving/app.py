@@ -131,7 +131,9 @@ class Engine:
             if record is not None:
                 if record["fingerprint"] != r.request_fingerprint:
                     raise HTTPException(409, "request_fingerprint_mismatch")
-                if record["status"] in FINAL or r.request_id in self.active:
+                refetch = any((i.get("error") or {}).get("code") == "media_fetch_failed" and i["error"]["retryable"]
+                              for i in (record.get("result") or {}).get("results", []))
+                if (record["status"] in FINAL and not refetch) or r.request_id in self.active:
                     return (200 if record["status"] in FINAL else 202), self.submission(r.request_id, record)
             if self.predictor is None:
                 raise HTTPException(503, "model_unavailable")

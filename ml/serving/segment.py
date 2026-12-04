@@ -72,7 +72,7 @@ def run_item(ref: MediaRef, tasks: list[str], fetch: Callable[[str], bytes], pre
              names: dict[int, str], material: set[str]) -> dict[str, Any]:
     data = fetch(ref.url)
     if hashlib.sha256(data).hexdigest() != ref.sha256:
-        raise ItemFailed("media_checksum_mismatch")
+        raise ItemFailed("media_integrity_mismatch")
     img = decode(data)
     if img.size != (ref.width, ref.height):
         raise ItemFailed("media_dimensions_mismatch")

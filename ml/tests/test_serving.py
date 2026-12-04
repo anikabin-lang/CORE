@@ -137,7 +137,7 @@ def test_invalid_payload_does_not_echo_the_signed_url(tmp_path):
 
 @pytest.mark.parametrize("fetch,code", [
     (lambda u: (_ for _ in ()).throw(ItemFailed("media_fetch_failed", True)), "media_fetch_failed"),
-    (lambda u: b"not an image", "media_checksum_mismatch"),
+    (lambda u: b"not an image", "media_integrity_mismatch"),
 ])
 def test_missing_or_changed_media_is_a_per_item_failure(tmp_path, fetch, code):
     engine, client = make(tmp_path, fetch=fetch)
