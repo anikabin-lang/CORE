@@ -1,0 +1,2922 @@
+<?xml version="1.0" encoding="utf-8"?>
+<annotations>
+  <version>1.1</version>
+  <meta>
+    <job>
+      <id>6</id>
+      <size>2</size>
+      <mode>annotation</mode>
+      <overlap>0</overlap>
+      <bugtracker></bugtracker>
+      <created>2026-12-03 14:46:17.307418+00:00</created>
+      <updated>2026-12-03 15:16:29.056545+00:00</updated>
+      <subset>default</subset>
+      <start_frame>0</start_frame>
+      <stop_frame>1</stop_frame>
+      <frame_filter></frame_filter>
+      <segments>
+        <segment>
+          <id>6</id>
+          <start>0</start>
+          <stop>1</stop>
+          <url>http://localhost:8080/api/jobs/6/dataset/export/api/jobs/6</url>
+        </segment>
+      </segments>
+      <owner>
+        <username>core-admin</username>
+        <email></email>
+      </owner>
+      <assignee>
+        <username>ann-TA1</username>
+        <email>ann-ta1@core-pilot.invalid</email>
+      </assignee>
+      <labels>
+        <label>
+          <name>concrete</name>
+          <color>#8c8c8c</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>cementitious_subtype</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>unknown</default_value>
+              <values>concrete
+mortar_plaster
+fibre_cement
+unknown</values>
+            </attribute>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>masonry_brick</name>
+          <color>#b5523b</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>brick_subtype</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>unknown</default_value>
+              <values>clay_fired
+unknown</values>
+            </attribute>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>masonry_block_other</name>
+          <color>#d9a066</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>block_subtype</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>unknown</default_value>
+              <values>aac
+fly_ash
+cement_block
+unknown</values>
+            </attribute>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>tile_ceramic</name>
+          <color>#c9c1a8</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>tile_subtype</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>unknown</default_value>
+              <values>ceramic
+vitrified
+sanitary
+unknown</values>
+            </attribute>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>natural_stone</name>
+          <color>#6f8fa6</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>stone_subtype</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>unknown</default_value>
+              <values>kota
+granite
+marble
+sandstone
+other
+unknown</values>
+            </attribute>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>soil_fines</name>
+          <color>#7a5c3a</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>timber</name>
+          <color>#5b4636</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>metal_ferrous</name>
+          <color>#4f6d7a</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>metal_nonferrous</name>
+          <color>#9aa5b1</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>metal_unspecified</name>
+          <color>#707b84</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>plastic_rigid</name>
+          <color>#2a9d8f</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>plastic_film</name>
+          <color>#94d2bd</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>plastic_unspecified</name>
+          <color>#5e548e</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>gypsum_plasterboard</name>
+          <color>#e9d8a6</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>insulation</name>
+          <color>#ee9b00</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>insulation_subtype</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>unknown</default_value>
+              <values>foam
+mineral_wool
+unknown</values>
+            </attribute>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>paper_cardboard</name>
+          <color>#bb8f5e</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>textile</name>
+          <color>#ae2012</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>glass</name>
+          <color>#62b6cb</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>glass_subtype</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>unknown</default_value>
+              <values>flat
+container
+tube_lamp
+unknown</values>
+            </attribute>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>bituminous</name>
+          <color>#222222</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>mixed</name>
+          <color>#e76f51</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>mixed_components</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+            <attribute>
+              <name>dominant_component</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none_clear</default_value>
+              <values>none_clear
+concrete
+masonry_brick
+masonry_block_other
+tile_ceramic
+natural_stone
+soil_fines
+timber
+metal_ferrous
+metal_nonferrous
+metal_unspecified
+plastic_rigid
+plastic_film
+plastic_unspecified
+gypsum_plasterboard
+insulation
+paper_cardboard
+textile
+glass
+bituminous</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>unknown</name>
+          <color>#f4a261</color>
+          <type>polygon</type>
+          <attributes>
+            <attribute>
+              <name>reason</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>__undefined__</default_value>
+              <values>__undefined__
+low_light
+blur
+coated_or_dusty
+too_small
+unfamiliar
+other</values>
+            </attribute>
+            <attribute>
+              <name>best_guess</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+concrete
+masonry_brick
+masonry_block_other
+tile_ceramic
+natural_stone
+soil_fines
+timber
+metal_ferrous
+metal_nonferrous
+metal_unspecified
+plastic_rigid
+plastic_film
+plastic_unspecified
+gypsum_plasterboard
+insulation
+paper_cardboard
+textile
+glass
+bituminous</values>
+            </attribute>
+            <attribute>
+              <name>object_type</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>region</default_value>
+              <values>region
+object</values>
+            </attribute>
+            <attribute>
+              <name>occlusion</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>none
+partial
+heavy</values>
+            </attribute>
+            <attribute>
+              <name>truncated</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>surface_obscured</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>none</default_value>
+              <values>dust
+mud
+water
+paint
+none</values>
+            </attribute>
+            <attribute>
+              <name>label_confidence</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>confident</default_value>
+              <values>confident
+uncertain</values>
+            </attribute>
+            <attribute>
+              <name>boundary_uncertain</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_asbestos_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_mercury_lamp</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_lead_paint_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_treated_timber_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_chemical_container</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_e_waste_battery</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_contaminated_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>hz_other_hazard_suspect</name>
+              <mutable>False</mutable>
+              <input_type>checkbox</input_type>
+              <default_value>false</default_value>
+              <values>false</values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+        <label>
+          <name>ignore_container</name>
+          <color>#3d405b</color>
+          <type>polygon</type>
+          <attributes>
+          </attributes>
+        </label>
+        <label>
+          <name>ignore_background</name>
+          <color>#264653</color>
+          <type>polygon</type>
+          <attributes>
+          </attributes>
+        </label>
+        <label>
+          <name>ignore_unlabelled</name>
+          <color>#adb5bd</color>
+          <type>polygon</type>
+          <attributes>
+          </attributes>
+        </label>
+        <label>
+          <name>person</name>
+          <color>#000000</color>
+          <type>polygon</type>
+          <attributes>
+          </attributes>
+        </label>
+        <label>
+          <name>vehicle_plate</name>
+          <color>#ff00ff</color>
+          <type>polygon</type>
+          <attributes>
+          </attributes>
+        </label>
+        <label>
+          <name>image_level</name>
+          <color>#ffffff</color>
+          <type>tag</type>
+          <attributes>
+            <attribute>
+              <name>segmentation_status</name>
+              <mutable>False</mutable>
+              <input_type>select</input_type>
+              <default_value>__undefined__</default_value>
+              <values>__undefined__
+complete
+partial
+not_feasible</values>
+            </attribute>
+            <attribute>
+              <name>not_feasible_reason</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+            <attribute>
+              <name>extra_materials_present</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+            <attribute>
+              <name>notes</name>
+              <mutable>False</mutable>
+              <input_type>text</input_type>
+              <default_value></default_value>
+              <values></values>
+            </attribute>
+          </attributes>
+        </label>
+      </labels>
+    </job>
+    <dumped>2026-12-03 15:17:14.013546+00:00</dumped>
+  </meta>
+  <image id="0" name="s01/fimg-15c788687c339986.png" width="1280" height="960">
+    <polygon label="soil_fines" source="manual" occluded="0" points="19.62,59.89;1199.48,59.89;1229.96,879.48;19.62,929.55" z_order="0">
+      <attribute name="object_type">region</attribute>
+      <attribute name="occlusion">none</attribute>
+      <attribute name="truncated">false</attribute>
+      <attribute name="surface_obscured">dust</attribute>
+      <attribute name="label_confidence">uncertain</attribute>
+      <attribute name="boundary_uncertain">false</attribute>
+      <attribute name="hz_asbestos_suspect">false</attribute>
+      <attribute name="hz_mercury_lamp">false</attribute>
+      <attribute name="hz_lead_paint_suspect">false</attribute>
+      <attribute name="hz_treated_timber_suspect">false</attribute>
+      <attribute name="hz_chemical_container">false</attribute>
+      <attribute name="hz_e_waste_battery">false</attribute>
+      <attribute name="hz_contaminated_suspect">false</attribute>
+      <attribute name="hz_other_hazard_suspect">false</attribute>
+      <attribute name="notes"></attribute>
+    </polygon>
+    <polygon label="masonry_brick" source="manual" occluded="0" points="199.21,199.21;599.76,199.21;599.76,499.62;199.21,499.62" z_order="1">
+      <attribute name="brick_subtype">clay_fired</attribute>
+      <attribute name="object_type">object</attribute>
+      <attribute name="occlusion">partial</attribute>
+      <attribute name="truncated">false</attribute>
+      <attribute name="surface_obscured">none</attribute>
+      <attribute name="label_confidence">confident</attribute>
+      <attribute name="boundary_uncertain">false</attribute>
+      <attribute name="hz_asbestos_suspect">false</attribute>
+      <attribute name="hz_mercury_lamp">false</attribute>
+      <attribute name="hz_lead_paint_suspect">false</attribute>
+      <attribute name="hz_treated_timber_suspect">false</attribute>
+      <attribute name="hz_chemical_container">false</attribute>
+      <attribute name="hz_e_waste_battery">false</attribute>
+      <attribute name="hz_contaminated_suspect">false</attribute>
+      <attribute name="hz_other_hazard_suspect">false</attribute>
+      <attribute name="notes"></attribute>
+    </polygon>
+    <polygon label="concrete" source="manual" occluded="0" points="699.89,149.14;1099.35,149.14;1099.35,449.55;699.89,449.55" z_order="2">
+      <attribute name="cementitious_subtype">fibre_cement</attribute>
+      <attribute name="object_type">region</attribute>
+      <attribute name="occlusion">none</attribute>
+      <attribute name="truncated">false</attribute>
+      <attribute name="surface_obscured">none</attribute>
+      <attribute name="label_confidence">uncertain</attribute>
+      <attribute name="boundary_uncertain">false</attribute>
+      <attribute name="hz_asbestos_suspect">true</attribute>
+      <attribute name="hz_mercury_lamp">false</attribute>
+      <attribute name="hz_lead_paint_suspect">false</attribute>
+      <attribute name="hz_treated_timber_suspect">false</attribute>
+      <attribute name="hz_chemical_container">false</attribute>
+      <attribute name="hz_e_waste_battery">false</attribute>
+      <attribute name="hz_contaminated_suspect">false</attribute>
+      <attribute name="hz_other_hazard_suspect">false</attribute>
+      <attribute name="notes"></attribute>
+    </polygon>
+    <polygon label="unknown" source="manual" occluded="0" points="960.03,609.55;1139.62,609.55;1139.62,789.14;960.03,789.14" z_order="3">
+      <attribute name="reason">coated_or_dusty</attribute>
+      <attribute name="best_guess">glass</attribute>
+      <attribute name="object_type">region</attribute>
+      <attribute name="occlusion">none</attribute>
+      <attribute name="truncated">false</attribute>
+      <attribute name="surface_obscured">none</attribute>
+      <attribute name="label_confidence">confident</attribute>
+      <attribute name="boundary_uncertain">true</attribute>
+      <attribute name="hz_asbestos_suspect">false</attribute>
+      <attribute name="hz_mercury_lamp">false</attribute>
+      <attribute name="hz_lead_paint_suspect">false</attribute>
+      <attribute name="hz_treated_timber_suspect">false</attribute>
+      <attribute name="hz_chemical_container">false</attribute>
+      <attribute name="hz_e_waste_battery">false</attribute>
+      <attribute name="hz_contaminated_suspect">false</attribute>
+      <attribute name="hz_other_hazard_suspect">false</attribute>
+      <attribute name="notes"></attribute>
+    </polygon>
+    <polygon label="masonry_block_other" source="manual" occluded="0" points="449.55,399.48;800.03,399.48;800.03,699.89;449.55,699.89" z_order="4">
+      <attribute name="block_subtype">aac</attribute>
+      <attribute name="object_type">object</attribute>
+      <attribute name="occlusion">none</attribute>
+      <attribute name="truncated">false</attribute>
+      <attribute name="surface_obscured">none</attribute>
+      <attribute name="label_confidence">confident</attribute>
+      <attribute name="boundary_uncertain">false</attribute>
+      <attribute name="hz_asbestos_suspect">false</attribute>
+      <attribute name="hz_mercury_lamp">false</attribute>
+      <attribute name="hz_lead_paint_suspect">false</attribute>
+      <attribute name="hz_treated_timber_suspect">false</attribute>
+      <attribute name="hz_chemical_container">false</attribute>
+      <attribute name="hz_e_waste_battery">false</attribute>
+      <attribute name="hz_contaminated_suspect">false</attribute>
+      <attribute name="hz_other_hazard_suspect">false</attribute>
+      <attribute name="notes"></attribute>
+    </polygon>
+    <tag label="image_level" source="manual">
+      <attribute name="segmentation_status">complete</attribute>
+      <attribute name="not_feasible_reason"></attribute>
+      <attribute name="extra_materials_present"></attribute>
+      <attribute name="notes"></attribute>
+    </tag>
+  </image>
+  <image id="1" name="s01/fimg-47001a24859b2bea.png" width="1280" height="960">
+    <polygon label="mixed" source="manual" occluded="0" points="19.62,59.89;1199.48,59.89;1199.48,899.07;19.62,899.07" z_order="0">
+      <attribute name="truncated">false</attribute>
+      <attribute name="mixed_components">soil_fines, masonry_brick</attribute>
+      <attribute name="dominant_component">soil_fines</attribute>
+      <attribute name="occlusion">none</attribute>
+      <attribute name="surface_obscured">none</attribute>
+      <attribute name="label_confidence">confident</attribute>
+      <attribute name="boundary_uncertain">false</attribute>
+      <attribute name="hz_asbestos_suspect">false</attribute>
+      <attribute name="hz_mercury_lamp">false</attribute>
+      <attribute name="hz_lead_paint_suspect">false</attribute>
+      <attribute name="hz_treated_timber_suspect">false</attribute>
+      <attribute name="hz_chemical_container">false</attribute>
+      <attribute name="hz_e_waste_battery">false</attribute>
+      <attribute name="hz_contaminated_suspect">false</attribute>
+      <attribute name="hz_other_hazard_suspect">false</attribute>
+      <attribute name="notes"></attribute>
+    </polygon>
+    <polygon label="plastic_rigid" source="manual" occluded="0" points="199.21,199.21;379.89,199.21;379.89,499.62;199.21,499.62" z_order="1" group_id="1">
+      <attribute name="object_type">object</attribute>
+      <attribute name="occlusion">heavy</attribute>
+      <attribute name="truncated">false</attribute>
+      <attribute name="surface_obscured">none</attribute>
+      <attribute name="label_confidence">confident</attribute>
+      <attribute name="boundary_uncertain">false</attribute>
+      <attribute name="hz_asbestos_suspect">false</attribute>
+      <attribute name="hz_mercury_lamp">false</attribute>
+      <attribute name="hz_lead_paint_suspect">false</attribute>
+      <attribute name="hz_treated_timber_suspect">false</attribute>
+      <attribute name="hz_chemical_container">false</attribute>
+      <attribute name="hz_e_waste_battery">false</attribute>
+      <attribute name="hz_contaminated_suspect">false</attribute>
+      <attribute name="hz_other_hazard_suspect">false</attribute>
+      <attribute name="notes"></attribute>
+    </polygon>
+    <polygon label="plastic_rigid" source="manual" occluded="0" points="419.08,199.21;599.76,199.21;599.76,499.62;419.07,499.62" z_order="2" group_id="1">
+      <attribute name="object_type">object</attribute>
+      <attribute name="occlusion">heavy</attribute>
+      <attribute name="truncated">false</attribute>
+      <attribute name="surface_obscured">none</attribute>
+      <attribute name="label_confidence">confident</attribute>
+      <attribute name="boundary_uncertain">false</attribute>
+      <attribute name="hz_asbestos_suspect">false</attribute>
+      <attribute name="hz_mercury_lamp">false</attribute>
+      <attribute name="hz_lead_paint_suspect">false</attribute>
+      <attribute name="hz_treated_timber_suspect">false</attribute>
+      <attribute name="hz_chemical_container">false</attribute>
+      <attribute name="hz_e_waste_battery">false</attribute>
+      <attribute name="hz_contaminated_suspect">false</attribute>
+      <attribute name="hz_other_hazard_suspect">false</attribute>
+      <attribute name="notes"></attribute>
+    </polygon>
+    <tag label="image_level" source="manual">
+      <attribute name="segmentation_status">partial</attribute>
+      <attribute name="not_feasible_reason"></attribute>
+      <attribute name="extra_materials_present">glass</attribute>
+      <attribute name="notes"></attribute>
+    </tag>
+  </image>
+</annotations>

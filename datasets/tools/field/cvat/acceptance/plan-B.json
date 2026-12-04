@@ -1,0 +1,8 @@
+{"fimg-47001a24859b2bea.png": {"shapes": [
+  {"label": "mixed", "pts": [[20, 60], [1200, 60], [1200, 900], [20, 900]], "front": false,
+   "attrs": {"mixed_components": "soil_fines", "dominant_component": "soil_fines"}},
+  {"label": "plastic_rigid", "pts": [[200, 200], [600, 200], [600, 500], [200, 500]], "front": true,
+   "attrs": {"object_type": "object"}},
+  {"label": "unknown", "pts": [[950, 600], [1150, 600], [1150, 800], [950, 800]], "front": true,
+   "attrs": {"reason": "unfamiliar", "hz_other_hazard_suspect": "true", "notes": "round object, cannot identify"}}],
+ "tag": {"segmentation_status": "complete"}}}

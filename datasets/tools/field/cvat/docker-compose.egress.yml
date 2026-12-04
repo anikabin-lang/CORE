@@ -1,0 +1,46 @@
+# CORE egress restriction for CVAT Community v2.84.0 (CVAT_ACCEPTANCE_REPORT.md §5). Use AFTER docker-compose.core.yml:
+#   docker compose --env-file <CORE>\datasets\tools\field\cvat\cvat.env -f docker-compose.yml
+#     -f <CORE>\datasets\tools\field\cvat\docker-compose.core.yml -f <CORE>\datasets\tools\field\cvat\docker-compose.egress.yml up -d
+# Switching to or from this file changes the network definition: run `docker compose ... down` (volumes are kept) first.
+#
+# Measured without this file (2026-12-03): at startup cvat_opa contacted api.github.com:443 and cvat_grafana contacted
+# grafana.com:443 and the GitHub CDN (it downloads the ClickHouse plugin at every container creation).
+# With it:
+#  - the `cvat` network is `internal`: no container on it has a route off the Docker host;
+#  - only traefik also joins `cvat_edge` (needed to publish 127.0.0.1:8080), with its update check and usage
+#    reporting switched off;
+#  - OPA telemetry off; Grafana plugin download, usage reporting and update checks off, anonymous role Viewer
+#    (upstream: Admin). Without the plugin the optional Grafana analytics dashboards have no data source;
+#    annotation is unaffected.
+networks:
+  cvat:
+    internal: true
+  cvat_edge: {}
+
+services:
+  traefik:
+    networks:
+      - cvat
+      - cvat_edge
+    environment:
+      TRAEFIK_GLOBAL_CHECKNEWVERSION: "false"
+      TRAEFIK_GLOBAL_SENDANONYMOUSUSAGE: "false"
+  cvat_opa:
+    command:
+      - run
+      - --server
+      - --addr=:8181
+      - --log-level=error
+      - --disable-telemetry
+      - --set=services.cvat.url=http://cvat-server:8080
+      - --set=bundles.cvat.service=cvat
+      - --set=bundles.cvat.resource=/api/auth/rules
+      - --set=bundles.cvat.polling.min_delay_seconds=5
+      - --set=bundles.cvat.polling.max_delay_seconds=15
+  cvat_grafana:
+    environment:
+      GF_INSTALL_PLUGINS: ""
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer

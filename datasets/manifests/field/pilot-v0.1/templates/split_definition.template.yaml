@@ -1,0 +1,8 @@
+# Field split definition: TEMPLATE. Author BEFORE any model output on field images is seen.
+# Turned into a per-image split file by: python datasets/tools/field/make_split.py
+format: field-split-definition-0.1
+split_id: <field-pilot-v0.1-locked-N>
+unit: <site_id | load_id | capture_session_id>   # site_id whenever >= 3 independent sites exist
+default: locked_eval                             # the initial pilot is evaluation-only
+assignments: {}                                  # optional: {<group id>: dev | excluded}
+rationale: <why these groups; who decided; date>

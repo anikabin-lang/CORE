@@ -1,0 +1,37 @@
+# CORE override for CVAT Community v2.84.0 (ANNOTATION_PLATFORM_DECISION.md, ANNOTATION_WORKFLOW_GUIDE.md §2).
+# Use together with the upstream file of the SAME tag, cloned outside the CORE repository:
+#   cd C:\core-data\tools\cvat\v2.84.0
+#   docker compose --env-file <CORE>\datasets\tools\field\cvat\cvat.env -f docker-compose.yml
+#                  -f <CORE>\datasets\tools\field\cvat\docker-compose.core.yml up -d
+# What it changes:
+#  - traefik publishes ONLY 127.0.0.1:8080 (upstream publishes 8080 and 8090 on all interfaces). `!override`
+#    replaces the upstream list instead of appending to it (Compose >= 2.24).
+#  - the CORE staging directory (EXIF-applied, metadata-stripped copies named by image_id; never the originals)
+#    is mounted read-only as CVAT's connected file share.
+#  - conservative memory limits for a 16 GB laptop (values measured, see ANNOTATION_PLATFORM_DECISION.md §6).
+services:
+  traefik:
+    ports: !override
+      - "127.0.0.1:8080:8080"
+  cvat_server:
+    volumes:
+      - ${CORE_CVAT_SHARE:?set CORE_CVAT_SHARE in cvat.env}:/home/django/share:ro
+  cvat_worker_import:
+    volumes:
+      - ${CORE_CVAT_SHARE:?set CORE_CVAT_SHARE in cvat.env}:/home/django/share:ro
+  cvat_worker_chunks:
+    volumes:
+      - ${CORE_CVAT_SHARE:?set CORE_CVAT_SHARE in cvat.env}:/home/django/share:ro
+  cvat_worker_export:
+    volumes:
+      - ${CORE_CVAT_SHARE:?set CORE_CVAT_SHARE in cvat.env}:/home/django/share:ro
+  cvat_worker_annotation:
+    volumes:
+      - ${CORE_CVAT_SHARE:?set CORE_CVAT_SHARE in cvat.env}:/home/django/share:ro
+  cvat_worker_utils:
+    volumes:
+      - ${CORE_CVAT_SHARE:?set CORE_CVAT_SHARE in cvat.env}:/home/django/share:ro
+  cvat_clickhouse:
+    mem_limit: 1g
+  cvat_grafana:
+    mem_limit: 256m

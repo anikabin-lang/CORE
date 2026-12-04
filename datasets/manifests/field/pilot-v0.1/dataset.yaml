@@ -1,0 +1,28 @@
+id: core-field-pilot
+name: CORE India field-validation pilot
+version: v0.1
+provenance: core
+status: infrastructure-only        # NO images have been collected. Update only when real data exists.
+images_collected: 0
+created: 2026-12-03
+files_root: field/core-pilot/v0.1/original/images   # relative to $CORE_DATA_ROOT; never inside Git
+licence:
+  spdx: NONE                       # not a published dataset; use is governed by per-site permission records
+  basis: per-site permission records (templates/permission_record.template.md), stored in restricted storage
+  commercial_use: unknown          # decided per permission record; unknown until signed records exist
+  note: datasets/README.md §3's rule on commercial_use applies to PUBLIC datasets; field data is governed by each
+        signed permission record (scope items 4-6), checked through permission_status in the manifest
+domain:
+  geography: Delhi-NCR, India (planned)
+  scene: demolition / construction / renovation sites, C&D collection, incoming loads, sorting and storage areas (planned)
+  stage: post-demolition
+annotation:
+  types: [polygon_segmentation, image_level_tags]
+  formats: [field-annotation-0.2]   # 0.1 also valid; schema: annotation.schema.json
+  tool: CVAT Community v2.84.0 (local, 127.0.0.1); docs/03-ai-and-data/ANNOTATION_PLATFORM_DECISION.md
+  guide: docs/03-ai-and-data/ANNOTATION_GUIDE.md (annotation-guide-0.1)
+  taxonomy: candidates-0.1
+purpose: blind evaluation of the frozen model v0.1-e2-s123; NOT for training it
+known_limitations:
+  - pilot of 50-100 images; not representative of Indian C&D waste in general
+  - fewer than 3 independent sites would make site-independent generalisation unassessable

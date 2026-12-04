@@ -1,0 +1,3381 @@
+[
+ {
+  "name": "concrete",
+  "color": "#8c8c8c",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "cementitious_subtype",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "unknown",
+    "values": [
+     "concrete",
+     "mortar_plaster",
+     "fibre_cement",
+     "unknown"
+    ]
+   },
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "masonry_brick",
+  "color": "#b5523b",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "brick_subtype",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "unknown",
+    "values": [
+     "clay_fired",
+     "unknown"
+    ]
+   },
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "masonry_block_other",
+  "color": "#d9a066",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "block_subtype",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "unknown",
+    "values": [
+     "aac",
+     "fly_ash",
+     "cement_block",
+     "unknown"
+    ]
+   },
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "tile_ceramic",
+  "color": "#c9c1a8",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "tile_subtype",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "unknown",
+    "values": [
+     "ceramic",
+     "vitrified",
+     "sanitary",
+     "unknown"
+    ]
+   },
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "natural_stone",
+  "color": "#6f8fa6",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "stone_subtype",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "unknown",
+    "values": [
+     "kota",
+     "granite",
+     "marble",
+     "sandstone",
+     "other",
+     "unknown"
+    ]
+   },
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "soil_fines",
+  "color": "#7a5c3a",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "timber",
+  "color": "#5b4636",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "metal_ferrous",
+  "color": "#4f6d7a",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "metal_nonferrous",
+  "color": "#9aa5b1",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "metal_unspecified",
+  "color": "#707b84",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "plastic_rigid",
+  "color": "#2a9d8f",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "plastic_film",
+  "color": "#94d2bd",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "plastic_unspecified",
+  "color": "#5e548e",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "gypsum_plasterboard",
+  "color": "#e9d8a6",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "insulation",
+  "color": "#ee9b00",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "insulation_subtype",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "unknown",
+    "values": [
+     "foam",
+     "mineral_wool",
+     "unknown"
+    ]
+   },
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "paper_cardboard",
+  "color": "#bb8f5e",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "textile",
+  "color": "#ae2012",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "glass",
+  "color": "#62b6cb",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "glass_subtype",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "unknown",
+    "values": [
+     "flat",
+     "container",
+     "tube_lamp",
+     "unknown"
+    ]
+   },
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "bituminous",
+  "color": "#222222",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "mixed",
+  "color": "#e76f51",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "mixed_components",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   },
+   {
+    "name": "dominant_component",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none_clear",
+    "values": [
+     "none_clear",
+     "concrete",
+     "masonry_brick",
+     "masonry_block_other",
+     "tile_ceramic",
+     "natural_stone",
+     "soil_fines",
+     "timber",
+     "metal_ferrous",
+     "metal_nonferrous",
+     "metal_unspecified",
+     "plastic_rigid",
+     "plastic_film",
+     "plastic_unspecified",
+     "gypsum_plasterboard",
+     "insulation",
+     "paper_cardboard",
+     "textile",
+     "glass",
+     "bituminous"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "unknown",
+  "color": "#f4a261",
+  "type": "polygon",
+  "attributes": [
+   {
+    "name": "reason",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "__undefined__",
+    "values": [
+     "__undefined__",
+     "low_light",
+     "blur",
+     "coated_or_dusty",
+     "too_small",
+     "unfamiliar",
+     "other"
+    ]
+   },
+   {
+    "name": "best_guess",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "concrete",
+     "masonry_brick",
+     "masonry_block_other",
+     "tile_ceramic",
+     "natural_stone",
+     "soil_fines",
+     "timber",
+     "metal_ferrous",
+     "metal_nonferrous",
+     "metal_unspecified",
+     "plastic_rigid",
+     "plastic_film",
+     "plastic_unspecified",
+     "gypsum_plasterboard",
+     "insulation",
+     "paper_cardboard",
+     "textile",
+     "glass",
+     "bituminous"
+    ]
+   },
+   {
+    "name": "object_type",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "region",
+    "values": [
+     "region",
+     "object"
+    ]
+   },
+   {
+    "name": "occlusion",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "none",
+     "partial",
+     "heavy"
+    ]
+   },
+   {
+    "name": "truncated",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "surface_obscured",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "none",
+    "values": [
+     "dust",
+     "mud",
+     "water",
+     "paint",
+     "none"
+    ]
+   },
+   {
+    "name": "label_confidence",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "confident",
+    "values": [
+     "confident",
+     "uncertain"
+    ]
+   },
+   {
+    "name": "boundary_uncertain",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_asbestos_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_mercury_lamp",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_lead_paint_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_treated_timber_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_chemical_container",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_e_waste_battery",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_contaminated_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "hz_other_hazard_suspect",
+    "mutable": false,
+    "input_type": "checkbox",
+    "default_value": "false",
+    "values": [
+     "false"
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ },
+ {
+  "name": "ignore_container",
+  "color": "#3d405b",
+  "type": "polygon",
+  "attributes": []
+ },
+ {
+  "name": "ignore_background",
+  "color": "#264653",
+  "type": "polygon",
+  "attributes": []
+ },
+ {
+  "name": "ignore_unlabelled",
+  "color": "#adb5bd",
+  "type": "polygon",
+  "attributes": []
+ },
+ {
+  "name": "person",
+  "color": "#000000",
+  "type": "polygon",
+  "attributes": []
+ },
+ {
+  "name": "vehicle_plate",
+  "color": "#ff00ff",
+  "type": "polygon",
+  "attributes": []
+ },
+ {
+  "name": "image_level",
+  "color": "#ffffff",
+  "type": "tag",
+  "attributes": [
+   {
+    "name": "segmentation_status",
+    "mutable": false,
+    "input_type": "select",
+    "default_value": "__undefined__",
+    "values": [
+     "__undefined__",
+     "complete",
+     "partial",
+     "not_feasible"
+    ]
+   },
+   {
+    "name": "not_feasible_reason",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   },
+   {
+    "name": "extra_materials_present",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   },
+   {
+    "name": "notes",
+    "mutable": false,
+    "input_type": "text",
+    "default_value": "",
+    "values": [
+     ""
+    ]
+   }
+  ]
+ }
+]

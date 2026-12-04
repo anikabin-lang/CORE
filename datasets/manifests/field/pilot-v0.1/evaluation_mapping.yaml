@@ -1,0 +1,70 @@
+# Field-pilot evaluation mapping: how ground-truth labels (candidates-0.1 + guide privacy labels) are compared
+# with the 9 output classes of model v0.1-e2-s123.
+#
+# PREREGISTERED DRAFT, written 2026-12-03 before any field image exists. It may still be corrected while no field
+# annotation or prediction has been seen. It becomes immutable when the dataset freeze is made (its SHA-256 is part
+# of the freeze). Any later change needs a new version and must be reported as post-hoc.
+#
+# Rules:
+# - A ground-truth label is compared with a model class ONLY when the names are identical (no lossy merges).
+# - brick, AAC / block, tile, stone, glass, non-ferrous metal, ... are NEVER mapped to concrete, plastic or any other
+#   model class. They are out-of-taxonomy rows: the report shows what the model calls them; that is not accuracy.
+# - Hazard flags are never scored. The model has no hazard capability.
+format: field-eval-mapping-0.1
+version: 0.1
+status: preregistered-draft
+written: 2026-12-03
+model:
+  name: core-material-segmentation
+  version: v0.1-e2-s123
+  # The prediction freeze and the scorer refuse any other package (and any prediction JSON reporting another head).
+  head_sha256: 8ecdf94e7ab1f42f84420778bf10cc8a0e8a047be496bf41a8d205b442ec9af5
+  backbone_checkpoint_sha256: ae1e99fcefd534ed978cdeb8326f08030c96e28b7a81ffcbc98a857c84d14be1
+  backbone_revision: ed25f3a31f01632728cabb09d1542f84ab7b0056
+  classes:        # mask value (source id) -> class name, from the package's model.json
+    1: ignore_container
+    2: concrete
+    3: soil_fines
+    4: timber
+    5: plastic_rigid
+    6: plastic_film
+    7: metal_ferrous
+    8: textile
+    10: gypsum_plasterboard
+
+# Ground-truth labels identical to a model class. Per-class IoU / precision / recall.
+supported_material: [concrete, soil_fines, timber, plastic_rigid, plastic_film, metal_ferrous, textile, gypsum_plasterboard]
+supported_non_material: [ignore_container]   # NOTE: CDW-Seg "container" = skip bin; field truck bodies may differ
+
+# Primary concrete row = every `concrete` region whatever its cementitious_subtype (candidates-0.1 defines concrete
+# as "cementitious concrete in any form"). Secondary, descriptive rows split it by subtype
+# (concrete | mortar_plaster | fibre_cement | unknown | unspecified); they are not used for any decision.
+concrete_primary_subtypes: [concrete, mortar_plaster, fibre_cement, unknown, unspecified]
+
+# Not scored per class (ambiguous with a supported class); reported as rows only.
+partially_supported: [metal_unspecified, plastic_unspecified]
+
+# No model class exists. Reported as rows of the rectangular confusion matrix (what the model predicts on them).
+out_of_taxonomy: [masonry_brick, masonry_block_other, tile_ceramic, natural_stone, metal_nonferrous, insulation,
+                  paper_cardboard, glass, bituminous]
+review: [mixed, unknown]
+
+# Scene outside the load. Never scored as material; reported as a row (how much scene is called material).
+scene_non_material: [ignore_background]
+
+# Never scored and never shown as rows.
+excluded: [ignore_unlabelled, person, vehicle_plate, _unannotated]
+
+# Load region used for composition: annotated pixels except excluded, ignore_container and ignore_background.
+composition_excludes: [ignore_container, ignore_background]
+
+metrics:
+  coverage_min_independent_groups: 3      # provisional; a class below this gets counts only, no metric
+  bootstrap:
+    replicates: 10000
+    seed: 20261203
+    unit: site_id if >= 3 sites in locked_eval, else load_id (labelled; site generalisation then NOT assessed)
+  variants:
+    A_supported_region: pixels whose ground truth is a supported class (comparable to CDW-Seg validation)
+    B_full_annotated_region: pixels whose ground truth is any scored row (supported, partially supported,
+      out-of-taxonomy, review, scene); predictions of class c on non-c pixels count against c's precision

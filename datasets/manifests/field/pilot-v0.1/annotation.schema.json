@@ -1,0 +1,120 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://core.invalid/schemas/field-annotation-0.2.schema.json",
+ "title": "CORE field annotation (one revision of one image's annotation)",
+ "description": "Canonical, authoritative annotation format for the CORE India field pilot v0.1. Version field-annotation-0.2 = 0.1 (ANNOTATION_GUIDE.md §8, FIELD_VALIDATION_PROTOCOL.md §9) + per-region z_order layers and tool_source + submission provenance. 0.1 files remain valid. Coordinates: EXIF-oriented pixel frame, origin at the top-left corner of the top-left pixel, x right, y down, pixel (r, c) spans [c, c+1) x [r, r+1); rings are implicitly closed. Rasterisation: pixel-centre sampling, ascending z_order (ANNOTATION_CONVERTER.md §5). Semantic rules that JSON Schema cannot express (subtype only on its class, polygon validity, overlap within a layer, provenance consistency, sensitive text) are enforced by datasets/tools/field/validate.py. One file per revision; revisions are append-only.",
+ "type": "object",
+ "required": ["format", "annotation_id", "revision", "annotation_pass", "image_id", "image_sha256", "coordinate_frame",
+              "image_width", "image_height", "annotator_id", "review_status", "created_at", "guide_version",
+              "taxonomy_version", "tool", "tool_version", "assistance", "image_level", "regions"],
+ "additionalProperties": false,
+ "properties": {
+  "format": {"enum": ["field-annotation-0.1", "field-annotation-0.2"]},
+  "annotation_id": {"type": "string", "minLength": 1, "maxLength": 64},
+  "revision": {"type": "integer", "minimum": 1},
+  "annotation_pass": {"enum": ["primary", "independent", "adjudicated"]},
+  "image_id": {"type": "string", "pattern": "^fimg-[0-9a-f]{16}$"},
+  "image_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+  "coordinate_frame": {"const": "exif_oriented"},
+  "image_width": {"type": "integer", "minimum": 1},
+  "image_height": {"type": "integer", "minimum": 1},
+  "annotator_id": {"type": "string", "pattern": "^ann-[A-Z0-9]{2,12}$"},
+  "reviewer_id": {"type": ["string", "null"], "pattern": "^rev-[A-Z0-9]{2,12}$"},
+  "review_status": {"enum": ["draft", "reviewed", "adjudicated", "rejected"]},
+  "created_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+  "reviewed_at": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+  "guide_version": {"const": "annotation-guide-0.1"},
+  "taxonomy_version": {"const": "candidates-0.1"},
+  "tool": {"type": "string", "minLength": 1},
+  "tool_version": {"type": "string", "minLength": 1},
+  "assistance": {"type": "string", "pattern": "^(none|model:[^@\\s]+@\\S+|sam:\\S+)$"},
+  "notes": {"type": ["string", "null"], "maxLength": 2000},
+  "submission": {
+   "description": "0.2 only: the CVAT export (or other tool submission) this revision was imported from.",
+   "type": "object",
+   "required": ["submission_id", "submitted_at", "export_sha256"],
+   "additionalProperties": false,
+   "properties": {
+    "submission_id": {"type": "string", "pattern": "^sub-[0-9a-f]{16}$"},
+    "submitted_at": {"type": "string"},
+    "export_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "submission_record_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "label_config_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "cvat": {"type": ["object", "null"]}
+   }
+  },
+  "derived_from": {"description": "0.2: submission ids this revision resolves (adjudicated pass: at least one).",
+                   "type": "array", "items": {"type": "string", "pattern": "^sub-[0-9a-f]{16}$"}},
+  "adjudication_id": {"description": "0.2: row id in the reviewer adjudication log (restricted CSV).",
+                      "type": ["string", "null"]},
+  "image_level": {
+   "type": "object",
+   "required": ["segmentation_status"],
+   "additionalProperties": false,
+   "properties": {
+    "segmentation_status": {"enum": ["complete", "partial", "not_feasible"]},
+    "materials_present": {"type": "array", "items": {"$ref": "#/$defs/material_or_review"}, "uniqueItems": true},
+    "not_feasible_reason": {"type": "string"}
+   }
+  },
+  "regions": {"type": "array", "items": {"$ref": "#/$defs/region"}}
+ },
+ "$defs": {
+  "material": {"enum": ["concrete", "masonry_brick", "masonry_block_other", "tile_ceramic", "natural_stone",
+                        "soil_fines", "timber", "metal_ferrous", "metal_nonferrous", "metal_unspecified",
+                        "plastic_rigid", "plastic_film", "plastic_unspecified", "gypsum_plasterboard", "insulation",
+                        "paper_cardboard", "textile", "glass", "bituminous"]},
+  "material_or_review": {"anyOf": [{"$ref": "#/$defs/material"}, {"enum": ["mixed", "unknown"]}]},
+  "label": {"anyOf": [{"$ref": "#/$defs/material_or_review"},
+                      {"enum": ["ignore_container", "ignore_background", "ignore_unlabelled", "person",
+                                "vehicle_plate"]}]},
+  "point": {"type": "array", "prefixItems": [{"type": "number"}, {"type": "number"}], "minItems": 2, "maxItems": 2},
+  "ring": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 3},
+  "polygon": {"type": "object", "required": ["exterior"], "additionalProperties": false,
+              "properties": {"exterior": {"$ref": "#/$defs/ring"},
+                             "holes": {"type": "array", "items": {"$ref": "#/$defs/ring"}}}},
+  "region": {
+   "type": "object",
+   "required": ["region_id", "label", "is_region", "polygons"],
+   "additionalProperties": false,
+   "properties": {
+    "region_id": {"type": "string", "minLength": 1},
+    "label": {"$ref": "#/$defs/label"},
+    "is_region": {"type": "boolean"},
+    "instance_id": {"type": ["string", "null"]},
+    "polygons": {"type": "array", "items": {"$ref": "#/$defs/polygon"}, "minItems": 1},
+    "z_order": {"description": "0.2: drawing layer; higher owns overlapping pixels. Same-layer overlap is an error.",
+                "type": "integer"},
+    "tool_source": {"description": "0.2: CVAT shape source. Non-manual sources require declared assistance; 'file' only in an adjudicated pass.",
+                    "enum": ["manual", "semi-auto", "auto", "file", "consensus"]},
+    "attributes": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "cementitious_subtype": {"enum": ["concrete", "mortar_plaster", "fibre_cement", "unknown"]},
+      "brick_subtype": {"enum": ["clay_fired", "unknown"]},
+      "block_subtype": {"enum": ["aac", "fly_ash", "cement_block", "unknown"]},
+      "tile_subtype": {"enum": ["ceramic", "vitrified", "sanitary", "unknown"]},
+      "stone_subtype": {"enum": ["kota", "granite", "marble", "sandstone", "other", "unknown"]},
+      "insulation_subtype": {"enum": ["foam", "mineral_wool", "unknown"]},
+      "glass_subtype": {"enum": ["flat", "container", "tube_lamp", "unknown"]},
+      "reason": {"enum": ["low_light", "blur", "coated_or_dusty", "too_small", "unfamiliar", "other"]},
+      "best_guess": {"$ref": "#/$defs/material"},
+      "mixed_components": {"type": "array", "items": {"$ref": "#/$defs/material"}, "uniqueItems": true},
+      "dominant_component": {"anyOf": [{"$ref": "#/$defs/material"}, {"const": "none_clear"}]},
+      "notes": {"type": "string", "maxLength": 2000}
+     }
+    },
+    "hazard_flags": {"type": "array", "uniqueItems": true,
+                     "items": {"enum": ["asbestos_suspect", "mercury_lamp", "lead_paint_suspect",
+                                        "treated_timber_suspect", "chemical_container", "e_waste_battery",
+                                        "contaminated_suspect", "other_hazard_suspect"]}},
+    "occlusion": {"enum": ["none", "partial", "heavy"]},
+    "truncated": {"type": "boolean"},
+    "surface_obscured": {"enum": ["dust", "mud", "water", "paint", "none"]},
+    "label_confidence": {"enum": ["confident", "uncertain"]},
+    "boundary_uncertain": {"type": "boolean"}
+   }
+  }
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "format": "cvat-submission-0.1",
+ "annotation_pass": "<primary | independent | adjudicated>",
+ "annotator_id": "<ann-XX pseudonym of the person who drew this CVAT job; for an adjudicated pass, the annotator whose submission was used as the seed>",
+ "review_status": "<draft (annotator submission) | reviewed (reviewer accepted it) | adjudicated (adjudicated pass)>",
+ "reviewer_id": "<rev-XX; null for draft; must differ from annotator_id>",
+ "reviewed_at": "<UTC ISO 8601, e.g. 2027-01-12T09:00:00Z; null for draft>",
+ "assistance": "<none | sam:<version> | model:<name>@<version>; must be declared if any CVAT AI/OpenCV tool was used>",
+ "cvat_task_id": "<integer task id from the CVAT URL /tasks/<id>>",
+ "cvat_job_id": "<integer job id from /tasks/<task>/jobs/<id>; required for job-level exports, which are recommended>",
+ "batch_id": "<staging batch id used with cvat_export.py stage, e.g. b01>",
+ "image_ids": ["<optional: the fimg-... ids assigned to this job; the import then requires exactly these>"],
+ "derived_from": ["<adjudicated pass only: submission ids (sub-...) of the primary and independent submissions it resolves>"],
+ "adjudication_id": "<adjudicated pass only: adjudication_id of the row in reviewer_adjudication.csv; else null>",
+ "notes": "<optional; never names, phone numbers, e-mail addresses, addresses or coordinates>"
+}

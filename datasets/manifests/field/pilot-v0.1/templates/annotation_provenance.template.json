@@ -1,0 +1,60 @@
+{
+ "format": "field-annotation-0.2",
+ "annotation_id": "<stable id of this annotation chain, e.g. a UUID from the annotation tool>",
+ "revision": "<integer >= 1; a correction creates a NEW file with revision + 1, the old file is kept>",
+ "annotation_pass": "<primary | independent | adjudicated>",
+ "image_id": "<fimg-... from the manifest>",
+ "image_sha256": "<checksum_sha256 from the manifest>",
+ "coordinate_frame": "exif_oriented",
+ "image_width": "<oriented_width from the manifest>",
+ "image_height": "<oriented_height from the manifest>",
+ "annotator_id": "<ann-XX pseudonymous id; never a name>",
+ "reviewer_id": "<rev-XX; null while draft; must differ from annotator_id>",
+ "review_status": "<draft | reviewed | adjudicated | rejected>",
+ "created_at": "<UTC ISO 8601>",
+ "reviewed_at": "<UTC ISO 8601 or null>",
+ "guide_version": "annotation-guide-0.1",
+ "taxonomy_version": "candidates-0.1",
+ "tool": "<annotation tool name>",
+ "tool_version": "<tool version>",
+ "assistance": "<none | model:<name>@<version> | sam:<version>>",
+ "notes": "<optional; no personal or site-identifying information>",
+ "submission": {"submission_id": "<sub- + first 16 hex of the export sha256>", "submitted_at": "<UTC, from the export>", "export_sha256": "<sha256 of the CVAT export file>", "submission_record_sha256": "<sha256 of the cvat-submission record>", "label_config_sha256": "<sha256 of cvat/labels.json content>", "cvat": {"export_scope": "<job | task>", "id": "<int>", "task_id": "<int>", "job_id": "<int or null>"}},
+ "derived_from": ["<adjudicated pass: submission ids it resolves; otherwise empty>"],
+ "adjudication_id": "<adjudicated pass: row id in the adjudication log; otherwise null>",
+ "image_level": {
+  "segmentation_status": "<complete | partial | not_feasible>",
+  "materials_present": ["<material or review ids visible anywhere in the image, including ones not segmented>"],
+  "not_feasible_reason": "<optional; e.g. too_dark, too_distant, motion_blur>"
+ },
+ "regions": [
+  {
+   "region_id": "<unique within this file>",
+   "label": "<candidates-0.1 material | mixed | unknown | ignore_container | ignore_background | ignore_unlabelled | person | vehicle_plate>",
+   "is_region": "<true for amorphous regions; false for countable objects>",
+   "instance_id": "<required when is_region is false>",
+   "z_order": "<integer layer (0.2); the higher layer owns overlapping pixels; same-layer overlap is an error>",
+   "tool_source": "<0.2: manual | semi-auto | auto | file | consensus (from CVAT)>",
+   "polygons": [
+    {
+     "exterior": [["<x>", "<y>"], ["<x>", "<y>"], ["<x>", "<y>"]],
+     "holes": [[["<x>", "<y>"], ["<x>", "<y>"], ["<x>", "<y>"]]]
+    }
+   ],
+   "attributes": {
+    "<subtype key for this label, e.g. brick_subtype>": "<value from ANNOTATION_GUIDE §4.1>",
+    "reason": "<unknown only: low_light | blur | coated_or_dusty | too_small | unfamiliar | other>",
+    "mixed_components": ["<mixed only: material ids>"],
+    "dominant_component": "<mixed only: material id or none_clear>",
+    "best_guess": "<unknown only, optional: material id; never ground truth>",
+    "notes": "<optional; no personal or location data>"
+   },
+   "hazard_flags": ["<0..n of: asbestos_suspect, mercury_lamp, lead_paint_suspect, treated_timber_suspect, chemical_container, e_waste_battery, contaminated_suspect, other_hazard_suspect>"],
+   "occlusion": "<none | partial | heavy>",
+   "truncated": "<true | false>",
+   "surface_obscured": "<dust | mud | water | paint | none>",
+   "label_confidence": "<confident | uncertain>  (provisional pilot field)",
+   "boundary_uncertain": "<true | false>  (provisional pilot field)"
+  }
+ ]
+}
