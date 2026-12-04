@@ -1,51 +1,17 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
 
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import {
+  api,
+  DISPOSABLE,
+  NOT_DISPOSABLE,
+  openWorkspace,
+  PHOTOS,
+  run,
+  shot,
+  watch,
+} from "./support";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const PHOTOS = [1, 2, 3].map((n) => path.join(here, "fixtures", `debris-${n}.jpg`));
-const EMAIL = process.env.E2E_EMAIL ?? "";
-const PASSWORD = process.env.E2E_PASSWORD ?? "";
-const run = Date.now().toString(36);
-
-test.skip(
-  process.env.CORE_E2E_DISPOSABLE !== "yes" || !process.env.E2E_BASE_URL || !EMAIL,
-  "Journeys write data: set CORE_E2E_DISPOSABLE=yes, E2E_BASE_URL, E2E_EMAIL and E2E_PASSWORD (see e2e/README.md).",
-);
-
-/** A small API session for seeding records the journeys start from. */
-async function api(request: APIRequestContext) {
-  let csrf = ((await (await request.get("/api/v1/auth/csrf")).json()) as { csrf_token: string })
-    .csrf_token;
-  const login = await request.post("/api/v1/auth/login", {
-    data: { email: EMAIL, password: PASSWORD },
-    headers: { "X-CSRF-Token": csrf },
-  });
-  expect(login.ok()).toBeTruthy();
-  csrf = ((await login.json()) as { csrf_token?: string }).csrf_token ?? csrf;
-  const me = (await (await request.get("/api/v1/auth/me")).json()) as {
-    memberships: { organization_id: string }[];
-  };
-  const org = me.memberships[0]?.organization_id ?? "";
-  const post = async <T>(url: string, data: unknown): Promise<T> => {
-    const r = await request.post(`/api/v1/orgs/${org}${url}`, {
-      data,
-      headers: { "X-CSRF-Token": csrf },
-    });
-    expect(r.ok(), `${url}: ${r.status()} ${await r.text()}`).toBeTruthy();
-    return (await r.json()) as T;
-  };
-  return { org, post };
-}
-
-async function signIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(EMAIL);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("**/orgs/**");
-}
+test.skip(!DISPOSABLE, NOT_DISPOSABLE);
 
 /** Upload the fixture photographs, run the model, and wait for its predictions. */
 async function photographAndRun(page: Page) {
@@ -53,11 +19,18 @@ async function photographAndRun(page: Page) {
   await page.getByRole("button", { name: /Add photos/ }).click();
   await (await chooser).setFiles(PHOTOS);
   await expect(page.getByText("debris-3.jpg").first()).toBeVisible();
-  await expect(page.getByText(/ready/i).nth(2)).toBeVisible({ timeout: 60_000 });
+  // every photograph uploaded, verified and processed: its thumbnail opens the viewer
+  for (const n of [1, 2, 3]) {
+    await expect(page.getByRole("button", { name: `Open debris-${n}.jpg` })).toBeVisible({
+      timeout: 60_000,
+    });
+  }
   await page.getByRole("button", { name: "Start model run" }).click();
   await expect(page.getByText(/^succeeded$/i).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("3 of 3 succeeded")).toBeVisible();
   // Simulated output is always marked.
   await expect(page.getByText("MOCK DATA").first()).toBeVisible();
+  await shot(page, `journey-model-run-${new URL(page.url()).pathname.split("/").pop()}`, true);
 }
 
 /** Open photographs until one has a prediction, then accept it. */
@@ -66,12 +39,13 @@ async function acceptAPrediction(page: Page) {
   for (let i = 0; i < (await thumbs.count()); i++) {
     await thumbs.nth(i).click();
     const accept = page.getByRole("button", { name: /^Accept/ });
-    if (
-      await accept
-        .first()
-        .isVisible({ timeout: 3_000 })
-        .catch(() => false)
-    ) {
+    // isVisible() does not wait: wait for the predictions to load, or move on
+    const found = await accept
+      .first()
+      .waitFor({ state: "visible", timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (found) {
       await accept.first().click();
       await expect(
         page.locator("text=/accepted by a reviewer/i >> visible=true").first(),
@@ -83,6 +57,7 @@ async function acceptAPrediction(page: Page) {
 }
 
 test("pre-demolition: survey → inspection → review → inventory", async ({ page, request }) => {
+  const w = watch(page);
   const { org, post } = await api(request);
   const site = await post<{ id: string }>("/sites", {
     name: `E2E site ${run}`,
@@ -97,14 +72,10 @@ test("pre-demolition: survey → inspection → review → inventory", async ({ 
   });
   const survey = await post<{ id: string }>(`/buildings/${building.id}/surveys`, {});
 
-  await signIn(page);
+  await openWorkspace(page);
   await page.goto(`/orgs/${org}/surveys/${survey.id}`);
   await page.getByRole("button", { name: "New inspection" }).click();
-  await page
-    .getByRole("button", { name: /Create inspection|Save|Add/ })
-    .first()
-    .click();
-  await page.getByRole("table").getByRole("link").first().click();
+  await page.getByRole("button", { name: "Create inspection", exact: true }).click();
   await page.waitForURL("**/inspections/**");
 
   await photographAndRun(page);
@@ -138,9 +109,12 @@ test("pre-demolition: survey → inspection → review → inventory", async ({ 
       .getByText(/^confirmed$/i)
       .first(),
   ).toBeVisible();
+  await shot(page, "journey-pre-inventory-item-confirmed", true);
+  w.expectClean();
 });
 
 test("post-demolition: load → inspection → review → accepted", async ({ page, request }) => {
+  const w = watch(page);
   const { org, post } = await api(request);
   const facility = await post<{ id: string }>("/sites", {
     name: `E2E facility ${run}`,
@@ -158,15 +132,11 @@ test("post-demolition: load → inspection → review → accepted", async ({ pa
     },
   });
 
-  await signIn(page);
+  await openWorkspace(page);
   await page.goto(`/orgs/${org}/loads/${load.id}`);
   await expect(page.getByText("Measured weights", { exact: false }).first()).toBeVisible();
   await page.getByRole("button", { name: "New inspection" }).click();
-  await page
-    .getByRole("button", { name: /Create inspection|Save|Add/ })
-    .first()
-    .click();
-  await page.getByRole("table").getByRole("link").last().click();
+  await page.getByRole("button", { name: "Create inspection", exact: true }).click();
   await page.waitForURL("**/inspections/**");
 
   await photographAndRun(page);
@@ -180,4 +150,6 @@ test("post-demolition: load → inspection → review → accepted", async ({ pa
       .getByText(/^accepted$/i)
       .first(),
   ).toBeVisible();
+  await shot(page, "journey-post-load-accepted", true);
+  w.expectClean();
 });

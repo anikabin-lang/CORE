@@ -19,4 +19,14 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
   },
+  projects: [
+    // signs in once and saves the sessions (auth.setup.ts)
+    { name: "setup", testMatch: /auth\.setup\.ts/ },
+    {
+      name: "chrome",
+      testMatch: /\.spec\.ts/,
+      dependencies: ["setup"],
+      use: { storageState: "test-results/.auth/admin.json" },
+    },
+  ],
 });
