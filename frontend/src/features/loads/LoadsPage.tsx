@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 
 import type { Load } from "../../api/types";
-import { Badge } from "../../components/Badge";
+import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { SelectField, TextAreaField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
@@ -61,7 +61,7 @@ export function LoadsTable({ query }: { query: LoadPages }) {
         { header: "Received", cell: (l) => dateTime(l.received_at) },
         { header: "Declared origin", cell: (l) => label(l.origin.kind) },
         { header: "Declared material", cell: (l) => l.origin.declared_material ?? "—" },
-        { header: "Status", cell: (l) => <Badge>{label(l.status)}</Badge> },
+        { header: "Status", cell: (l) => <StatusBadge status={l.status} /> },
       ]}
     />
   );
@@ -339,6 +339,8 @@ export function LoadsPage() {
       <Breadcrumbs items={[{ label: "Incoming loads" }]} />
       <PageHeader
         title="Incoming loads"
+        eyebrow="Post-demolition workflow"
+        description="Each load arrives with a declared origin, is weighed at the weighbridge, inspected with photographs and then accepted or rejected."
         actions={
           canWrite && !creating ? <Button onClick={() => setCreating(true)}>New load</Button> : null
         }

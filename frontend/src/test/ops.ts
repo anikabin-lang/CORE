@@ -309,7 +309,14 @@ export class OpsBackend {
           this.gate(request, org(params)) ??
           this.page(
             request,
-            this.store(org(params)).loads.map((l) => this.loadOut(org(params), l)),
+            this.store(org(params))
+              .loads.map((l) => this.loadOut(org(params), l))
+              .filter((l) => {
+                const kind = this.q(request, "origin_kind");
+                return (
+                  !kind || (l["origin"] as Record<string, unknown> | undefined)?.["kind"] === kind
+                );
+              }),
             { site_id: this.q(request, "site_id"), status: this.q(request, "status") },
           ),
       ),

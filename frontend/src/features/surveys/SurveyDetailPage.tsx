@@ -7,6 +7,7 @@ import { date, dateTime } from "../common/format";
 import { StatusActions } from "../common/StatusActions";
 import { Breadcrumbs, Facts, Loaded, PageHeader, Section } from "../common/ui";
 import { InspectionsSection } from "../inspections/InspectionsSection";
+import { SurveyInventorySection } from "../inventory/SurveyInventorySection";
 import { useOrg } from "../organizations/OrgContext";
 import { useBuilding, useProject } from "../projects/queries";
 
@@ -65,6 +66,7 @@ export function SurveyDetailPage() {
             accepts={SURVEY_ACCEPTS_INSPECTIONS.includes(s.status)}
             stateLabel={label(s.status)}
           />
+          <SurveyInventorySection survey={s} />
         </>
       )}
     </Loaded>

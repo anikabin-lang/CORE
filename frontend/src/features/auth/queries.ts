@@ -39,6 +39,38 @@ export function useLogin() {
   });
 }
 
+export interface AcceptInvitationInput {
+  token: string;
+  /** Required when the invited account has no password yet (min. 12 characters); ignored otherwise. */
+  password?: string | null;
+  display_name?: string | null;
+}
+
+/**
+ * Accept an invitation. Success starts a new session for the invited account, which may
+ * not be the account that was signed in, so every cached query is dropped first.
+ */
+export function useAcceptInvitation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AcceptInvitationInput) =>
+      unwrap(api.POST("/api/v1/auth/invitations/accept", { body })),
+    onSuccess: ({ csrf_token, user, memberships }) => {
+      client.clear();
+      setCsrfToken(csrf_token); // in memory only
+      client.setQueryData(meKey, { user, memberships });
+    },
+    onError: (error) => {
+      // A 401 here (invitation_requires_login) is not an ended session, but the client's
+      // global 401 handler treats it as one: undo that and ask the server who is signed in.
+      if (error instanceof ApiError && error.status === 401) {
+        client.removeQueries({ queryKey: expiredKey });
+        void client.invalidateQueries({ queryKey: meKey });
+      }
+    },
+  });
+}
+
 export function useLogout() {
   const client = useQueryClient();
   return useMutation({

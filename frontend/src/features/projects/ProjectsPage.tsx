@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { z } from "zod";
 
 import type { Project } from "../../api/types";
-import { Badge } from "../../components/Badge";
+import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { SelectField, TextAreaField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
@@ -16,6 +16,7 @@ import { can } from "../../lib/permissions";
 import { blank, date } from "../common/format";
 import {
   applyServerError,
+  Filters,
   Breadcrumbs,
   FormCard,
   FormError,
@@ -46,7 +47,7 @@ export function ProjectsTable({ query }: { query: ProjectPages }) {
           cell: (p) => <Link to={`/orgs/${orgId}/projects/${p.id}`}>{p.name}</Link>,
         },
         { header: "Reference", cell: (p) => p.reference ?? "—" },
-        { header: "Status", cell: (p) => <Badge>{label(p.status)}</Badge> },
+        { header: "Status", cell: (p) => <StatusBadge status={p.status} /> },
         { header: "Start", cell: (p) => (p.start_date ? date(p.start_date) : "—") },
       ]}
     />
@@ -182,6 +183,8 @@ export function ProjectsPage() {
       <Breadcrumbs items={[{ label: "Projects" }]} />
       <PageHeader
         title="Projects"
+        eyebrow="Records"
+        description="A project groups the buildings on a site. Pre-demolition surveys and their component inventory belong to each building."
         actions={
           canWrite && !creating ? (
             <Button onClick={() => setCreating(true)}>New project</Button>
@@ -191,18 +194,20 @@ export function ProjectsPage() {
       {creating ? (
         <NewProjectForm defaultSite={siteId ?? ""} onDone={() => setCreating(false)} />
       ) : null}
-      <SelectField
-        label="Status"
-        value={status ?? ""}
-        onChange={(e) => setFilter("status", e.target.value)}
-      >
-        <option value="">All statuses</option>
-        {STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {label(s)}
-          </option>
-        ))}
-      </SelectField>
+      <Filters>
+        <SelectField
+          label="Status"
+          value={status ?? ""}
+          onChange={(e) => setFilter("status", e.target.value)}
+        >
+          <option value="">All statuses</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {label(s)}
+            </option>
+          ))}
+        </SelectField>
+      </Filters>
       {siteId ? (
         <p>
           Showing one site’s projects. <Link to="?">Show all projects</Link>

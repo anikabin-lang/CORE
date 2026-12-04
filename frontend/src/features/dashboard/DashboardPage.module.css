@@ -1,0 +1,565 @@
+/* The dashboard in Corbel's style (D-041): a rising title and a mint date chip, a toolbar,
+   four pastel tiles, then glass panes on a 12-column board. Cards land in reading order,
+   fast in and long to settle. */
+.page {
+  --expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --calm: cubic-bezier(0.22, 1, 0.36, 1);
+  display: grid;
+  gap: 1rem;
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.985);
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ---------- head ---------- */
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem clamp(20px, 2.4vw, 36px);
+  min-height: 3rem;
+  margin-bottom: 0.25rem;
+}
+.today {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.125rem;
+  margin: 0 0 0 auto;
+  padding: 0 0.8rem 0 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--cb-mint);
+  color: #14202a;
+  font-size: 0.844rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+:global(:root[data-palette="mono"]) .today {
+  box-shadow: inset 0 0 0 1px var(--cb-line);
+}
+:global(:root[data-palette="mono"][data-theme="dark"]) .today {
+  background: var(--cb-glass-2);
+  color: var(--cb-text);
+}
+.pulse {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pulse::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  opacity: 0;
+  animation: ping 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+@keyframes ping {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  80%,
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 1.5rem;
+  animation: rise-in 0.6s var(--calm) 0.15s both;
+}
+.signedIn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  flex: 1 1 26rem;
+  max-width: 44rem;
+  margin: 0;
+  color: var(--cb-faint);
+  font-size: 0.78rem;
+}
+.signedIn svg {
+  flex: none;
+  margin-top: 0.1rem;
+}
+.signedIn strong {
+  color: var(--cb-text);
+  font-weight: 600;
+}
+
+/* ---------- quick actions: Corbel's buttons ---------- */
+.quick {
+  min-width: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--cb-glass-2);
+  box-shadow: inset 0 0 0 1px var(--cb-line-2);
+  color: var(--cb-text);
+  font-size: 0.844rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.action:hover {
+  background: var(--cb-glass-3);
+  color: var(--cb-text);
+}
+.actionInk {
+  background: var(--cb-pill);
+  box-shadow: none;
+  color: var(--cb-on-pill);
+}
+.actionInk:hover {
+  background: color-mix(in srgb, var(--cb-pill) 84%, var(--cb-primary));
+  color: var(--cb-on-pill);
+}
+.readOnly {
+  margin: 0;
+  color: var(--cb-muted);
+  font-size: 0.844rem;
+}
+
+/* ---------- tiles: solid colour; a tile re-points the tokens its contents read ---------- */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+.tile {
+  --cb-text: #14202a;
+  --cb-muted: rgba(20, 32, 42, 0.76);
+  --cb-faint: rgba(20, 32, 42, 0.7);
+  --cb-well: rgba(20, 32, 42, 0.08);
+  --cb-line: rgba(20, 32, 42, 0.12);
+  --cb-line-2: rgba(20, 32, 42, 0.2);
+  --cb-surface: rgba(255, 255, 255, 0.7);
+  --cb-primary: #14202a;
+  --cb-c1: #14202a;
+  --cb-c2: rgba(20, 32, 42, 0.32);
+  --cb-c3: #14202a;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1.125rem 1.25rem 1rem;
+  border-radius: 22px;
+  color: var(--cb-text);
+  animation: tile-in 0.6s var(--calm) both;
+  transition: transform 0.45s var(--calm);
+}
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.tile:hover {
+  transform: translateY(-3px);
+}
+.tile :focus-visible {
+  outline-color: var(--cb-text);
+}
+.sky {
+  background: var(--cb-sky);
+}
+.mint {
+  background: var(--cb-mint);
+}
+.lemon {
+  background: var(--cb-lemon);
+}
+.coral {
+  background: var(--cb-coral);
+}
+/* in mono light the first tile is black, so its contents turn light */
+:global(:root[data-palette="mono"]:not([data-theme="dark"])) .sky {
+  --cb-text: #f3f7f8;
+  --cb-muted: rgba(243, 247, 248, 0.78);
+  --cb-faint: rgba(243, 247, 248, 0.7);
+  --cb-well: rgba(255, 255, 255, 0.12);
+  --cb-line: rgba(255, 255, 255, 0.14);
+  --cb-line-2: rgba(255, 255, 255, 0.24);
+  --cb-surface: #121212;
+  --cb-primary: #f3f7f8;
+  --cb-c1: #ffffff;
+  --cb-c2: #8e8e89;
+  --cb-c3: #ffffff;
+}
+.tileTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  color: var(--cb-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.info {
+  flex: none;
+  color: var(--cb-faint);
+}
+.tileBody {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.tileFigures {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.tileValue {
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.tileSub {
+  margin: 0;
+  color: var(--cb-faint);
+  font-size: 0.78rem;
+}
+.tileMini {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: flex-end;
+  width: 84px;
+  height: 44px;
+}
+.tileMore {
+  padding-top: 0.625rem;
+  border-top: 1px dashed var(--cb-line-2);
+  color: var(--cb-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--cb-line-2);
+  text-underline-offset: 3px;
+}
+.tileMore:hover {
+  color: var(--cb-text);
+  text-decoration-color: currentColor;
+}
+
+/* ---------- the board ---------- */
+.board {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1rem;
+}
+.pane {
+  position: relative;
+  min-width: 0;
+  padding: 1.25rem;
+  border-radius: 22px;
+  background: var(--cb-glass);
+  box-shadow:
+    inset 0 0 0 1px var(--cb-rim),
+    var(--cb-shadow);
+  animation: land 0.9s var(--expo) both;
+}
+.span4 {
+  grid-column: span 4;
+  animation-delay: 0.12s;
+}
+.span8 {
+  grid-column: span 8;
+  animation-delay: 0.19s;
+}
+.span7 {
+  grid-column: span 7;
+  animation-delay: 0.26s;
+}
+.span5 {
+  grid-column: span 5;
+  animation-delay: 0.33s;
+}
+.paneHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  min-height: 2rem;
+  margin-bottom: 0.875rem;
+}
+.paneHead h2 {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+.paneNote {
+  color: var(--cb-faint);
+  font-size: 0.78rem;
+}
+
+/* the ocean card: a deep panel with light ink, Corbel's "Sales performance" slot */
+.callout {
+  --cb-text: #f3f7f8;
+  --cb-muted: rgba(243, 247, 248, 0.78);
+  --cb-faint: rgba(243, 247, 248, 0.7);
+  --cb-well: rgba(255, 255, 255, 0.12);
+  --cb-line: rgba(255, 255, 255, 0.14);
+  --cb-line-2: rgba(255, 255, 255, 0.24);
+  --cb-surface: var(--cb-ocean);
+  --cb-primary: #f3f7f8;
+  --cb-c1: var(--cb-oc-1);
+  --cb-c2: var(--cb-oc-2);
+  --cb-c4: var(--cb-oc-3);
+  --cb-rim: rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  color: var(--cb-text);
+  background: var(--cb-ocean);
+  box-shadow: var(--cb-shadow);
+}
+.callout :focus-visible {
+  outline-color: var(--cb-text);
+}
+.calloutNote {
+  margin: 1rem 0 0;
+  color: var(--cb-muted);
+  font-size: 0.78rem;
+}
+.calloutLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 0.875rem;
+  color: var(--cb-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--cb-line-2);
+  text-underline-offset: 3px;
+}
+.calloutLink:hover {
+  color: var(--cb-text);
+  text-decoration-color: currentColor;
+}
+.quiet {
+  margin: 0;
+  color: var(--cb-muted);
+  font-size: 0.844rem;
+}
+
+/* ---------- lists ---------- */
+.lists {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.listsTitle {
+  margin: 0.5rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  gap: 1rem;
+}
+.panel,
+.runs {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 22px;
+  background: var(--cb-glass);
+  box-shadow:
+    inset 0 0 0 1px var(--cb-rim),
+    var(--cb-shadow);
+  overflow: hidden;
+}
+.runs {
+  padding: 1.25rem;
+  margin-top: 1rem;
+}
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--cb-line);
+}
+.panelHead h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+.viewAll {
+  display: inline-flex;
+  align-items: center;
+  height: 2.125rem;
+  padding: 0 0.8rem;
+  border-radius: var(--radius-pill);
+  background: var(--cb-glass-2);
+  box-shadow: inset 0 0 0 1px var(--cb-line-2);
+  color: var(--cb-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.viewAll:hover {
+  background: var(--cb-glass-3);
+  color: var(--cb-text);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.list li + li {
+  border-top: 1px solid var(--cb-line);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.45rem 1.25rem;
+  transition: background-color 0.15s;
+}
+.row:hover {
+  background: var(--cb-surface-2);
+}
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.rowMain a {
+  color: var(--cb-text);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.rowMain a:hover {
+  color: var(--cb-primary-ink);
+}
+.meta {
+  color: var(--cb-faint);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.rowStatus {
+  flex: none;
+}
+.count,
+.empty {
+  margin: 0;
+  padding: 0.85rem 1.25rem;
+  color: var(--cb-muted);
+  font-size: 0.844rem;
+}
+.count {
+  margin-top: auto;
+  border-top: 1px solid var(--cb-line);
+  color: var(--cb-faint);
+  font-size: 0.75rem;
+}
+.panel > [role="status"],
+.panel > [role="alert"] {
+  margin: var(--space-3) 1.25rem;
+}
+
+/* the board narrows the way Corbel's does: one column of panes, the gauge beside its note */
+@media (max-width: 80rem) {
+  .span4,
+  .span8,
+  .span7,
+  .span5 {
+    grid-column: span 12;
+  }
+  .span4 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 1.5rem;
+  }
+  .span4 > header,
+  .span4 > .calloutLink {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 64rem) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 40rem) {
+  .tiles {
+    gap: 0.625rem;
+  }
+  .tile {
+    gap: 0.5rem;
+    padding: 0.875rem;
+  }
+  .tileValue {
+    font-size: 1.375rem;
+  }
+  .tileMini {
+    display: none;
+  }
+  .span4 {
+    display: flex;
+  }
+  .pane {
+    padding: 1rem;
+  }
+  .actions {
+    justify-content: flex-start;
+  }
+  .today {
+    margin-left: 0;
+  }
+}

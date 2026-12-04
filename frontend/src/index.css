@@ -1,35 +1,99 @@
+/*
+ * CORE design tokens. The workspace wears the landing page's night: graphite ground, warm
+ * ink, one safety-amber accent for focus and "needs attention", steel and timber as quiet
+ * secondary hues. Surfaces are glass panes with soft, generous corners (D-040). Status
+ * colours carry meaning only (never decoration).
+ */
 :root {
+  color-scheme: dark;
+  /* spacing (4px grid) */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
-  --radius: 0.5rem;
-  --colour-bg: #f6f7f5;
-  --colour-surface: #ffffff;
-  --colour-border: #d5d9d2;
-  --colour-text: #1d2420;
-  --colour-muted: #5a645d;
-  --colour-primary: #1f5c3d;
-  --colour-primary-text: #ffffff;
-  --colour-danger: #a12622;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --radius: 12px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --tap: 2.75rem;
+  --sidebar-width: 16.5rem;
+  --content-max: 88rem;
+
+  /* palette */
+  --graphite-950: #0e1012;
+  --graphite-900: #15181b;
+  --graphite-800: #1d2125;
+  --graphite-700: #2a2f34;
+  --graphite-500: #5d6368;
+  --graphite-400: #8f8c85;
+  --concrete-50: #f7f6f3;
+  --concrete-100: #f2efe8;
+  --concrete-200: #e3e0d9;
+  --concrete-300: #c9c5bb;
+  --steel-600: #3c5a70;
+  --steel-300: #9dbbd1;
+  --timber-600: #8a5a2b;
+  --timber-300: #d9b08a;
+  --amber-500: #d99a2b;
+  --amber-300: #ecc27a;
+  --amber-700: #9a6208;
+
+  /* semantic (dark) */
+  --colour-bg: var(--graphite-950);
+  --colour-surface: #171a1d;
+  --colour-surface-2: #1c2024;
+  --colour-glass: rgba(242, 239, 232, 0.045);
+  --colour-glass-2: rgba(242, 239, 232, 0.075);
+  --colour-glass-3: rgba(242, 239, 232, 0.12);
+  --colour-rim: rgba(242, 239, 232, 0.08);
+  --colour-well: rgba(242, 239, 232, 0.06);
+  --colour-border: rgba(242, 239, 232, 0.1);
+  --colour-border-strong: rgba(242, 239, 232, 0.2);
+  --colour-text: #f2efe8;
+  --colour-muted: #c2beb4;
+  --colour-faint: #9a978f;
+  --colour-primary: #f2efe8;
+  --colour-primary-text: #0e1012;
+  --colour-link: var(--amber-300);
+  --colour-accent: var(--amber-500);
+  --colour-danger: #f2937c;
+  --colour-danger-bg: rgba(242, 147, 124, 0.13);
+  --colour-success: #7fd0a8;
+  --colour-success-bg: rgba(127, 208, 168, 0.13);
+  --colour-warning: #e8bd62;
+  --colour-warning-bg: rgba(232, 189, 98, 0.14);
+  --colour-info: var(--steel-300);
+  --colour-info-bg: rgba(157, 187, 209, 0.13);
   --colour-mock-bg: #ffe9a6;
   --colour-mock-text: #5c4500;
-  --colour-focus: #1a5fd0;
-  --sidebar-width: 15rem;
-  --tap: 2.75rem;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
+  --colour-focus: var(--amber-300);
+
+  /* type */
+  --font-sans:
+    "Inter var", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     sans-serif;
+  --font-display: "CORE Display", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-mono: "CORE Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-xs: 0.72rem;
+  --text-sm: 0.84rem;
+  --text-md: 0.95rem;
+  --text-lg: 1.1rem;
+  --shadow-1: inset 0 1px 0 rgba(242, 239, 232, 0.05), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 24px 60px -18px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(242, 239, 232, 0.08);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  font-family: var(--font-sans);
+  font-size: 100%;
   line-height: 1.5;
   color: var(--colour-text);
   background: var(--colour-bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 * {
@@ -38,22 +102,64 @@
 
 body {
   margin: 0;
+  font-size: var(--text-md);
 }
 
 h1,
 h2,
 h3 {
-  line-height: 1.25;
+  line-height: 1.2;
   margin: 0 0 var(--space-3);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.9rem, 2.6vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: 1.05rem;
+}
+h3 {
+  font-size: 0.95rem;
 }
 
 a {
-  color: var(--colour-primary);
+  color: var(--colour-link);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+a:hover {
+  color: var(--colour-text);
 }
 
 :focus-visible {
   outline: 3px solid var(--colour-focus);
   outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(217, 154, 43, 0.45);
+  color: #fff;
+}
+
+code,
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .visually-hidden {

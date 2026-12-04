@@ -52,7 +52,7 @@ export function SiteDetailPage() {
           <Breadcrumbs
             items={[{ label: "Sites", to: `/orgs/${orgId}/sites` }, { label: s.name }]}
           />
-          <PageHeader title={s.name} badges={<Badge>{label(s.kind)}</Badge>} />
+          <PageHeader title={s.name} eyebrow="Site" badges={<Badge>{label(s.kind)}</Badge>} />
           <Facts
             rows={[
               ["Address", s.address],

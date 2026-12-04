@@ -20,6 +20,7 @@ import { useLoad } from "../loads/queries";
 import { MediaSection } from "../media/MediaSection";
 import { useOrg } from "../organizations/OrgContext";
 import { useBuilding, useProject } from "../projects/queries";
+import { ReviewWorkspace } from "../review/ReviewWorkspace";
 import { useSurvey } from "../surveys/queries";
 
 import { useInspection, useSetInspectionStatus } from "./queries";
@@ -114,6 +115,7 @@ export function InspectionDetailPage() {
     inspection.data?.load_id ?? null,
   );
   const canWrite = can(membership.role, "inspection.write");
+  const [openMediaId, setOpenMediaId] = useState<string | null>(null);
 
   return (
     <Loaded query={inspection}>
@@ -160,7 +162,10 @@ export function InspectionDetailPage() {
             closedReason={
               i.status === "open" ? null : `A ${i.status} inspection accepts no new media.`
             }
+            onOpen={(m) => setOpenMediaId(m.id)}
+            selectedId={openMediaId}
           />
+          <ReviewWorkspace inspection={i} openMediaId={openMediaId} onOpenMedia={setOpenMediaId} />
         </>
       )}
     </Loaded>

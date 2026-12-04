@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router";
 import { z } from "zod";
 
-import { Badge } from "../../components/Badge";
+import { Badge, StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { TextAreaField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
@@ -114,6 +114,7 @@ export function BuildingDetailPage() {
           />
           <PageHeader
             title={b.name}
+            eyebrow="Building"
             badges={b.use_type ? <Badge>{label(b.use_type)}</Badge> : null}
           />
           <Facts
@@ -154,7 +155,7 @@ export function BuildingDetailPage() {
                   ),
                 },
                 { header: "Surveyor", cell: (s) => s.surveyor_name ?? "—" },
-                { header: "Status", cell: (s) => <Badge>{label(s.status)}</Badge> },
+                { header: "Status", cell: (s) => <StatusBadge status={s.status} /> },
               ]}
             />
           </Section>
