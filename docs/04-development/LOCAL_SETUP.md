@@ -150,14 +150,16 @@ To sign in locally, create an organisation and its first admin with `uv run pyth
 
 Later Phase 1.1 tasks add the seed and the frontend (`pnpm install`, `pnpm gen:api`, `pnpm dev` on http://localhost:5173 proxying `/api` → `:8000`, Task 10).
 
-## 6. Connecting to a real inference service (optional, Phase 2)
+## 6. Connecting to the local inference service (optional)
 
 ```bash
-INFERENCE_ADAPTER=http
-INFERENCE_URL=http://localhost:8100
+INFERENCE_ADAPTER=http                 # for the API and the worker; the default is the labelled mock
+INFERENCE_URL=http://127.0.0.1:8100
 ```
 
-The inference container must be on the Compose network, and it receives URLs signed for `S3_INTERNAL_ENDPOINT_URL` (`http://s3:8333`). See `TROUBLESHOOTING.md` → *Inference service can't fetch media*.
+The service runs on the host (`python -m serving` from `ml/`) and fetches media through URLs signed for `S3_ENDPOINT_URL`. It needs the model package outside Git. Full steps: [`INFERENCE_SERVICE.md`](../03-ai-and-data/INFERENCE_SERVICE.md). Run `alembic upgrade head` first (migration `0008`). An inference container on the Compose network is not built yet.
+
+**Windows:** set `POSTGRES_HOST=127.0.0.1` and use `127.0.0.1` in the `S3_*_URL` values of `infrastructure/.env`; `localhost` waited about 2 s per connection on the tested machine.
 
 ## 7. Windows (Anika): running the Task 01 checks
 

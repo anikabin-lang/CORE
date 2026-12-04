@@ -36,6 +36,7 @@ Final application architecture: inspection-centred data model; job, execution, c
 Tasks 10–11 may be split into a Phase 1.2 if 1.1 grows too large.
 
 ## Phase 2 — Real inference and review MVP
+> **Partly built locally (2026-12-05, D-046 Proposed):** a research-baseline segmentation model for incoming loads behind contract `1.0-draft.2`. Not frozen at `1.0`, not field-validated, no component model.
 - Real inference service connected through the agreed contract (freeze `1.0`).
 - Review queue, correction editing for labels and boxes.
 - Load composition tables, predicted vs reviewed.

@@ -169,6 +169,8 @@ POST /api/v1/orgs/{org_id}/predictions/{id}/reviews
 
 ## 4. Inference contract (shared): `contracts/inference/v1`
 
+> **Update 2026-12-05 (D-046, Proposed):** schemas, a taxonomy and a first local service now exist in `contracts/inference/v1` as `1.0-draft.2` (optional region confidence, `png_base64` masks). Where they differ from the sketches below, the schema files describe what runs. D-020 and D-021 remain open.
+>
 > **Status: draft, pending Anika's agreement.** Accepted decision D-004 (the application uses only normalised types defined in `contracts/inference/v1`) is unchanged. How to mark the draft is open (D-021): keep `v1/` with `contract_version: "1.0-draft.N"` (recommended), or introduce `v0/` and amend D-004. No schemas or taxonomies exist yet. The application-side proposals for the items below are recorded here so the mock adapter can implement them. They become the contract only once Anika agrees.
 
 | Topic | Application proposal (pending) |

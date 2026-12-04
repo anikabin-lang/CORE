@@ -25,6 +25,13 @@
 
 - **Phase 1.1 Task 11 (operational workflows and media upload UI):** responsive, organisation-scoped screens for sites, projects, buildings, surveys, incoming loads (declared origin and measured weighbridge records shown apart, corrections as new records), and inspections under a survey or a load (complete, void, media). Controls follow the backend's role matrix and state machines (a hint only; `403`/`409` are shown). Direct-to-storage uploads: single and multipart presigned, per-file progress, completion with SHA-256, abort, retry, and URL refresh by replaying the same `Idempotency-Key` and body. 74 frontend tests. No backend change.
 
+## Local AI integration (2026-12-05, committed locally, not pushed)
+
+- Incoming-load photographs can be segmented by a real local model: package `core-seg-e2-seed123-repro` `v1.0`, service `ml/serving/`, contract `1.0-draft.2`, backend `http` adapter, migration `0008`, results screen (D-046, **Proposed**). The mock remains the default.
+- Verified locally end to end in a browser. See [`docs/03-ai-and-data/INFERENCE_SERVICE.md`](docs/03-ai-and-data/INFERENCE_SERVICE.md).
+- **Research baseline only:** not production or field validated, not tested on the sealed test set; rigid plastic and textile are weak. Pre-demolition component detection has no real model.
+- For Anika to review: the changes under `backend/`, `database/`, `frontend/` and D-046.
+
 ## Pending Anika
 
 - **Windows/AMD64 native run** of `check-local-env.sh` ([`docs/04-development/LOCAL_SETUP.md`](docs/04-development/LOCAL_SETUP.md) §7).
