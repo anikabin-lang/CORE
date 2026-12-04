@@ -22,6 +22,8 @@ import {
   type Review,
 } from "./queries";
 import styles from "./review.module.css";
+import { SegmentationSummary } from "./SegmentationSummary";
+import { classOf } from "./taxonomy";
 
 const TYPING = new Set(["INPUT", "SELECT", "TEXTAREA"]);
 
@@ -103,6 +105,7 @@ export function PhotoViewer({
   const predictions = usePhotoPredictions(orgId, run, media.id);
   const reviews = useMediaReviews(orgId, media.id);
   const [showOverlay, setShowOverlay] = useState(true);
+  const [maskOpacity, setMaskOpacity] = useState(0.5);
   const [draft, setDraft] = useState<Box | null>(null);
   const [drawing, setDrawing] = useState(false);
   const region = useRef<HTMLDivElement>(null);
@@ -203,7 +206,12 @@ export function PhotoViewer({
                   <p className={styles.noImage}>The preview is not available.</p>
                 )}
                 {showOverlay ? (
-                  <Overlay predictions={shapes} added={addedMarks} draft={draft} />
+                  <Overlay
+                    predictions={shapes}
+                    added={addedMarks}
+                    draft={draft}
+                    maskOpacity={maskOpacity}
+                  />
                 ) : null}
                 {drawing ? <DrawLayer onDraft={setDraft} /> : null}
               </div>
@@ -215,10 +223,18 @@ export function PhotoViewer({
                 />
                 Show overlays on the photograph
               </label>
-              <OverlayLegend />
+              {addedMarks.length === 0 &&
+              shapes.some(({ item }) => classOf(item, item.label)) ? null : (
+                <OverlayLegend />
+              )}
             </div>
             <div className={styles.panel}>
               <RunNote run={run} />
+              <SegmentationSummary
+                predictions={all}
+                opacity={maskOpacity}
+                onOpacity={setMaskOpacity}
+              />
               {run && predictions.isPending ? <LoadingState label="Loading predictions…" /> : null}
               {predictions.isError ? (
                 <ErrorState error={predictions.error} onRetry={() => void predictions.refetch()} />

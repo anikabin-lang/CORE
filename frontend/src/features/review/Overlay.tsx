@@ -12,6 +12,7 @@ import {
 } from "./geometry";
 import type { Prediction, Review } from "./queries";
 import styles from "./review.module.css";
+import { classOf } from "./taxonomy";
 
 /** A numbered marker per shape, shared by the overlay and the prediction list. */
 export interface Marked<T> {
@@ -96,10 +97,13 @@ export function Overlay({
   predictions,
   added,
   draft,
+  maskOpacity,
 }: {
   predictions: Marked<Prediction>[];
   added: Marked<Review>[];
   draft: Box | null;
+  /** Opacity of class-coloured masks; masks of other taxonomies keep their review-state style. */
+  maskOpacity?: number;
 }) {
   return (
     <div className={styles.overlay}>
@@ -107,8 +111,9 @@ export function Overlay({
         p.type === "region" && !asPolygonsShown(p) && p.mask?.url ? (
           <div
             key={`mask-${p.id}`}
+            data-label={currentLabel(p)}
             className={`${styles.mask} ${styles[`mask_${p.review_status}`]}`}
-            style={{ maskImage: `url("${p.mask.url}")`, WebkitMaskImage: `url("${p.mask.url}")` }}
+            style={maskStyle(p, p.mask.url, maskOpacity)}
           />
         ) : null,
       )}
@@ -177,6 +182,14 @@ export function Overlay({
 }
 
 const asPolygonsShown = (p: Prediction) => Boolean(shapesOf(p).polygons);
+
+/** A class of the real model is painted in its own colour (the corrected one, if a reviewer relabelled it). */
+function maskStyle(p: Prediction, url: string, opacity: number | undefined): CSSProperties {
+  const style: CSSProperties = { maskImage: `url("${url}")`, WebkitMaskImage: `url("${url}")` };
+  const cls = classOf(p, currentLabel(p));
+  if (!cls || p.review_status === "rejected") return style;
+  return { ...style, background: cls.colour, opacity: opacity ?? 0.5 };
+}
 
 /** The key to the overlay, in words; the colours only repeat what it says. */
 export function OverlayLegend() {

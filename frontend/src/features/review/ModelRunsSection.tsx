@@ -227,6 +227,7 @@ export function ModelRunsSection({
               cell: (r) => (
                 <span className={styles.stack}>
                   <SourceBadge source={r.source} />
+                  {r.source === "live" ? <Badge tone="warning">Research baseline</Badge> : null}
                   <span className={styles.mono}>
                     {r.model.name} {r.model.version}
                   </span>

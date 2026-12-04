@@ -468,3 +468,57 @@
 .historyList li > * + * {
   margin-left: var(--space-2);
 }
+
+/* Material segmentation (the real model's results) */
+.summary {
+  min-width: 0;
+}
+.opacity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  font-size: var(--text-sm);
+}
+.opacity input {
+  flex: 1;
+  min-width: 0;
+}
+.classTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.classTable caption {
+  text-align: left;
+  font-weight: 600;
+}
+.classTable th,
+.classTable td {
+  padding: var(--space-1);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--colour-border);
+}
+.swatch {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-right: var(--space-2);
+  border: 1px solid var(--colour-border);
+}
+.classNote {
+  display: block;
+  font-weight: 400;
+  color: var(--colour-muted);
+}
+.limits {
+  padding: var(--space-2);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+.limits ul {
+  margin: var(--space-1) 0 0;
+  padding-left: 1.25rem;
+}
