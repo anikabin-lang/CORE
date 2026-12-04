@@ -36,13 +36,15 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--diag-dir", required=True)
     ap.add_argument("--images", type=int, default=4)
+    ap.add_argument("--package", help="package directory (default: the current research package)")
+    ap.add_argument("--reference-run", help="run id in per_image.jsonl, when the package's run is a bit-identical reproduction")
     a = ap.parse_args()
     root = core_data_root() / "runs" / "inference-validation" / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     (root / "inputs").mkdir(parents=True, exist_ok=False)
     cfg, paths = E2Config(), E2Paths.default(E2Config())
     space = load_label_space(paths.mapping_path)
-    pred = Predictor()
-    run_id = pred.meta["training"]["run_id"]
+    pred = Predictor(Path(a.package) if a.package else None)
+    run_id = a.reference_run or pred.meta["training"]["run_id"]
     per_image = {json.loads(l)["image_id"]: json.loads(l) for l in
                  (Path(a.diag_dir) / "per_image.jsonl").read_text("utf-8").splitlines() if l.strip()}
     guard, files_root, _ = open_val_guard(cfg, paths, "pkg-validation")

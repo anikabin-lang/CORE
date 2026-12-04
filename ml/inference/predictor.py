@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -59,6 +60,16 @@ def verify_package(pkg: Path) -> dict:
     return sums
 
 
+def backbone_dir(backbone: dict) -> Path:
+    """Where the pinned weights are: CORE_BACKBONE_DIR, else the package's path under CORE_DATA_ROOT
+    (portable), else the absolute path older packages recorded. The files are hash-checked either way."""
+    if os.environ.get("CORE_BACKBONE_DIR"):
+        return Path(os.environ["CORE_BACKBONE_DIR"])
+    if backbone.get("local_dir_relative"):
+        return core_data_root() / backbone["local_dir_relative"]
+    return Path(backbone["local_dir"])
+
+
 class Predictor:
     def __init__(self, package_dir: Path | None = None, threads: int = 6) -> None:
         self.pkg = load_package_dir(package_dir)
@@ -70,7 +81,7 @@ class Predictor:
         self.pre = PreprocessConfig(**{k: tuple(v) if isinstance(v, list) else v for k, v in self.meta["preprocessing"].items()})
         self.ext = ExtractionConfig(**self.meta["extraction"])
         set_determinism(0, threads)
-        self.backbone = FrozenDinov2(spec, Path(bb["local_dir"]), self.ext, self.pre)  # verifies hashes
+        self.backbone = FrozenDinov2(spec, backbone_dir(bb), self.ext, self.pre)  # verifies hashes
         if self.backbone.checkpoint_sha256 != bb["checkpoint_sha256"]:
             raise PackageError("backbone checkpoint hash differs from package")
         from safetensors.torch import load_file
