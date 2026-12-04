@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "core:inference/v1/Submission",
+  "title": "Submission",
+  "description": "CORE inference contract 1.0-draft.2 (draft). Unknown properties are ignored.",
+  "type": "object",
+  "required": [
+    "request_id",
+    "status"
+  ],
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "enum": [
+        "accepted",
+        "running",
+        "succeeded",
+        "partially_succeeded",
+        "failed"
+      ]
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "core:inference/v1/InferenceResult"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "contract_version": "1.0-draft.2",
+  "models": [
+    {
+      "context": "incoming_load_materials",
+      "inspection_context": "incoming_load",
+      "tasks": [
+        "region",
+        "composition"
+      ],
+      "model": {
+        "name": "core-seg-e2-seed123-repro",
+        "version": "v1.0"
+      },
+      "taxonomy": {
+        "id": "core-materials-cdwseg",
+        "version": "0.1"
+      },
+      "status": "research_baseline"
+    }
+  ]
+}

@@ -1,15 +1,17 @@
 # contracts/
 
-**Owner:** Shared (Anika + Anika) · **Status:** placeholder. Draft v1 schemas are due in Phase 0B (AI) / Phase 1.
+**Owner:** Shared (Anika + Anika) · **Status:** draft `1.0-draft.2` (D-046, Proposed).
 
 This is the versioned interface between the application and the AI inference service.
 
 ```text
 contracts/inference/v1/
-├── inference_request.schema.json   (to be written)
-├── inference_result.schema.json    (to be written)
-├── taxonomy.json                   (AI-owned: labels, display names, colours, version)
-└── examples/                       (request/result examples used by backend mock, frontend MSW and tests)
+├── inference_request.schema.json
+├── inference_result.schema.json
+├── submission.schema.json   (answer of POST and GET)
+├── models.json              (model and context the real service declares)
+├── taxonomy.json            (AI-owned: labels, display names, colours, version, limitations)
+└── examples/                (request/result; both sides assert the example fingerprint)
 ```
 
 Rules:

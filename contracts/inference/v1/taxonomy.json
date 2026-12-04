@@ -1,0 +1,73 @@
+{
+  "id": "core-materials-cdwseg",
+  "version": "0.1",
+  "context": "incoming_load_materials",
+  "classes": [
+    {
+      "code": "container",
+      "name": "Skip bin / container",
+      "material": false,
+      "colour": "#7f7f7f"
+    },
+    {
+      "code": "concrete",
+      "name": "Concrete",
+      "material": true,
+      "colour": "#1f77b4"
+    },
+    {
+      "code": "soil_fines",
+      "name": "Soil and fines",
+      "material": true,
+      "colour": "#8c564b",
+      "note": "Uncertain: few training groups."
+    },
+    {
+      "code": "timber",
+      "name": "Timber",
+      "material": true,
+      "colour": "#ff7f0e"
+    },
+    {
+      "code": "plastic_rigid",
+      "name": "Rigid plastic",
+      "material": true,
+      "colour": "#d62728",
+      "note": "Weak: often predicted as ferrous metal."
+    },
+    {
+      "code": "plastic_film",
+      "name": "Plastic film",
+      "material": true,
+      "colour": "#e377c2"
+    },
+    {
+      "code": "metal_ferrous",
+      "name": "Ferrous metal",
+      "material": true,
+      "colour": "#17becf"
+    },
+    {
+      "code": "textile",
+      "name": "Textile",
+      "material": true,
+      "colour": "#9467bd",
+      "note": "Weak: often predicted as plastic film."
+    },
+    {
+      "code": "gypsum_plasterboard",
+      "name": "Gypsum plasterboard",
+      "material": true,
+      "colour": "#bcbd22",
+      "note": "Uncertain: often predicted as timber."
+    }
+  ],
+  "composition_basis": "visible_area_fraction",
+  "limitations": [
+    "Research baseline, not validated for production use or on field sites.",
+    "Recognises only the materials listed here. Brick, glass, ceramics, aerated concrete, stone, PVC and reusable components are not recognised.",
+    "No unknown class: every pixel is assigned one of these classes, including sky, ground, people and unfamiliar materials.",
+    "Percentages are estimated visible area in the photograph, never weight, volume or quantity.",
+    "Rigid plastic and textile are recognised poorly."
+  ]
+}

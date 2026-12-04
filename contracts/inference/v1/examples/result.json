@@ -1,0 +1,43 @@
+{
+  "contract_version": "1.0-draft.2",
+  "request_id": "01950000-0000-7000-8000-000000000001",
+  "status": "succeeded",
+  "model": {
+    "name": "core-seg-e2-seed123-repro",
+    "version": "v1.0",
+    "weights_id": "sha256:8ecdf94e"
+  },
+  "taxonomy": {
+    "id": "core-materials-cdwseg",
+    "version": "0.1"
+  },
+  "results": [
+    {
+      "media_id": "01950000-0000-7000-8000-000000000002",
+      "status": "ok",
+      "regions": [
+        {
+          "label": "timber",
+          "confidence": null,
+          "area_fraction": 0.5,
+          "mask": {
+            "encoding": "png_base64",
+            "data": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAAAAADbboAnAAAAFklEQVR4nGP8z8DAwMjAwMDEAAXEMAA2dgEM2tUxjwAAAABJRU5ErkJggg==",
+            "width": 8,
+            "height": 6
+          }
+        }
+      ],
+      "composition": {
+        "basis": "visible_area_fraction",
+        "components": [
+          {
+            "label": "timber",
+            "fraction": 1.0
+          }
+        ]
+      }
+    }
+  ],
+  "timing_ms": 900
+}

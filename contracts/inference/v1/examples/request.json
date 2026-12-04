@@ -1,0 +1,27 @@
+{
+  "contract_version": "1.0-draft.2",
+  "request_id": "01950000-0000-7000-8000-000000000001",
+  "request_fingerprint": "1a3ae30c3b3f54729836814329858f7fe5d99bbebefd900ae4220c9a57c8a3ce",
+  "attempt_id": "01950000-0000-7000-8000-000000000003",
+  "context": "incoming_load_materials",
+  "tasks": [
+    "region",
+    "composition"
+  ],
+  "model": {
+    "name": "core-seg-e2-seed123-repro",
+    "version": "v1.0"
+  },
+  "media": [
+    {
+      "media_id": "01950000-0000-7000-8000-000000000002",
+      "url": "http://localhost:8333/example",
+      "url_expires_at": "2026-12-05T00:00:00Z",
+      "content_type": "image/jpeg",
+      "width": 8,
+      "height": 6,
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  ],
+  "options": {}
+}
