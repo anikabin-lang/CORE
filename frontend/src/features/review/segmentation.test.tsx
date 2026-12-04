@@ -1,8 +1,12 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import { Overlay } from "./Overlay";
+import { Fractions, PredictionCard } from "./PredictionCard";
 import type { Prediction } from "./queries";
 import { SegmentationSummary } from "./SegmentationSummary";
+
+vi.mock("../organizations/OrgContext", () => ({ useOrg: () => ({ orgId: "org" }) }));
 
 const base = {
   taxonomy: { id: "core-materials-cdwseg", version: "0.1" },
@@ -85,4 +89,20 @@ test("paints each mask in its class colour at the chosen opacity", () => {
   expect(timber!.style.background).toBe("rgb(255, 127, 14)");
   expect(timber!.style.opacity).toBe("0.7");
   expect(corrected!.style.background).toBe("rgb(31, 119, 180)");
+});
+
+test("composition is described as a share of material, not of the photograph", () => {
+  render(<Fractions items={[{ label: "timber", fraction: 1 }]} basis="visible_area_fraction" />);
+  expect(screen.getByText(/Share of the visible material/)).toBeInTheDocument();
+});
+
+test("the container card says it is not a material", () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PredictionCard mark="1" prediction={predictions[0]!} canReview={false} labels={[]} />
+    </QueryClientProvider>,
+  );
+  const card = screen.getByRole("article", { name: /Skip bin \/ container/ });
+  expect(card).toHaveTextContent("Region (not a material): Skip bin / container");
+  expect(card).not.toHaveTextContent("Material region");
 });

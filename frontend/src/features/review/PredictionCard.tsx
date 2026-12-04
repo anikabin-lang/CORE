@@ -29,6 +29,7 @@ import {
   type PredictionReviewBody,
 } from "./queries";
 import styles from "./review.module.css";
+import { classOf } from "./taxonomy";
 
 const TONE: Record<OverlayState, Tone> = {
   unreviewed: "neutral",
@@ -57,7 +58,7 @@ export function Fractions({ items, basis }: { items: Fraction[]; basis: string |
     <div>
       <p className={styles.small}>
         {basis === "visible_area_fraction"
-          ? "Share of the visible area in this photograph. Not a weight or a volume."
+          ? "Share of the visible material in this photograph. Not a weight or a volume."
           : `Basis: ${basis ?? "not stated"}. Not a weight or a volume.`}
       </p>
       <ul className={styles.fractions}>
@@ -346,7 +347,13 @@ export function PredictionCard({
   const corrected = p.current_review?.decision === "corrected" ? p.current_review : null;
   const fr = fractionsOf(p);
   const taxonomy = `${p.taxonomy.id} ${p.taxonomy.version}`;
-  const title = p.type === "composition" ? "Composition" : humanLabel(currentLabel(p));
+  // The real model's classes have display names, and one of them is not a material.
+  const nameOf = (label: string | null) => classOf(p, label)?.name ?? humanLabel(label);
+  const kind =
+    p.type === "region" && classOf(p, p.label)?.material === false
+      ? "Region (not a material)"
+      : TYPE_TEXT[p.type];
+  const title = p.type === "composition" ? "Composition" : nameOf(currentLabel(p));
   return (
     <article
       className={`${styles.card} ${styles[`card_${state}`]}`}
@@ -365,8 +372,8 @@ export function PredictionCard({
         <div>
           <dt>Predicted</dt>
           <dd>
-            {TYPE_TEXT[p.type]}
-            {p.label ? `: ${humanLabel(p.label)}` : ""}
+            {kind}
+            {p.label ? `: ${nameOf(p.label)}` : ""}
             {p.confidence !== null ? ` · model confidence ${percent(p.confidence)}` : ""}
             {p.area_fraction !== null && p.area_fraction !== undefined
               ? ` · ${percent(p.area_fraction)} of the image`
