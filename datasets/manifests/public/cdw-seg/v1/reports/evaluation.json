@@ -1,0 +1,487 @@
+{
+ "tool_version": "evaluate-0.1",
+ "dataset": {
+  "id": "cdw-seg",
+  "version": "v1",
+  "licence": "CC0-1.0",
+  "files_root": "$CORE_DATA_ROOT/public/cdw-seg/v1/original/extracted"
+ },
+ "parameters": {
+  "hash": true,
+  "min_instances": 30,
+  "min_images": 10
+ },
+ "input_digests": {
+  "dataset.yaml": "93e9c2f0dbc8c09d35a06940637ddd39df3034a43e4e917b1394e393cd01de1b",
+  "manifest.jsonl": "952c3ac0c0c42df6a301f55d7f3765801c06c901e93479e0480d8878c0585475",
+  "class_map": "10ef1a2754e93eddb2ad2a971e717b0727122994868be5f9d8586f41d187717c",
+  "splits/cdw-seg-v1-inferred-groups-v0.jsonl": "2b535a7aa6518986a18a1e342db22b3b084a367b3d151954e376fd2112c29fbe",
+  "review/visual_pair_review.json": "bd082d4a73c9249c57942949c18c774bd51babfa1ffcfdcf99c200a4c01337fb"
+ },
+ "counts": {
+  "records": 430,
+  "instances": 5413,
+  "instances_by_source_class": {
+   "BIN": 792,
+   "CB": 306,
+   "CP": 892,
+   "FB": 295,
+   "FD": 174,
+   "HP": 482,
+   "PB": 161,
+   "SP": 763,
+   "ST": 695,
+   "WT": 853
+  }
+ },
+ "splits": {
+  "cdw-seg-v1-inferred-groups-v0": {
+   "kind": "core_inferred_groups",
+   "splits_present": [
+    "test",
+    "train",
+    "val"
+   ],
+   "images": {
+    "test": 64,
+    "train": 301,
+    "val": 65
+   },
+   "instances_by_source_class": {
+    "test": {
+     "BIN": 123,
+     "CB": 32,
+     "CP": 108,
+     "FB": 21,
+     "FD": 22,
+     "HP": 84,
+     "PB": 15,
+     "SP": 131,
+     "ST": 106,
+     "WT": 94
+    },
+    "train": {
+     "BIN": 489,
+     "CB": 219,
+     "CP": 654,
+     "FB": 213,
+     "FD": 147,
+     "HP": 272,
+     "PB": 135,
+     "SP": 534,
+     "ST": 518,
+     "WT": 618
+    },
+    "val": {
+     "BIN": 180,
+     "CB": 55,
+     "CP": 130,
+     "FB": 61,
+     "FD": 5,
+     "HP": 126,
+     "PB": 11,
+     "SP": 98,
+     "ST": 71,
+     "WT": 141
+    }
+   },
+   "images_containing_source_class": {
+    "test": {
+     "BIN": 48,
+     "CB": 11,
+     "CP": 33,
+     "FB": 19,
+     "FD": 10,
+     "HP": 24,
+     "PB": 12,
+     "SP": 38,
+     "ST": 51,
+     "WT": 32
+    },
+    "train": {
+     "BIN": 198,
+     "CB": 84,
+     "CP": 178,
+     "FB": 81,
+     "FD": 50,
+     "HP": 123,
+     "PB": 75,
+     "SP": 164,
+     "ST": 163,
+     "WT": 198
+    },
+    "val": {
+     "BIN": 52,
+     "CB": 20,
+     "CP": 33,
+     "FB": 27,
+     "FD": 3,
+     "HP": 37,
+     "PB": 4,
+     "SP": 33,
+     "ST": 31,
+     "WT": 47
+    }
+   },
+   "instances_by_core_candidate": {
+    "test": {
+     "concrete": 32,
+     "gypsum_plasterboard": 15,
+     "metal_ferrous": 106,
+     "plastic_film": 131,
+     "plastic_rigid": 84,
+     "soil_fines": 22,
+     "textile": 21,
+     "timber": 94
+    },
+    "train": {
+     "concrete": 219,
+     "gypsum_plasterboard": 135,
+     "metal_ferrous": 518,
+     "plastic_film": 534,
+     "plastic_rigid": 272,
+     "soil_fines": 147,
+     "textile": 213,
+     "timber": 618
+    },
+    "val": {
+     "concrete": 55,
+     "gypsum_plasterboard": 11,
+     "metal_ferrous": 71,
+     "plastic_film": 98,
+     "plastic_rigid": 126,
+     "soil_fines": 5,
+     "textile": 61,
+     "timber": 141
+    }
+   },
+   "unresolved_label_instances": {
+    "test": {
+     "CP": 108
+    },
+    "train": {
+     "CP": 654
+    },
+    "val": {
+     "CP": 130
+    }
+   },
+   "coverage_table_source": {
+    "BIN": {
+     "test": 123,
+     "train": 489,
+     "val": 180
+    },
+    "CB": {
+     "test": 32,
+     "train": 219,
+     "val": 55
+    },
+    "CP": {
+     "test": 108,
+     "train": 654,
+     "val": 130
+    },
+    "FB": {
+     "test": 21,
+     "train": 213,
+     "val": 61
+    },
+    "FD": {
+     "test": 22,
+     "train": 147,
+     "val": 5
+    },
+    "HP": {
+     "test": 84,
+     "train": 272,
+     "val": 126
+    },
+    "PB": {
+     "test": 15,
+     "train": 135,
+     "val": 11
+    },
+    "SP": {
+     "test": 131,
+     "train": 534,
+     "val": 98
+    },
+    "ST": {
+     "test": 106,
+     "train": 518,
+     "val": 71
+    },
+    "WT": {
+     "test": 94,
+     "train": 618,
+     "val": 141
+    }
+   },
+   "coverage_table_core": {
+    "concrete": {
+     "test": 32,
+     "train": 219,
+     "val": 55
+    },
+    "gypsum_plasterboard": {
+     "test": 15,
+     "train": 135,
+     "val": 11
+    },
+    "metal_ferrous": {
+     "test": 106,
+     "train": 518,
+     "val": 71
+    },
+    "plastic_film": {
+     "test": 131,
+     "train": 534,
+     "val": 98
+    },
+    "plastic_rigid": {
+     "test": 84,
+     "train": 272,
+     "val": 126
+    },
+    "soil_fines": {
+     "test": 22,
+     "train": 147,
+     "val": 5
+    },
+    "textile": {
+     "test": 21,
+     "train": 213,
+     "val": 61
+    },
+    "timber": {
+     "test": 94,
+     "train": 618,
+     "val": 141
+    }
+   },
+   "insufficient_eval_coverage": [
+    {
+     "class": "FB",
+     "split": "test",
+     "instances": 21,
+     "images": 19
+    },
+    {
+     "class": "FD",
+     "split": "val",
+     "instances": 5,
+     "images": 3
+    },
+    {
+     "class": "FD",
+     "split": "test",
+     "instances": 22,
+     "images": 10
+    },
+    {
+     "class": "PB",
+     "split": "val",
+     "instances": 11,
+     "images": 4
+    },
+    {
+     "class": "PB",
+     "split": "test",
+     "instances": 15,
+     "images": 12
+    }
+   ],
+   "inferred_groups": 73,
+   "group_violations": [],
+   "evidence_pairs_crossing": {},
+   "evidence_image_pairs_considered": {
+    "exact_sha256": 8,
+    "perceptual_near": 4,
+    "perceptual_uncertain": 13,
+    "visual_review_same_scene": 5
+   }
+  }
+ },
+ "site_independence": {
+  "possible": false,
+  "records_with_source_group_id": 0,
+  "reasons": [
+   "source provides no site / pile / sequence identifiers (group_id null for all records)"
+  ]
+ },
+ "findings": [
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "annotations_parsed",
+   "severity": "info",
+   "message": "COCO image entries matched to manifest",
+   "count": 430
+  },
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "checksums_checked",
+   "severity": "info",
+   "message": "SHA-256 recomputed for every present image file",
+   "count": 430
+  },
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "exact_duplicate_groups",
+   "severity": "info",
+   "message": "groups of byte-identical images (manifest SHA-256)",
+   "count": 8
+  },
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "images_present",
+   "severity": "info",
+   "message": "430 of 430 manifest images exist under files_root",
+   "count": 430
+  },
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "publisher_split_absent",
+   "severity": "info",
+   "message": "source distributes no split assignments"
+  },
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "source_group_id_absent",
+   "severity": "info",
+   "message": "records without a source-provided group_id (none invented)",
+   "count": 430
+  },
+  {
+   "category": "inferred",
+   "basis": "inferred",
+   "code": "core_inferred_split_groups",
+   "severity": "info",
+   "message": "[cdw-seg-v1-inferred-groups-v0] 73 CORE-inferred groups (not source metadata); 0 span more than one split"
+  },
+  {
+   "category": "inferred",
+   "basis": "inferred",
+   "code": "perceptual_duplicates",
+   "severity": "info",
+   "message": "4 near-duplicate and 13 uncertain perceptual pairs (pHash/dHash thresholds {'near': {'phash': 6, 'dhash': 10}, 'uncertain': {'phash': 12, 'dhash': 16}})"
+  },
+  {
+   "category": "inferred",
+   "basis": "inferred",
+   "code": "visual_review",
+   "severity": "info",
+   "message": "5 same-scene and 1 different-scene pairs from human visual review"
+  },
+  {
+   "category": "warning",
+   "basis": "verified",
+   "code": "exact_duplicate_images",
+   "severity": "warning",
+   "message": "byte-identical images under different ids",
+   "count": 8,
+   "examples": [
+    "2022_0025 = 2022_0033",
+    "2022_0026 = 2022_0034",
+    "2022_0027 = 2022_0035",
+    "2022_0028 = 2022_0036",
+    "2022_0251 = 2022_0258",
+    "2022_0252 = 2022_0259",
+    "2022_388 = 2022_408",
+    "2022_393 = 2022_412"
+   ]
+  },
+  {
+   "category": "warning",
+   "basis": "verified",
+   "code": "insufficient_eval_coverage",
+   "severity": "warning",
+   "message": "[cdw-seg-v1-inferred-groups-v0] classes below 30 instances or 10 images in val/test",
+   "count": 5,
+   "examples": [
+    "FB@test: 21 inst / 19 img",
+    "FD@test: 22 inst / 10 img",
+    "FD@val: 5 inst / 3 img",
+    "PB@test: 15 inst / 12 img",
+    "PB@val: 11 inst / 4 img"
+   ]
+  },
+  {
+   "category": "warning",
+   "basis": "verified",
+   "code": "labelme_labels_absent_from_published_ground_truth",
+   "severity": "warning",
+   "message": "labels present only in Labelme originals: {'GL': 122}",
+   "count": 122,
+   "examples": [
+    "2022_0037",
+    "2022_0038",
+    "2022_0039",
+    "2022_0040",
+    "2022_0041",
+    "2022_0042",
+    "2022_0094",
+    "2022_0095",
+    "2022_0096",
+    "2022_0098"
+   ]
+  },
+  {
+   "category": "warning",
+   "basis": "verified",
+   "code": "publisher_split_unavailable",
+   "severity": "warning",
+   "message": "published benchmark results cannot be reproduced split-for-split"
+  },
+  {
+   "category": "warning",
+   "basis": "verified",
+   "code": "site_independent_evaluation_not_possible",
+   "severity": "warning",
+   "message": "source provides no site / pile / sequence identifiers (group_id null for all records)"
+  },
+  {
+   "category": "unresolved",
+   "basis": "verified",
+   "code": "class_map_unresolved_labels",
+   "severity": "info",
+   "message": "source labels with unresolved CORE mapping",
+   "count": 2,
+   "examples": [
+    "CP",
+    "GL"
+   ]
+  },
+  {
+   "category": "unresolved",
+   "basis": "verified",
+   "code": "labelme_only_label_meaning",
+   "severity": "warning",
+   "message": "meaning and intended use of ['GL'] not documented by the source"
+  },
+  {
+   "category": "unresolved",
+   "basis": "verified",
+   "code": "unmapped_labels_in_split",
+   "severity": "info",
+   "message": "[cdw-seg-v1-inferred-groups-v0] instances whose source label is unresolved in the class map",
+   "count": 892,
+   "examples": [
+    "CP"
+   ]
+  }
+ ],
+ "finding_counts": {
+  "verified": 6,
+  "warning": 5,
+  "unresolved": 3,
+  "inferred": 3
+ },
+ "errors": 0
+}

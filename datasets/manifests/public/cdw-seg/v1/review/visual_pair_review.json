@@ -1,0 +1,16 @@
+{
+  "dataset_id": "cdw-seg",
+  "dataset_version": "v1",
+  "reviewed_on": "2026-12-02",
+  "method": "Side-by-side visual inspection of perceptual-hash candidate pairs (COCO JPEGs). Decisions are human judgements, not source metadata.",
+  "same_scene": [
+    {"a": "2022_0334", "b": "2022_0335", "note": "same pile, near-identical framing"},
+    {"a": "2022_0044", "b": "2022_0045", "note": "same skip, consecutive shots"},
+    {"a": "2022_0185", "b": "2022_0186", "note": "same skip and pallets, slight viewpoint change"},
+    {"a": "2022_0346", "b": "2022_416", "note": "same scene, different crop/scale; unpadded filename series"},
+    {"a": "2022_0360", "b": "2022_0362", "note": "same plastic sheeting close-up"}
+  ],
+  "different_scene": [
+    {"a": "2022_0005", "b": "2022_0308", "note": "perceptual-hash false positive"}
+  ]
+}

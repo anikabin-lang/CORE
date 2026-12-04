@@ -1,0 +1,77 @@
+{
+ "split_id": "cdw-seg-v1-inferred-groups-v0",
+ "status": "inferred groups; NOT site-independent",
+ "targets": {
+  "train": 0.7,
+  "val": 0.15,
+  "test": 0.15
+ },
+ "images": {
+  "train": 301,
+  "val": 65,
+  "test": 64
+ },
+ "instances_by_class": {
+  "test": {
+   "BIN": 123,
+   "CB": 32,
+   "CP": 108,
+   "FB": 21,
+   "FD": 22,
+   "HP": 84,
+   "PB": 15,
+   "SP": 131,
+   "ST": 106,
+   "WT": 94
+  },
+  "train": {
+   "BIN": 489,
+   "CB": 219,
+   "CP": 654,
+   "FB": 213,
+   "FD": 147,
+   "HP": 272,
+   "PB": 135,
+   "SP": 534,
+   "ST": 518,
+   "WT": 618
+  },
+  "val": {
+   "BIN": 180,
+   "CB": 55,
+   "CP": 130,
+   "FB": 61,
+   "FD": 5,
+   "HP": 126,
+   "PB": 11,
+   "SP": 98,
+   "ST": 71,
+   "WT": 141
+  }
+ },
+ "inferred_groups": 73,
+ "method": {
+  "session_gap_minutes": 30,
+  "gps_radius_m": 250,
+  "near_duplicate_thresholds": {
+   "near": {
+    "phash": 6,
+    "dhash": 10
+   },
+   "uncertain": {
+    "phash": 12,
+    "dhash": 16
+   }
+  },
+  "heuristic_consecutive_uncertain_pairs_merged": 10,
+  "visually_confirmed_same_scene_pairs_merged": 5
+ },
+ "leakage_checks": {
+  "exact_duplicate_groups_crossing_splits": 0,
+  "near_duplicate_pairs_crossing_splits": 0,
+  "uncertain_pairs_crossing_splits": 0,
+  "images_with_exif_time": 382,
+  "images_with_usable_gps": 82,
+  "gps_links_within_radius": 2985
+ }
+}

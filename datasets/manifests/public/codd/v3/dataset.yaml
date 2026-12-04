@@ -1,0 +1,68 @@
+id: codd
+name: Construction and Demolition Waste Object Detection Dataset (CODD)
+version: v3
+provenance: public
+source_url: https://data.mendeley.com/datasets/wds85kt64j/3
+source_doi: 10.17632/wds85kt64j.3
+source_published: 2023-12-05
+paper_doi: 10.1016/j.wasman.2024.02.017
+paper: "Demetriou, Mavromatidis, Petrou, Nicolaides (2024). CODD: A benchmark dataset for the automated sorting of construction and demolition waste. Waste Management 178:35-45."
+licence:
+  spdx: CC-BY-4.0
+  url: http://creativecommons.org/licenses/by/4.0
+  commercial_use: attribution-required
+  attribution: "Demetriou D., Mavromatidis P., Petrou M.F., Nicolaides D. (2023). Construction and Demolition Waste Object Detection Dataset (CODD), Mendeley Data, V3, doi:10.17632/wds85kt64j.3. Licensed CC BY 4.0."
+  verified_on: 2026-12-02
+  verified_from: Mendeley Data public API dataset record (data_licence.short_name)
+  note: Record text adds "further permission may be required for any content within the dataset that is identified as belonging to a third party". No such content was identified.
+accessed_on: 2026-12-02
+
+acquisition:
+  method: Mendeley "download all" zip (public-api/zip/wds85kt64j/download/3, redirected to a signed S3 URL)
+  archives:
+    - file: wds85kt64j-3.zip
+      bytes: 2355671255
+      sha256: 331f4a84ced275c379cf8f46b50089d4cbf3db7e2c364c2761ff94350b66cdfd
+      md5: 06b49dd2450d95b2d97408d9857bceef
+      publisher_checksum: none published for the zip (S3 multipart ETag c976357f27d131e912a864ed427cc7a0-113)
+      zip_crc_test: passed
+  per_file_publisher_sha256: 3000 of 6254 data files checked against Mendeley listing hashes, 0 mismatches (listing API returns max 1000 files per folder)
+  stored_at: $CORE_DATA_ROOT/public/codd/v3/original/archives/
+  source_metadata_saved: $CORE_DATA_ROOT/public/codd/v3/original/source_metadata/
+
+extraction:
+  files_root: public/codd/v3/original/extracted/wds85kt64j-3/Construction and Demolition Waste Object Detection Dataset  (CODD)
+  extracted: [training/, validation/, testing/, Detection Results/]
+  not_extracted: 30 *.pt model-weight files under "PyTorch Models/" (kept inside the original archive only)
+  archive_structure:
+    training: 1984 jpg + 1984 xml
+    validation: 570 jpg + 570 xml
+    testing: 573 jpg + 573 xml
+    "Detection Results": 2 pdf
+    "PyTorch Models": 30 pt (3 sub-folders)
+  note: Folder name contains two consecutive spaces before "(CODD)"; preserved as-is.
+
+domain:
+  geography: Cyprus (one recycling facility)
+  scene: objects from manually sorted piles placed on a conveyor belt, fixed overhead industrial camera
+  stage: post-demolition
+
+annotation:
+  types: [bounding_box, polygon]
+  formats: [pascal_voc_xml_with_polygon]
+  polygon_origin: SAM-generated from bounding boxes (paper §3.2), not hand-traced
+  source_labels: [brick, concrete, foam, general_w, gypsum_board, pipes, plastic, stone, tile, wood]
+  class_map: ../../../../mappings/codd-v3.yaml
+
+splits:
+  source_split: training / validation / testing folders; generation method not documented
+  source_split_assessment: consistent with image-level random assignment; same physical objects re-occur across source splits (see DATASET_INGESTION_REPORT.md)
+  recommended: splits/codd-v3-inferred-groups-v0.jsonl (inferred groups; NOT site-independent)
+
+known_limitations:
+  - single facility, single camera and belt; no site-independent evaluation possible
+  - published 3,129 images / 16,545 objects; archive contains 3,127 images / 16,519 objects
+  - same physical objects re-occur across source splits
+  - masks are SAM-generated from boxes
+  - pipes and general_w are form/collection labels, not materials
+  - no mixed/unknown labels; metals, glass and asbestos excluded by design

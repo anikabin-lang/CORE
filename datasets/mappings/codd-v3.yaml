@@ -1,0 +1,71 @@
+# Source-label -> CORE candidate mapping for CODD v3 (Mendeley 10.17632/wds85kt64j.3).
+# Source labels are copied verbatim from the <name> elements of the VOC XML files.
+# Candidate ids refer to core_candidate_categories.yaml (draft). Preliminary; not final.
+#
+# mapping_type: one_to_one | many_to_one | lossy | ignore | unresolved
+# confidence:   high | medium | low
+dataset_id: codd
+dataset_version: v3
+candidates_version: candidates-0.1
+status: preliminary
+created: 2026-12-02
+source_label_definitions_from: "Demetriou et al. 2024, Waste Management 178:35-45, §3.1 (class names only; no formal definitions published)"
+
+labels:
+  - source_label: brick
+    core_candidate: masonry_brick
+    mapping_type: one_to_one
+    confidence: high
+  - source_label: concrete
+    core_candidate: concrete
+    mapping_type: one_to_one
+    confidence: high
+  - source_label: tile
+    core_candidate: tile_ceramic
+    mapping_type: one_to_one
+    confidence: medium
+    notes: Paper lists "tiles" without material; concrete roof tiles, if present, would belong to concrete.
+  - source_label: stone
+    core_candidate: natural_stone
+    mapping_type: one_to_one
+    confidence: medium
+    notes: Images inspected show rounded natural cobbles; crushed-concrete aggregate is not distinguished.
+  - source_label: wood
+    core_candidate: timber
+    mapping_type: one_to_one
+    confidence: high
+  - source_label: gypsum_board
+    core_candidate: gypsum_plasterboard
+    mapping_type: one_to_one
+    confidence: high
+  - source_label: foam
+    core_candidate: insulation
+    mapping_type: lossy
+    confidence: medium
+    notes: Paper calls the class "foaming insulation"; other insulation types are not represented.
+  - source_label: plastic
+    core_candidate: plastic_unspecified
+    mapping_type: one_to_one
+    confidence: medium
+    notes: Rigid vs film not distinguished by the source.
+  - source_label: pipes
+    core_candidate: null
+    mapping_type: unresolved
+    confidence: low
+    candidate_options: [plastic_rigid, metal_unspecified, concrete]
+    notes: >-
+      A form factor, not a material. Inspected examples are mostly white/grey PVC, but the source
+      does not restrict material. Do not train material heads on this label until resolved.
+  - source_label: general_w
+    core_candidate: null
+    mapping_type: unresolved
+    confidence: low
+    candidate_options: [plastic_unspecified, plastic_film, mixed]
+    notes: >-
+      Paper: "general waste (including nylon and plastic bottles)". Inspected examples are bottles,
+      caps and film. Not equivalent to CORE `mixed` (which means inseparable mixtures).
+
+not_in_source:
+  candidates: [metal_ferrous, metal_nonferrous, metal_unspecified, glass, bituminous, soil_fines,
+               paper_cardboard, textile, masonry_block_other, mixed, unknown, hazardous_suspect]
+  note: Metals, glass and asbestos-containing materials were deliberately excluded by the authors (§3.1).

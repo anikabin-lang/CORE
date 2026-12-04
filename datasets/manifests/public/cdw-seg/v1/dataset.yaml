@@ -1,0 +1,75 @@
+id: cdw-seg
+name: CDW-Seg
+version: v1
+provenance: public
+source_url: https://doi.org/10.6084/m9.figshare.28573229
+source_doi: 10.6084/m9.figshare.28573229.v1
+source_published: 2025-05-29
+paper_doi: 10.1038/s41597-025-05243-x
+paper: "Sirimewan, Dayarathna, Raman, Bai, Arashpour (2025). A benchmark dataset for class-wise segmentation of construction and demolition waste in cluttered environments. Scientific Data."
+licence:
+  spdx: CC0-1.0
+  url: https://creativecommons.org/publicdomain/zero/1.0/
+  commercial_use: allowed
+  attribution: "Sirimewan D. et al. (2025), Scientific Data, doi:10.1038/s41597-025-05243-x (citation requested as good practice; not required by CC0)"
+  verified_on: 2026-12-02
+  verified_from: Figshare public API article record (license.name)
+  note: CC0 waives the authors' rights only. Original images contain EXIF GPS (187 files) and may show people / vehicles; privacy is not addressed by the licence.
+accessed_on: 2026-12-02
+
+acquisition:
+  method: Figshare ndownloader (per-file)
+  archives:
+    - file: Original_Images_and_Annotation_Files.zip
+      bytes: 2303450291
+      md5: 74edee95eaa0bf7f0d1c87b53eedab53
+      sha256: f62abdbeea2d865c824784336d945328b989575c622808febdf73a873eec9fc8
+      publisher_md5_match: true
+      zip_crc_test: passed
+    - file: Ground_Truths_VOC_Format.zip
+      bytes: 1349418735
+      md5: 566dfd18d1ff562a7fc1affd34854c8d
+      sha256: 9604092872be426fedc257e0e2756503209f204e2b84e8710467c9f3e47db98c
+      publisher_md5_match: true
+      zip_crc_test: passed
+    - file: Ground_Truths_COCO_Format.zip
+      bytes: 920164601
+      md5: c7c5be4923673a47c0ebaee36ac7ab8a
+      sha256: 92b54647a6b196cc59aa5bade3c4dc09f79b006f0ad79167ad0b6305b8355524
+      publisher_md5_match: true
+      zip_crc_test: passed
+  stored_at: $CORE_DATA_ROOT/public/cdw-seg/v1/original/archives/
+  source_metadata_saved: $CORE_DATA_ROOT/public/cdw-seg/v1/original/source_metadata/figshare_article.json
+
+extraction:
+  files_root: public/cdw-seg/v1/original/extracted
+  layout:
+    Original_Images_and_Annotation_Files/Original_Images_and_Annotation_Files: 430 images (400 .jpg, 30 .JPG) + 430 Labelme .json
+    Ground_Truths_VOC_Format/Ground_Truths_VOC_Format: JPEGImages, SegmentationClassPNG, SegmentationClassVisualization, SegmentationObjectPNG, SegmentationObjectVisualization (430 each)
+    Ground_Truths_COCO_Format/Ground_Truths_COCO_Format: JPEGImages (430), Visualization (430), annotations.json
+  not_included_by_source: split assignment files, class-name expansion list
+
+domain:
+  geography: Melbourne, Australia (construction sites)
+  scene: skip bins with mixed C&D waste; phone cameras; top-down, oblique and side views
+  stage: post-demolition
+
+annotation:
+  types: [semantic_mask, instance_mask, polygon]
+  formats: [coco_json, voc_png, labelme_json]
+  coordinate_frame: EXIF-oriented display frame (matches the derived COCO/VOC JPEGs; originals need exif_transpose)
+  source_labels_coco_voc: [_background_, BIN, CB, FD, WT, HP, SP, ST, FB, CP, PB]
+  source_labels_labelme_only: [GL]
+  class_map: ../../../../mappings/cdw-seg-v1.yaml
+
+splits:
+  source_split: none distributed (paper reports 75/15/10 without assignments)
+  recommended: splits/cdw-seg-v1-inferred-groups-v0.jsonl (inferred groups; NOT site-independent)
+
+known_limitations:
+  - abbreviations only; CB and CP expansions inferred, GL undocumented
+  - 122 GL polygons exist in Labelme originals but are absent from COCO/VOC
+  - 8 byte-identical image pairs carry different annotations
+  - image sizes vary (12 sizes); paper states 3000x4000 for all
+  - derived JPEGs are re-encoded without EXIF; originals carry EXIF incl. GPS
+  - unannotated pixels are "unlabelled", not "unknown material"

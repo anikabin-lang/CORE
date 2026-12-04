@@ -1,0 +1,89 @@
+{
+ "split_id": "codd-v3-inferred-groups-v0",
+ "status": "inferred groups; NOT site-independent",
+ "targets": {
+  "train": 0.7,
+  "val": 0.15,
+  "test": 0.15
+ },
+ "images": {
+  "train": 2192,
+  "test": 428,
+  "excluded_buffer": 76,
+  "val": 431
+ },
+ "instances_by_class": {
+  "excluded_buffer": {
+   "brick": 57,
+   "concrete": 54,
+   "foam": 26,
+   "general_w": 28,
+   "gypsum_board": 50,
+   "pipes": 17,
+   "plastic": 24,
+   "stone": 32,
+   "tile": 54,
+   "wood": 33
+  },
+  "test": {
+   "brick": 306,
+   "concrete": 308,
+   "foam": 75,
+   "general_w": 124,
+   "gypsum_board": 260,
+   "pipes": 146,
+   "plastic": 352,
+   "stone": 162,
+   "tile": 314,
+   "wood": 285
+  },
+  "train": {
+   "brick": 1455,
+   "concrete": 1496,
+   "foam": 1118,
+   "general_w": 880,
+   "gypsum_board": 1180,
+   "pipes": 886,
+   "plastic": 681,
+   "stone": 812,
+   "tile": 1458,
+   "wood": 1494
+  },
+  "val": {
+   "brick": 275,
+   "concrete": 297,
+   "foam": 122,
+   "general_w": 264,
+   "gypsum_board": 287,
+   "pipes": 182,
+   "plastic": 190,
+   "stone": 253,
+   "tile": 239,
+   "wood": 243
+  }
+ },
+ "inferred_groups": 151,
+ "method": {
+  "block_size": 20,
+  "numeric_series_rule": "numeric stems <=500 -> numeric_lo, else numeric_hi",
+  "object_match_params": {
+   "iou_min": 0.8,
+   "strong": {
+    "phash": 8,
+    "dhash": 12
+   },
+   "uncertain": {
+    "phash": 14,
+    "dhash": 20
+   }
+  }
+ },
+ "leakage_checks": {
+  "buffer_excluded_images": 76,
+  "strong_object_matches_crossing_splits": 0,
+  "uncertain_object_matches_crossing_splits": 3,
+  "adjacent_capture_numbers": 3070,
+  "adjacent_capture_numbers_crossing_splits": 0,
+  "source_split_strong_matches_crossing_splits": 556
+ }
+}

@@ -1,0 +1,120 @@
+# Source-label -> CORE candidate mapping for CDW-Seg v1 (Figshare 10.6084/m9.figshare.28573229.v1).
+# Source labels are copied verbatim from COCO `categories` in annotations.json (ids match the
+# VOC SegmentationClassPNG palette indices). The archive ships ABBREVIATIONS only; expansions below
+# are inferred (paper class list + elimination + visual inspection) and marked as such.
+#
+# mapping_type: one_to_one | many_to_one | lossy | ignore | unresolved
+# confidence:   high | medium | low
+dataset_id: cdw-seg
+dataset_version: v1
+candidates_version: candidates-0.1
+status: preliminary
+created: 2026-12-02
+paper_class_list: [concrete, fill dirt, timber, hard plastic, soft plastic, steel, fabric, cardboard, plasterboard, skip bin]
+
+labels:
+  - source_label: _background_
+    source_id: 0
+    core_candidate: ignore_unlabelled
+    mapping_type: ignore
+    confidence: high
+    notes: Paper - "unannotated areas were visually indicated in black". Unlabelled is NOT `unknown` material.
+  - source_label: BIN
+    source_id: 1
+    expansion: skip bin
+    expansion_evidence: abbreviation + paper list
+    core_candidate: ignore_container
+    mapping_type: ignore
+    confidence: high
+  - source_label: CB
+    source_id: 2
+    expansion: concrete (inferred)
+    expansion_evidence: elimination + visual inspection of masks (rubble, slabs, blocks, concrete roof-tile fragments)
+    core_candidate: concrete
+    mapping_type: one_to_one
+    confidence: medium
+    notes: Expansion not stated by the source. Concrete roof tiles appear under this label.
+  - source_label: FD
+    source_id: 3
+    expansion: fill dirt
+    expansion_evidence: abbreviation + paper list
+    core_candidate: soil_fines
+    mapping_type: one_to_one
+    confidence: high
+  - source_label: WT
+    source_id: 4
+    expansion: timber (wood/timber)
+    expansion_evidence: abbreviation + paper list
+    core_candidate: timber
+    mapping_type: one_to_one
+    confidence: high
+  - source_label: HP
+    source_id: 5
+    expansion: hard plastic
+    expansion_evidence: abbreviation + paper list
+    core_candidate: plastic_rigid
+    mapping_type: one_to_one
+    confidence: high
+  - source_label: SP
+    source_id: 6
+    expansion: soft plastic
+    expansion_evidence: abbreviation + paper list
+    core_candidate: plastic_film
+    mapping_type: one_to_one
+    confidence: high
+  - source_label: ST
+    source_id: 7
+    expansion: steel
+    expansion_evidence: abbreviation + paper list
+    core_candidate: metal_ferrous
+    mapping_type: one_to_one
+    confidence: medium
+    notes: Paper reports steel/hard-plastic and steel/cardboard confusions; non-ferrous metal may be included.
+  - source_label: FB
+    source_id: 8
+    expansion: fabric
+    expansion_evidence: abbreviation + paper list
+    core_candidate: textile
+    mapping_type: one_to_one
+    confidence: high
+  - source_label: CP
+    source_id: 9
+    expansion: cardboard (inferred)
+    expansion_evidence: elimination + visual inspection
+    core_candidate: null
+    mapping_type: unresolved
+    confidence: low
+    candidate_options: [paper_cardboard, plastic_rigid]
+    notes: >-
+      Masks cover cardboard boxes but also large dark corrugated sheets that may be corrugated
+      plastic. Keep unresolved until the authors confirm the label definition or a relabelling
+      review is done.
+  - source_label: PB
+    source_id: 10
+    expansion: plasterboard
+    expansion_evidence: abbreviation + paper list
+    core_candidate: gypsum_plasterboard
+    mapping_type: one_to_one
+    confidence: high
+
+  - source_label: GL
+    source_id: null
+    present_in: labelme_json_only (122 polygons in 34 images); absent from COCO categories and VOC class masks
+    expansion: glass (inferred)
+    expansion_evidence: >-
+      abbreviation + visual inspection of 3 sampled images: stacked flat glass sheets, a cage of
+      fluorescent tubes, a glass bowl. Not in the paper's class list.
+    core_candidate: null
+    mapping_type: unresolved
+    confidence: medium
+    candidate_options: [glass, hazardous_suspect]
+    notes: >-
+      Undocumented 11th label dropped from the published ground truths. In VOC SegmentationObjectPNG
+      these shapes keep instance ids but map to class 0. Includes fluorescent tubes, which are
+      hazardous (mercury) rather than ordinary glass. Do not merge into background; confirm with
+      the authors before use.
+
+not_in_source:
+  candidates: [masonry_brick, masonry_block_other, tile_ceramic, natural_stone, insulation,
+               bituminous, metal_nonferrous, mixed, unknown, hazardous_suspect]
+  note: glass is only possibly present via the undocumented Labelme-only GL label.

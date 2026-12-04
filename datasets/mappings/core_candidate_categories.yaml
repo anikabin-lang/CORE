@@ -1,0 +1,64 @@
+# CORE candidate material categories: WORKING DRAFT for dataset mapping only.
+# This is NOT the CORE material taxonomy (taxonomy v0 is not defined yet) and is NOT part of
+# the shared inference contract. Names may change; mappings refer to these ids.
+# Scope: post-demolition material classification of visible regions. Pre-demolition component
+# inventory (ComponentAsset) uses a different scheme and is out of scope here.
+status: draft
+version: candidates-0.1
+created: 2026-12-02
+
+materials:
+  - id: concrete
+    description: Cementitious concrete in any form (rubble, slabs, blocks, precast). Roof tiles made of concrete are ambiguous with tile_ceramic.
+  - id: masonry_brick
+    description: Fired-clay brick and brick masonry fragments.
+  - id: masonry_block_other
+    description: Non-clay blocks (AAC, fly-ash, cement blocks) when distinguishable from concrete. No public dataset covers this.
+  - id: tile_ceramic
+    description: Ceramic / porcelain / vitrified tiles and sanitaryware fragments.
+  - id: natural_stone
+    description: Natural stone pieces and cobbles (not crushed concrete).
+  - id: soil_fines
+    description: Soil, fill dirt, sand and fine mineral material below object scale.
+  - id: timber
+    description: Wood and engineered wood products.
+  - id: metal_ferrous
+    description: Steel and iron (rebar, sections, sheet).
+  - id: metal_nonferrous
+    description: Aluminium, copper and other non-ferrous metals.
+  - id: metal_unspecified
+    description: Metal where ferrous / non-ferrous cannot be determined.
+  - id: plastic_rigid
+    description: Rigid plastics (pipes, containers, HDPE/PVC items).
+  - id: plastic_film
+    description: Flexible plastic film, bags, wrap (LDPE etc.).
+  - id: plastic_unspecified
+    description: Plastic where rigid / film cannot be determined.
+  - id: gypsum_plasterboard
+    description: Gypsum plasterboard / drywall.
+  - id: insulation
+    description: Insulation materials (foams, mineral wool).
+  - id: paper_cardboard
+    description: Paper and cardboard packaging.
+  - id: textile
+    description: Fabric, carpet, textiles.
+  - id: glass
+    description: Flat or container glass. No audited public dataset covers this.
+  - id: bituminous
+    description: Asphalt, bitumen, roofing felt. No audited public dataset covers this.
+
+review_labels:
+  - id: mixed
+    description: Region visibly containing several materials that cannot be separated at the annotation scale. Legitimate label, not an error.
+  - id: unknown
+    description: Material present but not identifiable from the image. Legitimate label, not background.
+  - id: hazardous_suspect
+    description: Flag for possible hazardous material (e.g. suspected asbestos-containing material). Review flag, not a classification. No public dataset covers this.
+
+non_material:
+  - id: ignore_container
+    description: Skip bin, truck body, conveyor, pallet carrier or other container/equipment.
+  - id: ignore_background
+    description: Background / scene outside the material.
+  - id: ignore_unlabelled
+    description: Pixels the source left unannotated. NEVER treated as `unknown` material.

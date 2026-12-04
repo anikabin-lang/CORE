@@ -1,0 +1,756 @@
+{
+ "tool_version": "evaluate-0.1",
+ "dataset": {
+  "id": "codd",
+  "version": "v3",
+  "licence": "CC-BY-4.0",
+  "files_root": "$CORE_DATA_ROOT/public/codd/v3/original/extracted/wds85kt64j-3/Construction and Demolition Waste Object Detection Dataset  (CODD)"
+ },
+ "parameters": {
+  "hash": true,
+  "min_instances": 30,
+  "min_images": 10
+ },
+ "input_digests": {
+  "dataset.yaml": "200115c4faa41381ae487ded7330500fcba0f8879bd35f913d0010e5d5f1622c",
+  "manifest.jsonl": "f5c1e1f6113af08e0fe820fcdc29aa09c641a91aaf2339dfa9937c9026564d78",
+  "class_map": "85b2a7812a524f64e5aa45900767636eea999931ce5b9d581aa12aae82f21c6e",
+  "splits/codd-v3-inferred-groups-v0.jsonl": "2136c743594022de54c9825f4dad82167342de44609e386db5d8f49f63ffc13b"
+ },
+ "counts": {
+  "records": 3127,
+  "instances": 16519,
+  "instances_by_source_class": {
+   "brick": 2093,
+   "concrete": 2155,
+   "foam": 1341,
+   "general_w": 1296,
+   "gypsum_board": 1777,
+   "pipes": 1231,
+   "plastic": 1247,
+   "stone": 1259,
+   "tile": 2065,
+   "wood": 2055
+  }
+ },
+ "splits": {
+  "publisher": {
+   "kind": "publisher",
+   "splits_present": [
+    "test",
+    "train",
+    "val"
+   ],
+   "images": {
+    "test": 573,
+    "train": 1984,
+    "val": 570
+   },
+   "instances_by_source_class": {
+    "test": {
+     "brick": 351,
+     "concrete": 384,
+     "foam": 300,
+     "general_w": 266,
+     "gypsum_board": 317,
+     "pipes": 256,
+     "plastic": 266,
+     "stone": 270,
+     "tile": 375,
+     "wood": 439
+    },
+    "train": {
+     "brick": 1370,
+     "concrete": 1407,
+     "foam": 746,
+     "general_w": 742,
+     "gypsum_board": 1184,
+     "pipes": 715,
+     "plastic": 675,
+     "stone": 744,
+     "tile": 1344,
+     "wood": 1131
+    },
+    "val": {
+     "brick": 372,
+     "concrete": 364,
+     "foam": 295,
+     "general_w": 288,
+     "gypsum_board": 276,
+     "pipes": 260,
+     "plastic": 306,
+     "stone": 245,
+     "tile": 346,
+     "wood": 485
+    }
+   },
+   "images_containing_source_class": {
+    "test": {
+     "brick": 85,
+     "concrete": 88,
+     "foam": 46,
+     "general_w": 108,
+     "gypsum_board": 37,
+     "pipes": 53,
+     "plastic": 88,
+     "stone": 47,
+     "tile": 85,
+     "wood": 195
+    },
+    "train": {
+     "brick": 309,
+     "concrete": 311,
+     "foam": 126,
+     "general_w": 359,
+     "gypsum_board": 126,
+     "pipes": 196,
+     "plastic": 265,
+     "stone": 177,
+     "tile": 308,
+     "wood": 504
+    },
+    "val": {
+     "brick": 86,
+     "concrete": 86,
+     "foam": 49,
+     "general_w": 121,
+     "gypsum_board": 30,
+     "pipes": 55,
+     "plastic": 97,
+     "stone": 43,
+     "tile": 84,
+     "wood": 190
+    }
+   },
+   "instances_by_core_candidate": {
+    "test": {
+     "concrete": 384,
+     "gypsum_plasterboard": 317,
+     "insulation": 300,
+     "masonry_brick": 351,
+     "natural_stone": 270,
+     "plastic_unspecified": 266,
+     "tile_ceramic": 375,
+     "timber": 439
+    },
+    "train": {
+     "concrete": 1407,
+     "gypsum_plasterboard": 1184,
+     "insulation": 746,
+     "masonry_brick": 1370,
+     "natural_stone": 744,
+     "plastic_unspecified": 675,
+     "tile_ceramic": 1344,
+     "timber": 1131
+    },
+    "val": {
+     "concrete": 364,
+     "gypsum_plasterboard": 276,
+     "insulation": 295,
+     "masonry_brick": 372,
+     "natural_stone": 245,
+     "plastic_unspecified": 306,
+     "tile_ceramic": 346,
+     "timber": 485
+    }
+   },
+   "unresolved_label_instances": {
+    "test": {
+     "general_w": 266,
+     "pipes": 256
+    },
+    "train": {
+     "general_w": 742,
+     "pipes": 715
+    },
+    "val": {
+     "general_w": 288,
+     "pipes": 260
+    }
+   },
+   "coverage_table_source": {
+    "brick": {
+     "test": 351,
+     "train": 1370,
+     "val": 372
+    },
+    "concrete": {
+     "test": 384,
+     "train": 1407,
+     "val": 364
+    },
+    "foam": {
+     "test": 300,
+     "train": 746,
+     "val": 295
+    },
+    "general_w": {
+     "test": 266,
+     "train": 742,
+     "val": 288
+    },
+    "gypsum_board": {
+     "test": 317,
+     "train": 1184,
+     "val": 276
+    },
+    "pipes": {
+     "test": 256,
+     "train": 715,
+     "val": 260
+    },
+    "plastic": {
+     "test": 266,
+     "train": 675,
+     "val": 306
+    },
+    "stone": {
+     "test": 270,
+     "train": 744,
+     "val": 245
+    },
+    "tile": {
+     "test": 375,
+     "train": 1344,
+     "val": 346
+    },
+    "wood": {
+     "test": 439,
+     "train": 1131,
+     "val": 485
+    }
+   },
+   "coverage_table_core": {
+    "concrete": {
+     "test": 384,
+     "train": 1407,
+     "val": 364
+    },
+    "gypsum_plasterboard": {
+     "test": 317,
+     "train": 1184,
+     "val": 276
+    },
+    "insulation": {
+     "test": 300,
+     "train": 746,
+     "val": 295
+    },
+    "masonry_brick": {
+     "test": 351,
+     "train": 1370,
+     "val": 372
+    },
+    "natural_stone": {
+     "test": 270,
+     "train": 744,
+     "val": 245
+    },
+    "plastic_unspecified": {
+     "test": 266,
+     "train": 675,
+     "val": 306
+    },
+    "tile_ceramic": {
+     "test": 375,
+     "train": 1344,
+     "val": 346
+    },
+    "timber": {
+     "test": 439,
+     "train": 1131,
+     "val": 485
+    }
+   },
+   "insufficient_eval_coverage": [],
+   "inferred_groups": null,
+   "group_violations": [],
+   "evidence_pairs_crossing": {
+    "object_reoccurrence_strong": 275,
+    "object_reoccurrence_uncertain": 86
+   },
+   "evidence_image_pairs_considered": {
+    "object_reoccurrence_strong": 400,
+    "object_reoccurrence_uncertain": 139
+   }
+  },
+  "codd-v3-inferred-groups-v0": {
+   "kind": "core_inferred_groups",
+   "splits_present": [
+    "excluded_buffer",
+    "test",
+    "train",
+    "val"
+   ],
+   "images": {
+    "excluded_buffer": 76,
+    "test": 428,
+    "train": 2192,
+    "val": 431
+   },
+   "instances_by_source_class": {
+    "excluded_buffer": {
+     "brick": 57,
+     "concrete": 54,
+     "foam": 26,
+     "general_w": 28,
+     "gypsum_board": 50,
+     "pipes": 17,
+     "plastic": 24,
+     "stone": 32,
+     "tile": 54,
+     "wood": 33
+    },
+    "test": {
+     "brick": 306,
+     "concrete": 308,
+     "foam": 75,
+     "general_w": 124,
+     "gypsum_board": 260,
+     "pipes": 146,
+     "plastic": 352,
+     "stone": 162,
+     "tile": 314,
+     "wood": 285
+    },
+    "train": {
+     "brick": 1455,
+     "concrete": 1496,
+     "foam": 1118,
+     "general_w": 880,
+     "gypsum_board": 1180,
+     "pipes": 886,
+     "plastic": 681,
+     "stone": 812,
+     "tile": 1458,
+     "wood": 1494
+    },
+    "val": {
+     "brick": 275,
+     "concrete": 297,
+     "foam": 122,
+     "general_w": 264,
+     "gypsum_board": 287,
+     "pipes": 182,
+     "plastic": 190,
+     "stone": 253,
+     "tile": 239,
+     "wood": 243
+    }
+   },
+   "images_containing_source_class": {
+    "excluded_buffer": {
+     "brick": 12,
+     "concrete": 12,
+     "foam": 4,
+     "general_w": 15,
+     "gypsum_board": 5,
+     "pipes": 8,
+     "plastic": 12,
+     "stone": 8,
+     "tile": 12,
+     "wood": 22
+    },
+    "test": {
+     "brick": 77,
+     "concrete": 78,
+     "foam": 19,
+     "general_w": 74,
+     "gypsum_board": 17,
+     "pipes": 36,
+     "plastic": 84,
+     "stone": 34,
+     "tile": 78,
+     "wood": 146
+    },
+    "train": {
+     "brick": 331,
+     "concrete": 334,
+     "foam": 185,
+     "general_w": 386,
+     "gypsum_board": 145,
+     "pipes": 229,
+     "plastic": 301,
+     "stone": 184,
+     "tile": 330,
+     "wood": 613
+    },
+    "val": {
+     "brick": 60,
+     "concrete": 61,
+     "foam": 13,
+     "general_w": 113,
+     "gypsum_board": 26,
+     "pipes": 31,
+     "plastic": 53,
+     "stone": 41,
+     "tile": 57,
+     "wood": 108
+    }
+   },
+   "instances_by_core_candidate": {
+    "excluded_buffer": {
+     "concrete": 54,
+     "gypsum_plasterboard": 50,
+     "insulation": 26,
+     "masonry_brick": 57,
+     "natural_stone": 32,
+     "plastic_unspecified": 24,
+     "tile_ceramic": 54,
+     "timber": 33
+    },
+    "test": {
+     "concrete": 308,
+     "gypsum_plasterboard": 260,
+     "insulation": 75,
+     "masonry_brick": 306,
+     "natural_stone": 162,
+     "plastic_unspecified": 352,
+     "tile_ceramic": 314,
+     "timber": 285
+    },
+    "train": {
+     "concrete": 1496,
+     "gypsum_plasterboard": 1180,
+     "insulation": 1118,
+     "masonry_brick": 1455,
+     "natural_stone": 812,
+     "plastic_unspecified": 681,
+     "tile_ceramic": 1458,
+     "timber": 1494
+    },
+    "val": {
+     "concrete": 297,
+     "gypsum_plasterboard": 287,
+     "insulation": 122,
+     "masonry_brick": 275,
+     "natural_stone": 253,
+     "plastic_unspecified": 190,
+     "tile_ceramic": 239,
+     "timber": 243
+    }
+   },
+   "unresolved_label_instances": {
+    "excluded_buffer": {
+     "general_w": 28,
+     "pipes": 17
+    },
+    "test": {
+     "general_w": 124,
+     "pipes": 146
+    },
+    "train": {
+     "general_w": 880,
+     "pipes": 886
+    },
+    "val": {
+     "general_w": 264,
+     "pipes": 182
+    }
+   },
+   "coverage_table_source": {
+    "brick": {
+     "excluded_buffer": 57,
+     "test": 306,
+     "train": 1455,
+     "val": 275
+    },
+    "concrete": {
+     "excluded_buffer": 54,
+     "test": 308,
+     "train": 1496,
+     "val": 297
+    },
+    "foam": {
+     "excluded_buffer": 26,
+     "test": 75,
+     "train": 1118,
+     "val": 122
+    },
+    "general_w": {
+     "excluded_buffer": 28,
+     "test": 124,
+     "train": 880,
+     "val": 264
+    },
+    "gypsum_board": {
+     "excluded_buffer": 50,
+     "test": 260,
+     "train": 1180,
+     "val": 287
+    },
+    "pipes": {
+     "excluded_buffer": 17,
+     "test": 146,
+     "train": 886,
+     "val": 182
+    },
+    "plastic": {
+     "excluded_buffer": 24,
+     "test": 352,
+     "train": 681,
+     "val": 190
+    },
+    "stone": {
+     "excluded_buffer": 32,
+     "test": 162,
+     "train": 812,
+     "val": 253
+    },
+    "tile": {
+     "excluded_buffer": 54,
+     "test": 314,
+     "train": 1458,
+     "val": 239
+    },
+    "wood": {
+     "excluded_buffer": 33,
+     "test": 285,
+     "train": 1494,
+     "val": 243
+    }
+   },
+   "coverage_table_core": {
+    "concrete": {
+     "excluded_buffer": 54,
+     "test": 308,
+     "train": 1496,
+     "val": 297
+    },
+    "gypsum_plasterboard": {
+     "excluded_buffer": 50,
+     "test": 260,
+     "train": 1180,
+     "val": 287
+    },
+    "insulation": {
+     "excluded_buffer": 26,
+     "test": 75,
+     "train": 1118,
+     "val": 122
+    },
+    "masonry_brick": {
+     "excluded_buffer": 57,
+     "test": 306,
+     "train": 1455,
+     "val": 275
+    },
+    "natural_stone": {
+     "excluded_buffer": 32,
+     "test": 162,
+     "train": 812,
+     "val": 253
+    },
+    "plastic_unspecified": {
+     "excluded_buffer": 24,
+     "test": 352,
+     "train": 681,
+     "val": 190
+    },
+    "tile_ceramic": {
+     "excluded_buffer": 54,
+     "test": 314,
+     "train": 1458,
+     "val": 239
+    },
+    "timber": {
+     "excluded_buffer": 33,
+     "test": 285,
+     "train": 1494,
+     "val": 243
+    }
+   },
+   "insufficient_eval_coverage": [],
+   "inferred_groups": 151,
+   "group_violations": [],
+   "evidence_pairs_crossing": {
+    "object_reoccurrence_uncertain": 3
+   },
+   "evidence_image_pairs_considered": {
+    "object_reoccurrence_strong": 400,
+    "object_reoccurrence_uncertain": 139
+   }
+  }
+ },
+ "site_independence": {
+  "possible": false,
+  "records_with_source_group_id": 0,
+  "reasons": [
+   "source provides no site / pile / sequence identifiers (group_id null for all records)",
+   "single acquisition site per dataset.yaml: Cyprus (one recycling facility)"
+  ]
+ },
+ "findings": [
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "annotations_parsed",
+   "severity": "info",
+   "message": "VOC XML files parsed",
+   "count": 3127
+  },
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "checksums_checked",
+   "severity": "info",
+   "message": "SHA-256 recomputed for every present image file",
+   "count": 3127
+  },
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "exact_duplicate_groups",
+   "severity": "info",
+   "message": "groups of byte-identical images (manifest SHA-256)",
+   "count": 0
+  },
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "images_present",
+   "severity": "info",
+   "message": "3127 of 3127 manifest images exist under files_root",
+   "count": 3127
+  },
+  {
+   "category": "verified",
+   "basis": "verified",
+   "code": "source_group_id_absent",
+   "severity": "info",
+   "message": "records without a source-provided group_id (none invented)",
+   "count": 3127
+  },
+  {
+   "category": "inferred",
+   "basis": "inferred",
+   "code": "core_inferred_split_groups",
+   "severity": "info",
+   "message": "[codd-v3-inferred-groups-v0] 151 CORE-inferred groups (not source metadata); 0 span more than one split"
+  },
+  {
+   "category": "inferred",
+   "basis": "inferred",
+   "code": "object_reoccurrence",
+   "severity": "info",
+   "message": "788 strong and 160 uncertain same-object pairs (object-level; several objects can link the same image pair). Box IoU + crop hash; re-posed objects are undetectable"
+  },
+  {
+   "category": "warning",
+   "basis": "verified",
+   "code": "annotation_missing_polygon",
+   "severity": "warning",
+   "message": "object without <polygon>",
+   "count": 4,
+   "examples": [
+    "training/plastic-1226",
+    "training/w-2566",
+    "validation/w-430",
+    "validation/w-618"
+   ]
+  },
+  {
+   "category": "warning",
+   "basis": "verified",
+   "code": "site_independent_evaluation_not_possible",
+   "severity": "warning",
+   "message": "source provides no site / pile / sequence identifiers (group_id null for all records); single acquisition site per dataset.yaml: Cyprus (one recycling facility)"
+  },
+  {
+   "category": "warning",
+   "basis": "inferred",
+   "code": "split_crossing_object_reoccurrence_strong",
+   "severity": "error",
+   "message": "[publisher] image pairs (object_reoccurrence_strong) whose images fall in different splits",
+   "count": 275,
+   "examples": [
+    "testing/28|training/27 (test/train)",
+    "testing/gen-1016|training/gen-1017 (test/train)",
+    "testing/gen-1035|training/gen-1036 (test/train)",
+    "testing/gen-1063|training/gen-1061 (test/train)",
+    "testing/gen-1063|training/gen-1067 (test/train)",
+    "testing/gen-1063|validation/gen-1071 (test/val)",
+    "testing/gen-1063|validation/gen-1075 (test/val)",
+    "testing/gen-1063|validation/gen-1076 (test/val)",
+    "testing/gen-1065|training/gen-1061 (test/train)",
+    "testing/gen-1065|training/gen-1064 (test/train)"
+   ]
+  },
+  {
+   "category": "warning",
+   "basis": "inferred",
+   "code": "split_crossing_object_reoccurrence_uncertain",
+   "severity": "warning",
+   "message": "[codd-v3-inferred-groups-v0] image pairs (object_reoccurrence_uncertain) whose images fall in different splits",
+   "count": 3,
+   "examples": [
+    "training/321|training/441 (val/train)",
+    "training/plastic-1361|training/plastic-1487 (train/val)",
+    "training/s-1576|training/s-1589 (test/train)"
+   ]
+  },
+  {
+   "category": "warning",
+   "basis": "inferred",
+   "code": "split_crossing_object_reoccurrence_uncertain",
+   "severity": "warning",
+   "message": "[publisher] image pairs (object_reoccurrence_uncertain) whose images fall in different splits",
+   "count": 86,
+   "examples": [
+    "testing/gen-823|validation/gen-824 (test/val)",
+    "testing/gen-905|training/gen-904 (test/train)",
+    "testing/gen-905|validation/gen-907 (test/val)",
+    "testing/gen-932|validation/gen-930 (test/val)",
+    "testing/gen-936|validation/gen-930 (test/val)",
+    "testing/gen-936|validation/gen-934 (test/val)",
+    "testing/gen-937|validation/gen-930 (test/val)",
+    "testing/other-1109|validation/other-1106 (test/val)",
+    "testing/other-1110|validation/other-1106 (test/val)",
+    "testing/plastic-1144|training/plastic-1140 (test/train)"
+   ]
+  },
+  {
+   "category": "unresolved",
+   "basis": "verified",
+   "code": "class_map_unresolved_labels",
+   "severity": "info",
+   "message": "source labels with unresolved CORE mapping",
+   "count": 2,
+   "examples": [
+    "general_w",
+    "pipes"
+   ]
+  },
+  {
+   "category": "unresolved",
+   "basis": "verified",
+   "code": "unmapped_labels_in_split",
+   "severity": "info",
+   "message": "[codd-v3-inferred-groups-v0] instances whose source label is unresolved in the class map",
+   "count": 2527,
+   "examples": [
+    "general_w",
+    "pipes"
+   ]
+  },
+  {
+   "category": "unresolved",
+   "basis": "verified",
+   "code": "unmapped_labels_in_split",
+   "severity": "info",
+   "message": "[publisher] instances whose source label is unresolved in the class map",
+   "count": 2527,
+   "examples": [
+    "general_w",
+    "pipes"
+   ]
+  }
+ ],
+ "finding_counts": {
+  "verified": 5,
+  "warning": 5,
+  "unresolved": 3,
+  "inferred": 2
+ },
+ "errors": 1
+}

@@ -1,0 +1,36 @@
+id: reconmatic
+name: "Dataset of construction and demolition waste images: AAC, asphalt, ceramics, concrete (image patches only)"
+version: v1.2
+provenance: public
+source_url: https://zenodo.org/records/23563446
+doi: 10.5281/zenodo.23563446
+paper_doi: 10.1016/j.eswa.2023.121568
+licence:
+  spdx: CC-BY-4.0
+  url: https://creativecommons.org/licenses/by/4.0/legalcode
+  commercial_use: attribution-required
+  attribution: "Václav Nežerka, Jan Trejbal, Tomáš Zbíral (Czech Technical University in Prague), CC BY 4.0"
+  verified_on: 2026-12-03
+  verified_from: Zenodo record export (JSON) and the README inside the archive
+accessed_on: 2026-12-03
+files_root: public/reconmatic/v1.2/original/extracted
+downloads:
+  - file: CDW_image_subsets_v1.2.zip      # one member of CDW_dataset_v1.2.zip, read by HTTP range
+    bytes: 99234036
+    sha256: abd780b4a4ab5e098b8f1dcfaec2080bdf2177d96b4d7aca02d539224dedec61
+not_downloaded:
+  - file: CDW_source_photos_v1.2.zip
+    bytes: 9554750180
+    reason: 4,916 single fragments on a contrasting background (not scenes); nested compressed archive; deferred for a human decision
+domain:
+  geography: Czech Republic (photo sessions 2022-11-02 and 2022-11-30)
+  scene: laboratory; 200x200 px surface patches cut from single fragments
+  stage: post-demolition
+annotation:
+  types: [image_level_class]
+  formats: [folder_names]
+known_limitations:
+  - texture patches, not whole-scene photographs; no segmentation, detection or mixed-load content
+  - the published train/test split is random at patch level and patches share fragments, so it leaks; group by source photograph is not provided
+  - not Indian data
+use_restriction: supplementary training candidate only; never an evaluation split for CORE claims
