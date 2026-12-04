@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="t d">
+  <title id="t">CORE</title>
+  <desc id="d">CORE, construction material intelligence and recovery. A building section drawn as structure, over a soft pastel mesh.</desc>
+  <defs>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="70"/>
+    </filter>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbfaf6"/>
+      <stop offset="1" stop-color="#f3f1ea"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#121212" stroke-opacity="0.05"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1280" height="420" rx="28"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="420" fill="url(#paper)"/>
+    <!-- the workspace's pastel mesh -->
+    <g filter="url(#blur)" opacity="0.9">
+      <circle cx="140" cy="90" r="190" fill="#a9d2f1"/>
+      <circle cx="520" cy="430" r="200" fill="#a7e1ca"/>
+      <circle cx="1010" cy="40" r="180" fill="#f1e08f"/>
+      <circle cx="1210" cy="380" r="200" fill="#f6b4a3"/>
+    </g>
+    <rect width="1280" height="420" fill="url(#grid)"/>
+
+    <!-- glass pane -->
+    <rect x="56" y="56" width="1168" height="308" rx="22" fill="#ffffff" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.9"/>
+
+    <!-- the CORE mark, large: core, slabs, columns -->
+    <g transform="translate(116 104) scale(7.6)" fill="none" stroke="#121212">
+      <rect x="0.5" y="0.5" width="27" height="27" stroke-opacity="0.28" stroke-width="0.26"/>
+      <path d="M6 22V9M22 22V9M14 22V6" stroke-width="0.42"/>
+      <path d="M4 22h20M5 17h18M5 12.5h18M5 8.5h18" stroke-width="0.42"/>
+      <rect x="11.5" y="12.5" width="5" height="9.5" fill="#d4901f" stroke="none"/>
+    </g>
+
+    <!-- wordmark and line -->
+    <g font-family="Urbanist, 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" fill="#121212">
+      <text x="400" y="150" font-size="15" font-weight="600" letter-spacing="3.2" fill-opacity="0.55">CONSTRUCTION MATERIAL INTELLIGENCE &amp; RECOVERY</text>
+      <text x="394" y="252" font-size="118" font-weight="700" letter-spacing="-3">CORE</text>
+      <text x="400" y="302" font-size="25" font-weight="500" fill-opacity="0.78">Understanding buildings as materials,</text>
+      <text x="400" y="334" font-size="25" font-weight="500" fill-opacity="0.78">before demolition and beyond.</text>
+    </g>
+
+    <!-- value basis chips -->
+    <g font-family="Urbanist, 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="600" fill="#121212">
+      <g transform="translate(964 196)">
+        <rect width="108" height="34" rx="17" fill="#a9d2f1"/>
+        <text x="54" y="22" text-anchor="middle">Predicted</text>
+      </g>
+      <g transform="translate(1080 196)">
+        <rect width="108" height="34" rx="17" fill="#a7e1ca"/>
+        <text x="54" y="22" text-anchor="middle">Reviewed</text>
+      </g>
+      <g transform="translate(964 240)">
+        <rect width="108" height="34" rx="17" fill="#f1e08f"/>
+        <text x="54" y="22" text-anchor="middle">Measured</text>
+      </g>
+      <g transform="translate(1080 240)">
+        <rect width="108" height="34" rx="17" fill="#f6b4a3"/>
+        <text x="54" y="22" text-anchor="middle">Declared</text>
+      </g>
+      <text x="964" y="182" font-size="11" letter-spacing="1.6" fill-opacity="0.5">EVERY VALUE SAYS ITS SOURCE</text>
+    </g>
+
+    <!-- footer rule -->
+    <g font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="13" fill="#121212" fill-opacity="0.55">
+      <text x="76" y="396">inspection → media → prediction → human review → component inventory</text>
+      <text x="1204" y="396" text-anchor="end">Phase 1.1 · walking skeleton</text>
+    </g>
+  </g>
+</svg>
