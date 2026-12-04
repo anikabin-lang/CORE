@@ -2,6 +2,8 @@
 
 > **Status: research prototype and development candidate.** Selected on validation data only. **Not evaluated on a held-out test set. Not validated on Indian demolition sites or any CORE field data. Not production-ready. No commercial legal clearance established.** Every output needs human review.
 
+> **Website integration (2026-12-05):** the application uses package `core-seg-e2-seed123-repro` `v1.0`, built from the E2 reproduction run `e2-20261204T111812Z-1ee8683a`. Its head is byte-identical (same SHA-256) to the `v0.1-e2-s123` head described here, so this card's validation figures apply. Unlike the CLI prototype, the service reports no confidence. Grouped 5-fold results (seed 123): six-material mIoU 0.521, rigid plastic IoU about 0.19, textile about 0.28. See [`INFERENCE_SERVICE.md`](INFERENCE_SERVICE.md).
+
 ## 1. Model identity
 
 | Item | Value |

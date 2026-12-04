@@ -13,3 +13,7 @@
 | `tests/` | Synthetic unit tests: `python -m unittest discover -s ml/tests -v` (run without `-I`; set `CORE_DATA_ROOT` to include the real-checkpoint smoke test) |
 
 Planned: model code, training and evaluation runners, and the inference service. The inference service must implement [`contracts/inference/`](../contracts/). Model weights, caches and run outputs are never committed. They live under `$CORE_DATA_ROOT` (see `.gitignore`).
+
+## Local inference service
+
+`serving/` is the contract service the application calls (`python -m serving`). See [`docs/03-ai-and-data/INFERENCE_SERVICE.md`](../docs/03-ai-and-data/INFERENCE_SERVICE.md).

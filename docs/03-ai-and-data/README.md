@@ -49,4 +49,6 @@
 
 Dataset metadata, mappings and tools live in [`datasets/`](../../datasets/README.md).
 
-Still to come: material taxonomy v0 and the inference-service design. The application-side expectations for the inference contract are in [`../02-architecture/API_CONTRACTS.md`](../02-architecture/API_CONTRACTS.md) §4. They are an evolving shared reference; refine them there, or in `contracts/`, as the AI design develops.
+Still to come: an approved material taxonomy beyond the draft one the research model uses. The application-side expectations for the inference contract are in [`../02-architecture/API_CONTRACTS.md`](../02-architecture/API_CONTRACTS.md) §4. They are an evolving shared reference; refine them there, or in `contracts/`, as the AI design develops.
+
+- [`INFERENCE_SERVICE.md`](INFERENCE_SERVICE.md): the local inference service behind the website, its model package, run steps and measurements (D-046).
