@@ -20,6 +20,7 @@ fenced finish.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import uuid
@@ -31,7 +32,7 @@ from typing import Any
 from PIL import Image, ImageDraw
 
 from app.modules.inference.catalog import ContextSpec
-from app.modules.inference.contract import InferenceResult, ItemResult, PolygonMask
+from app.modules.inference.contract import InferenceResult, ItemResult, PngMask, PolygonMask
 
 
 class InvalidResult(Exception):
@@ -88,12 +89,29 @@ def mask_png(mask: PolygonMask, width: int, height: int) -> bytes:
     return buffer.getvalue()
 
 
-def _confidence(value: float) -> Decimal:
-    return Decimal(str(round(value, 4)))
-
-
 class _ItemInvalid(Exception):
     pass
+
+
+def decoded_png(mask: PngMask, width: int, height: int) -> bytes:
+    """The service's mask, accepted only as a two-valued L-mode PNG of the rendition's size."""
+    if (mask.width, mask.height) != (width, height):
+        raise _ItemInvalid
+    try:
+        png = base64.b64decode(mask.data, validate=True)
+        with Image.open(io.BytesIO(png), formats=["PNG"]) as image:
+            if image.mode != "L" or image.size != (width, height):
+                raise _ItemInvalid
+            counts = image.histogram()
+    except ValueError, OSError, Image.DecompressionBombError:
+        raise _ItemInvalid from None
+    if counts[0] + counts[255] != width * height:
+        raise _ItemInvalid
+    return png
+
+
+def _confidence(value: float | None) -> Decimal | None:
+    return None if value is None else Decimal(str(round(value, 4)))
 
 
 def normalise(
@@ -152,8 +170,11 @@ def _item_predictions(
             raise _ItemInvalid
         return label
 
-    def store_mask(index: int, mask: PolygonMask) -> dict[str, Any]:
-        png = mask_png(mask, ref.width, ref.height)
+    def store_mask(index: int, mask: PolygonMask | PngMask) -> dict[str, Any]:
+        if isinstance(mask, PngMask):
+            png = decoded_png(mask, ref.width, ref.height)
+        else:
+            png = mask_png(mask, ref.width, ref.height)
         key = f"{mask_prefix}masks/{ref.media_id}/{index}.png"
         masks[key] = png
         return {
@@ -192,7 +213,9 @@ def _item_predictions(
         payload = {
             "area_fraction": region.area_fraction,
             "mask": store_mask(index, region.mask),
-            "polygons": [[list(p) for p in polygon] for polygon in region.mask.polygons],
+            "polygons": None
+            if isinstance(region.mask, PngMask)
+            else [[list(p) for p in polygon] for polygon in region.mask.polygons],
         }
         drafts.append(
             PredictionDraft(

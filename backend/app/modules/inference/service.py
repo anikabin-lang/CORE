@@ -109,7 +109,7 @@ class ModelRunService:
                 run_id = uuid.UUID(stored["model_run_id"])
             else:
                 inspection = await self._open_inspection(s, ctx, body.inspection_id)
-                spec = catalog.for_inspection(inspection["context"])
+                spec = self._spec(inspection["context"])
                 tasks = self._tasks(spec, body.tasks)
                 media = await self._eligible(s, ctx, body.inspection_id, body.media_asset_ids)
                 run_id = await self._create_run(s, ctx, inspection, spec, tasks, media, None, rid)
@@ -142,7 +142,7 @@ class ModelRunService:
             media = await repo.eligible_media(s, ctx.org_id, original["inspection_id"], candidates)
             if not media:
                 raise NothingToRetry("None of the failed or cancelled media can be used now.")
-            spec = catalog.for_inspection(inspection["context"])
+            spec = self._spec(inspection["context"])
             tasks = [t for t in spec.tasks if t in original["tasks"]]
             new_id = await self._create_run(s, ctx, inspection, spec, tasks, media, run_id, rid)
             await idempotency.finish(s, ctx, key, 202, {"model_run_id": str(new_id)})
@@ -157,6 +157,16 @@ class ModelRunService:
         if inspection["status"] != "open":
             raise InspectionNotOpen(f"A {inspection['status']} inspection accepts no model runs.")
         return inspection
+
+    def _spec(self, inspection_context: str) -> catalog.ContextSpec:
+        spec = catalog.for_adapter(inspection_context, self.settings.inference_adapter)
+        if spec is None:
+            raise _invalid("inspection_id", "no model is available for this kind of inspection")
+        return spec
+
+    @property
+    def _source(self) -> str:
+        return "live" if self.settings.inference_adapter == "http" else "mock"
 
     @staticmethod
     def _tasks(spec: catalog.ContextSpec, requested: Sequence[str] | None) -> list[str]:
@@ -222,7 +232,7 @@ class ModelRunService:
                 "options": options,
                 "retry_of": retry_of,
                 "adapter": self.settings.inference_adapter,
-                "source": "mock",  # the only adapter is the mock (D-027)
+                "source": self._source,
                 "contract_version": CONTRACT_VERSION,
                 "model_name": spec.model.name,
                 "model_version": spec.model.version,
@@ -292,7 +302,7 @@ class ModelRunService:
                 "tasks": list(tasks),
                 "inputs": len(media),
                 "chunks": len(batches),
-                "source": "mock",
+                "source": self._source,
                 "retry_of_model_run_id": retry_of,
             },
             request_id=rid,

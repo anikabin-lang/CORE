@@ -27,7 +27,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-CONTRACT_VERSION = "1.0-draft.1"
+CONTRACT_VERSION = "1.0-draft.2"
 
 TaskName = Literal["instance", "region", "composition"]
 TASKS: tuple[TaskName, ...] = ("instance", "region", "composition")
@@ -70,6 +70,19 @@ class PolygonMask(_Wire):
     polygons: list[Annotated[list[Point], Field(min_length=3)]] = Field(min_length=1)
 
 
+class PngMask(_Wire):
+    """A single-channel PNG (0 and 255) at the size of the rendition sent, in
+    base64 (contract 1.0-draft.2, D-046)."""
+
+    encoding: Literal["png_base64"]
+    data: str = Field(min_length=1, max_length=8_000_000)
+    width: int = Field(ge=1, le=20000)
+    height: int = Field(ge=1, le=20000)
+
+
+RegionMask = Annotated[PolygonMask | PngMask, Field(discriminator="encoding")]
+
+
 class Instance(_Wire):
     """A countable object (a component): box, optional mask."""
 
@@ -83,9 +96,10 @@ class Region(_Wire):
     """A material region (semantic segmentation): mask required."""
 
     label: Label
-    confidence: Unit
+    # Absent when the model has no calibrated confidence: never invented.
+    confidence: Unit | None = None
     area_fraction: Unit
-    mask: PolygonMask
+    mask: RegionMask
 
 
 class CompositionPart(_Wire):

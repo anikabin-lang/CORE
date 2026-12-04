@@ -66,8 +66,9 @@ def _labels(taxonomy_id: str, taxonomy_version: str) -> frozenset[str]:
 
 
 class ReviewService:
-    def __init__(self, db: Database) -> None:
+    def __init__(self, db: Database, inference_adapter: str = "mock") -> None:
         self.db = db
+        self.inference_adapter = inference_adapter
 
     async def review_prediction(
         self,
@@ -161,7 +162,10 @@ class ReviewService:
                 raise NotFound("Media not found.")
             if media["kind"] != "image" or media["status"] != "uploaded" or not media["context"]:
                 raise _invalid("media", "only uploaded inspection images can be reviewed")
-            spec = catalog.for_inspection(media["context"])
+            # The taxonomy of the configured model, where it has one for this context.
+            spec = catalog.for_adapter(media["context"], self.inference_adapter)
+            if spec is None:
+                spec = catalog.for_inspection(media["context"])
             if body.label not in spec.labels:
                 raise _invalid(
                     "label", f"not a label of {spec.taxonomy_id} {spec.taxonomy_version}"

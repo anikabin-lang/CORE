@@ -6,8 +6,8 @@ chooses the ``request_id`` (the chunk id) and sends a fingerprint; a repeated
 request with the same id and fingerprint never starts new work; a different
 fingerprint is refused; results can be fetched by id until they expire.
 
-``MockInferenceClient`` (``mock.py``) is the only implementation. An HTTP
-client for Anika's service is a later task.
+Two implementations: ``MockInferenceClient`` (``mock.py``, the default) and
+``HttpInferenceClient`` (``http.py``) for the local inference service (D-046).
 """
 
 from __future__ import annotations

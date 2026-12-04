@@ -1,8 +1,11 @@
 """What can be asked of the inference adapter: contexts, tasks, models, taxonomies.
 
-MOCK DEFAULTS, PENDING ANIKA (D-027). The real service will declare these in
-``GET /v1/models``. Until then they come from the labelled mock fixtures, so
-creating a model run needs no network call. An inspection's context decides
+Creating a model run needs no network call. The mock's declarations come from
+the labelled mock fixtures (D-027); the real model's come from
+``contracts/inference/v1`` (``models.json`` and ``taxonomy.json``, D-046) and
+are used by the ``http`` adapter. Only incoming-load materials have a real model.
+
+An inspection's context decides
 the inference context (and through it the tasks, model and taxonomy):
 
 =================  ===========================  ======================
@@ -24,6 +27,7 @@ from typing import Any
 from app.modules.inference.contract import ItemResult, ModelSelector, TaskName
 
 FIXTURES = Path(__file__).with_name("mock_fixtures")
+CONTRACT = Path(__file__).resolve().parents[4] / "contracts" / "inference" / "v1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,15 +77,45 @@ def for_inspection(inspection_context: str) -> ContextSpec:
     return mock_catalog()[inspection_context]
 
 
+@functools.cache
+def live_catalog() -> dict[str, ContextSpec]:
+    """Inspection context → what the real inference service declares."""
+    declared = json.loads((CONTRACT / "models.json").read_text(encoding="utf-8"))["models"]
+    taxonomy = json.loads((CONTRACT / "taxonomy.json").read_text(encoding="utf-8"))
+    out = {}
+    for m in declared:
+        if (m["taxonomy"]["id"], m["taxonomy"]["version"]) != (taxonomy["id"], taxonomy["version"]):
+            raise ValueError("models.json names a taxonomy that taxonomy.json does not define")
+        out[m["inspection_context"]] = ContextSpec(
+            context=m["context"],
+            inspection_context=m["inspection_context"],
+            tasks=tuple(m["tasks"]),
+            model=ModelSelector(name=m["model"]["name"], version=m["model"]["version"]),
+            taxonomy_id=taxonomy["id"],
+            taxonomy_version=taxonomy["version"],
+            labels=frozenset(c["code"] for c in taxonomy["classes"]),
+            samples=(),
+        )
+    return out
+
+
+def for_adapter(inspection_context: str, adapter: str) -> ContextSpec | None:
+    """What a new run uses. None: the real service has no model for this context."""
+    if adapter == "http":
+        return live_catalog().get(inspection_context)
+    return for_inspection(inspection_context)
+
+
 def for_taxonomy(taxonomy_id: str, taxonomy_version: str) -> ContextSpec | None:
-    for spec in mock_catalog().values():
+    for spec in (*mock_catalog().values(), *live_catalog().values()):
         if (spec.taxonomy_id, spec.taxonomy_version) == (taxonomy_id, taxonomy_version):
             return spec
     return None
 
 
-def for_context(context: str) -> ContextSpec | None:
-    for spec in mock_catalog().values():
+def for_context(context: str, source: str = "mock") -> ContextSpec | None:
+    specs = live_catalog() if source == "live" else mock_catalog()
+    for spec in specs.values():
         if spec.context == context:
             return spec
     return None

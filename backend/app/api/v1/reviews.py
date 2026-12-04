@@ -6,9 +6,10 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 
 from app.api.deps import Db, RequestId, require
+from app.core.config import Settings
 from app.core.pagination import DEFAULT_LIMIT, Cursor, Limit, Page, decode_cursor
 from app.core.tenancy import TenantContext
 from app.modules.identity.permissions import Permission
@@ -21,8 +22,9 @@ CanRead = Annotated[TenantContext, Depends(require(Permission.ORG_READ))]
 CanReview = Annotated[TenantContext, Depends(require(Permission.REVIEW_SUBMIT))]
 
 
-def review_service(db: Db) -> ReviewService:
-    return ReviewService(db)
+def review_service(request: Request, db: Db) -> ReviewService:
+    settings: Settings = request.app.state.settings
+    return ReviewService(db, settings.inference_adapter)
 
 
 Reviews = Annotated[ReviewService, Depends(review_service)]

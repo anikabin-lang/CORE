@@ -168,9 +168,11 @@ class Settings(BaseSettings):
     media_jpeg_quality: int = Field(default=85, ge=50, le=95)
     media_max_image_pixels: int = Field(default=100_000_000, ge=1_000_000)
 
-    # Inference (Task 08, D-027). Only the labelled mock adapter exists; the
-    # HTTP adapter for Anika's service is not implemented.
-    inference_adapter: Literal["mock"] = "mock"
+    # Inference (D-027, D-046). "mock" (labelled, the default) or "http": the
+    # inference service at INFERENCE_URL, which fetches media through URLs
+    # signed for S3_ENDPOINT_URL.
+    inference_adapter: Literal["mock", "http"] = "mock"
+    inference_url: str = Field(default="http://127.0.0.1:8100", pattern=r"^https?://[^\s?#]+$")
     # Inputs per chunk (one inference request each); to be agreed with Anika.
     inference_chunk_size: int = Field(default=8, ge=1, le=64)
     inference_max_media_per_run: int = Field(default=200, ge=1, le=1000)

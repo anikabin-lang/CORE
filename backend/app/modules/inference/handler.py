@@ -118,9 +118,12 @@ class InferenceChunkHandler:
                 return None
         result = await self._await_result(request, submission)
 
-        spec = catalog.for_context(plan.run["context"])
+        spec = catalog.for_context(plan.run["context"], plan.run["source"])
         if spec is None:
             raise PermanentJobError("unknown_inference_context")
+        answered = (result.model.name, result.model.version)
+        if answered != (plan.run["model_name"], plan.run["model_version"]):
+            raise PermanentJobError("inference_model_mismatch")
         prefix = execution_prefix(c.org_id, plan.run["id"], chunk_id, c.execution_id)
         inputs = [
             InputRef(i["id"], i["media_asset_id"], i["rendition_width"], i["rendition_height"])
@@ -164,6 +167,10 @@ class InferenceChunkHandler:
 
     def _request(self, c: Claim, plan: _Plan) -> InferenceRequest:
         run = plan.run
+        # A run is answered only by the adapter it was created for, so mock
+        # output can never be stored as live, or the reverse.
+        if run["adapter"] != self.client.adapter:
+            raise PermanentJobError("inference_adapter_changed")
         model = ModelSelector(name=run["model_name"], version=run["model_version"])
         ttl = self.settings.inference_media_url_ttl_s
         expires = datetime.now(UTC) + timedelta(seconds=ttl)

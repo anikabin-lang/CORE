@@ -44,17 +44,22 @@ def build_handlers(
 ) -> dict[JobKind, JobHandler]:
     """Every kind with a handler. Media kinds need object storage; without it
     the worker claims none of them (and says so at start-up)."""
+    from app.modules.inference.client import InferenceClient
     from app.modules.inference.handler import InferenceChunkHandler
+    from app.modules.inference.http import HttpInferenceClient
     from app.modules.inference.mock import MockInferenceClient
     from app.modules.media.handlers import PendingExpiryHandler, RenditionHandler
 
     if storage is None:
         return {}
-    # The only adapter is the labelled mock (D-027); it lives in this process.
-    client = MockInferenceClient(
-        retention_s=settings.mock_inference_retention_s,
-        async_mode=settings.mock_inference_async,
-    )
+    client: InferenceClient
+    if settings.inference_adapter == "http":
+        client = HttpInferenceClient(settings.inference_url)
+    else:  # the labelled mock lives in this process (D-027)
+        client = MockInferenceClient(
+            retention_s=settings.mock_inference_retention_s,
+            async_mode=settings.mock_inference_async,
+        )
     return {
         JobKind.MEDIA_PENDING_EXPIRY: PendingExpiryHandler(db, storage),
         JobKind.MEDIA_RENDITION: RenditionHandler(db, storage, settings),
