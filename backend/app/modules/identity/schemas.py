@@ -8,20 +8,23 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from app.core.security import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
+from app.core.security import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, validate_new_password
 from app.modules.identity.permissions import Role
 
 EmailInput = Annotated[str, StringConstraints(min_length=3, max_length=320)]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+OrganizationKind = Literal["recovery_facility", "contractor", "developer", "other"]
 # Login accepts any length up to the maximum (old passwords must keep working);
-# new passwords must meet the minimum.
+# new passwords must meet the minimum and cannot be whitespace only.
 LoginPassword = Annotated[str, StringConstraints(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
 NewPassword = Annotated[
-    str, StringConstraints(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
+    str,
+    StringConstraints(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH),
+    AfterValidator(validate_new_password),
 ]
 
 
@@ -32,6 +35,18 @@ class _Strict(BaseModel):
 class LoginRequest(_Strict):
     email: EmailInput
     password: LoginPassword
+
+
+class RegisterRequest(_Strict):
+    full_name: DisplayName
+    email: EmailInput
+    password: NewPassword
+    organization_name: DisplayName
+    organization_kind: OrganizationKind = "recovery_facility"
+
+
+class AuthOptionsResponse(BaseModel):
+    public_registration_enabled: bool
 
 
 class UserOut(BaseModel):

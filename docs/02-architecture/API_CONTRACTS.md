@@ -33,7 +33,7 @@ Prefix: `/api/v1/orgs/{org_id}`, except auth and the current user.
 
 | Area | Endpoints |
 |---|---|
-| Auth (Task 04) | `GET /api/v1/auth/csrf` · `POST /api/v1/auth/login` · `POST /api/v1/auth/logout` · `GET /api/v1/auth/me` (user + active memberships) · `POST /api/v1/auth/invitations/accept` |
+| Auth (Task 04, A2.1) | `GET /api/v1/auth/csrf` ✅ · `POST /api/v1/auth/register` ✅ (`D-047`, gated by `PUBLIC_REGISTRATION_ENABLED`) · `POST /api/v1/auth/login` ✅ · `POST /api/v1/auth/logout` ✅ · `GET /api/v1/auth/me` ✅ (user + active memberships) · `POST /api/v1/auth/invitations/accept` ✅ |
 | Organisation | `GET /` ✅ · `PATCH /` · `GET /members` ✅ · `PATCH/DELETE /members/{membership_id}` ✅ (role change, revoke) · `GET/POST /invitations` ✅ · `POST /invitations/{id}/revoke` ✅ (Task 04; members are added by invitation, D-023) |
 | Sites | `GET/POST /sites` ✅ · `GET /sites/{id}` ✅ · `PATCH /sites/{id}` |
 | Projects | `GET/POST /projects` ✅ · `GET/PATCH /projects/{id}` ✅ (PATCH: status) |

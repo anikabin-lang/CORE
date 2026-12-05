@@ -25,6 +25,10 @@
 
 - **Phase 1.1 Task 11 (operational workflows and media upload UI):** responsive, organisation-scoped screens for sites, projects, buildings, surveys, incoming loads (declared origin and measured weighbridge records shown apart, corrections as new records), and inspections under a survey or a load (complete, void, media). Controls follow the backend's role matrix and state machines (a hint only; `403`/`409` are shown). Direct-to-storage uploads: single and multipart presigned, per-file progress, completion with SHA-256, abort, retry, and URL refresh by replaying the same `Idempotency-Key` and body. 74 frontend tests. No backend change.
 
+## Phase A2.1 — Public self-registration (2026-12-06, `feat/a2.1-public-registration`)
+
+- **D-047 (Accepted 2026-12-06 by Anika and Anika):** `PUBLIC_REGISTRATION_ENABLED` (default `false`), migration `0009` (`auth_event` + `auth_throttle`), `POST /api/v1/auth/register` with atomic `core_app` provisioning, `TRUSTED_PROXY_CIDRS` (default empty), and frontend `/`, `/register`, `/login`, `/logout`, `/dashboard` routes.
+
 ## Local AI integration (2026-12-05, committed locally, not pushed)
 
 - Incoming-load photographs can be segmented by a real local model: package `core-seg-e2-seed123-repro` `v1.0`, service `ml/serving/`, contract `1.0-draft.2`, backend `http` adapter, migration `0008`, results screen (D-046, **Proposed**). The mock remains the default.

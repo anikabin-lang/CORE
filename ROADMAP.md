@@ -35,6 +35,10 @@ Final application architecture: inspection-centred data model; job, execution, c
 
 Tasks 10–11 may be split into a Phase 1.2 if 1.1 grows too large.
 
+### Phase A2 — Public registration and organisation onboarding (`D-047`, Accepted)
+- **A2.1 (implemented on `feat/a2.1-public-registration`):** `PUBLIC_REGISTRATION_ENABLED`-gated `POST /api/v1/auth/register` (default `false`), migration `0009`, atomic `core_app` provisioning of user + organisation + active `org_admin` membership + session, `TRUSTED_PROXY_CIDRS` (default empty), and frontend `/`, `/register`, `/login`, `/logout`, `/dashboard` routes.
+- **A2.2–A2.4 (planned):** organisation profile/settings updates (`PATCH /orgs/{org_id}`), extended cross-org & security hardening, and expanded invitation/member management flows.
+
 ## Phase 2 — Real inference and review MVP
 > **Partly built locally (2026-12-05, D-046 Proposed):** a research-baseline segmentation model for incoming loads behind contract `1.0-draft.2`. Not frozen at `1.0`, not field-validated, no component model.
 - Real inference service connected through the agreed contract (freeze `1.0`).

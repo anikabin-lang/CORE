@@ -202,9 +202,9 @@ describe("OverviewPage", () => {
     // the header keeps both ways in
     const header = screen.getByRole("navigation", { name: "Account" });
     expect(within(header).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
-    expect(within(header).getByRole("link", { name: "Open workspace" })).toHaveAttribute(
+    expect(within(header).getByRole("link", { name: "Create account" })).toHaveAttribute(
       "href",
-      "/",
+      "/register",
     );
   });
 

@@ -15,8 +15,10 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const CSRF_HEADER = "X-CSRF-Token";
 const AUTH_QUIET = [
   "/api/v1/auth/login",
+  "/api/v1/auth/register",
   "/api/v1/auth/me",
   "/api/v1/auth/csrf",
+  "/api/v1/auth/options",
   // a 401 here means "sign in first", not "your session ended"
   "/api/v1/auth/invitations/accept",
 ];

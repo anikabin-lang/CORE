@@ -20,12 +20,12 @@ export function StatusScreen({
 }) {
   return (
     <div className={styles.page}>
-      <div className={styles.bar}>
+      <header className={styles.bar}>
         <Link to="/" aria-label="CORE home">
           <BrandMark />
           CORE
         </Link>
-      </div>
+      </header>
       <main className={styles.body}>
         <div>
           <p className={styles.code}>{code}</p>

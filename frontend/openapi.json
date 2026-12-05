@@ -43,6 +43,19 @@
         "title": "AddedDetectionCreate",
         "type": "object"
       },
+      "AuthOptionsResponse": {
+        "properties": {
+          "public_registration_enabled": {
+            "title": "Public Registration Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "public_registration_enabled"
+        ],
+        "title": "AuthOptionsResponse",
+        "type": "object"
+      },
       "BoxIn": {
         "additionalProperties": false,
         "properties": {
@@ -3956,6 +3969,54 @@
         "title": "ProjectStatusUpdate",
         "type": "object"
       },
+      "RegisterRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "organization_kind": {
+            "default": "recovery_facility",
+            "enum": [
+              "recovery_facility",
+              "contractor",
+              "developer",
+              "other"
+            ],
+            "title": "Organization Kind",
+            "type": "string"
+          },
+          "organization_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 12,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "email",
+          "password",
+          "organization_name"
+        ],
+        "title": "RegisterRequest",
+        "type": "object"
+      },
       "RenditionOut": {
         "properties": {
           "height": {
@@ -5337,6 +5398,68 @@
           }
         },
         "summary": "The signed-in user and their active memberships",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/options": {
+      "get": {
+        "operationId": "auth_options_api_v1_auth_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthOptionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Public authentication capabilities",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register a new user and organisation",
         "tags": [
           "auth"
         ]

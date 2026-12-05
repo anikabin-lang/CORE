@@ -14,6 +14,22 @@ def test_defaults_without_database(clean_env: pytest.MonkeyPatch) -> None:
     assert s.app_env == "local"
     assert s.database is None
     assert s.database_display == "not configured"
+    assert s.public_registration_enabled is False
+    assert s.trusted_proxy_cidrs == ()
+    assert s.trusted_proxy_networks == ()
+
+
+def test_public_registration_and_trusted_proxy_parsing(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("PUBLIC_REGISTRATION_ENABLED", "true")
+    clean_env.setenv("TRUSTED_PROXY_CIDRS", "10.0.0.0/8, 127.0.0.1/32")
+    s = Settings(_env_file=None)
+    assert s.public_registration_enabled is True
+    assert s.trusted_proxy_cidrs == ("10.0.0.0/8", "127.0.0.1/32")
+    assert len(s.trusted_proxy_networks) == 2
+
+    clean_env.setenv("TRUSTED_PROXY_CIDRS", "not-a-cidr")
+    with pytest.raises(ValidationError, match="TRUSTED_PROXY_CIDRS"):
+        Settings(_env_file=None)
 
 
 def test_app_database_is_core_app(clean_env: pytest.MonkeyPatch) -> None:

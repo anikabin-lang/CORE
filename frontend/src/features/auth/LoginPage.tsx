@@ -12,7 +12,7 @@ import { BrandMark } from "../../app/BrandMark";
 import { Blueprint } from "../../components/cinematic/Blueprint";
 
 import styles from "./LoginPage.module.css";
-import { expiredKey, useLogin, useMe } from "./queries";
+import { expiredKey, useAuthOptions, useLogin, useMe } from "./queries";
 import { useOutsideWorkspace } from "../../app/appearance";
 
 const schema = z.object({
@@ -30,6 +30,7 @@ function safeNext(from: unknown): string {
 export function LoginPage() {
   useOutsideWorkspace();
   const me = useMe();
+  const options = useAuthOptions();
   const location = useLocation();
   const client = useQueryClient();
   const login = useLogin();
@@ -37,8 +38,15 @@ export function LoginPage() {
   const expired = client.getQueryData(expiredKey) === true;
   const state = location.state as { from?: { pathname: string; search: string } } | null;
   const next = safeNext(state?.from ? `${state.from.pathname}${state.from.search}` : "/");
+  const registrationEnabled = options.data?.public_registration_enabled ?? false;
 
-  if (me.isPending) return <LoadingState label="Checking your session…" />;
+  if (me.isPending) {
+    return (
+      <main className={styles.formPanel} aria-busy="true">
+        <LoadingState label="Checking your session…" />
+      </main>
+    );
+  }
   if (me.data) return <Navigate to={next} replace />;
 
   const serverError = login.error
@@ -66,14 +74,15 @@ export function LoginPage() {
           </p>
         </div>
       </section>
-      <section className={styles.formPanel}>
+      <section className={styles.formPanel} aria-labelledby="login-heading">
         <form
           className={styles.card}
+          aria-busy={login.isPending || undefined}
           onSubmit={(e) => void handleSubmit((v) => login.mutate(v))(e)}
           noValidate
         >
           <p className={styles.eyebrow}>Workspace access</p>
-          <h1>Sign in to CORE</h1>
+          <h1 id="login-heading">Sign in to CORE</h1>
           {expired ? (
             <p role="status" className={styles.notice}>
               Your session ended. Sign in again to continue.
@@ -101,10 +110,16 @@ export function LoginPage() {
           <Button type="submit" busy={login.isPending}>
             Sign in
           </Button>
-          <p className={styles.help}>
-            New to an organisation? Open the invitation link you were sent. Accounts are created by
-            invitation only.
-          </p>
+          {registrationEnabled ? (
+            <p className={styles.help}>
+              New organisation? <Link to="/register">Create account</Link>. Joining an existing
+              organisation? Open the invitation link you were sent.
+            </p>
+          ) : (
+            <p className={styles.help}>
+              New to an organisation? Open the invitation link you were sent.
+            </p>
+          )}
         </form>
       </section>
     </main>

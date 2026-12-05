@@ -151,7 +151,7 @@ INFERENCE_TABLES = {  # revision 0006
     "human_review",
 }
 INVENTORY_TABLES = {"component_inventory_item", "component_evidence"}  # revision 0007
-HEAD = "0008"
+HEAD = "0009"
 
 
 def pg_function_def(snap: dict[str, list[tuple[Any, ...]]], name: str) -> str:
@@ -233,7 +233,11 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     command.upgrade(cfg, "0007")
     at_0007 = snapshot(db)
 
-    # Head (0008): one prediction CHECK relaxed.
+    # Revision 0008: one prediction CHECK relaxed.
+    command.upgrade(cfg, "0008")
+    at_0008 = snapshot(db)
+
+    # Head (0009): registration auth_event and auth_throttle CHECKs extended.
     command.upgrade(cfg, "head")
     first = snapshot(db)
     assert _tables(first) == (
@@ -275,6 +279,15 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     }
     assert "model_run_chunk_id" in claimer_columns
     assert "model_run_chunk_id" in pg_function_def(first, "claim_next_job")
+    auth_event_checks = {r[1]: r[2] for r in first["constraints"] if r[0] == "core.auth_event"}
+    assert "'register_succeeded'" in auth_event_checks["auth_event_event_check"]
+    assert "'register_failed'" in auth_event_checks["auth_event_event_check"]
+    assert "'register_throttled'" in auth_event_checks["auth_event_event_check"]
+    auth_throttle_checks = {
+        r[1]: r[2] for r in first["constraints"] if r[0] == "core.auth_throttle"
+    }
+    assert "'register_ip'" in auth_throttle_checks["auth_throttle_scope_check"]
+    assert "'register_email'" in auth_throttle_checks["auth_throttle_scope_check"]
     assert first["version"] == [(HEAD,)]
     # The claimer can use the schema but not create in it once the migration is done.
     assert first["schema_usage"] == [(True, True, False)]
@@ -290,6 +303,8 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     )
 
     # Downgrade one revision at a time: exactly the earlier catalogs again.
+    command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0008
     command.downgrade(cfg, "-1")
     assert snapshot(db) == at_0007
     command.downgrade(cfg, "-1")
@@ -426,3 +441,22 @@ async def _bootstrap_as(db: TestDatabase) -> None:
 def test_bootstrap_refuses_a_non_superuser(migration_test_database: TestDatabase) -> None:
     with pytest.raises(PermissionError):
         asyncio.run(_bootstrap_as(migration_test_database))
+
+
+def test_migration_0009_downgrade_fails_safely_with_registration_events(
+    migration_test_database: TestDatabase,
+) -> None:
+    db = migration_test_database
+    cfg = alembic_config(db.migrator_url)
+    command.upgrade(cfg, "head")
+
+    async def _insert_reg_event() -> None:
+        conn = await _connect(db.migrator_url)
+        try:
+            await conn.execute("INSERT INTO core.auth_event (event) VALUES ('register_succeeded')")
+        finally:
+            await conn.close()
+
+    asyncio.run(_insert_reg_event())
+    with pytest.raises(Exception, match="auth_event_event_check"):
+        command.downgrade(cfg, "-1")

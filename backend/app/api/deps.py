@@ -97,8 +97,13 @@ RequestId = Annotated[str | None, Depends(request_id)]
 
 
 def client_info(request: Request) -> ClientInfo:
+    settings = get_settings(request)
     return ClientInfo(
-        ip=client_ip(request.client.host if request.client else None),
+        ip=client_ip(
+            request.client.host if request.client else None,
+            forwarded_for=request.headers.get("x-forwarded-for"),
+            trusted_proxy_cidrs=settings.trusted_proxy_networks,
+        ),
         user_agent=clip_user_agent(request.headers.get("user-agent")),
         request_id=request_id_from_scope(request.scope),
     )

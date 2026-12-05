@@ -63,6 +63,21 @@ async def insert_user(s: AsyncSession, email: str, display_name: str) -> uuid.UU
     return user_id
 
 
+async def insert_registered_user(
+    s: AsyncSession, *, email: str, display_name: str, password_hash: str
+) -> uuid.UUID:
+    """Insert a newly self-registered user with their Argon2id password hash."""
+    user_id = uuid.uuid7()
+    await s.execute(
+        text(
+            'INSERT INTO core."user" (id, email, display_name, password_hash) '
+            "VALUES (:id, :email, :name, :hash)"
+        ),
+        {"id": user_id, "email": email, "name": display_name, "hash": password_hash},
+    )
+    return user_id
+
+
 async def set_initial_password(
     s: AsyncSession, user_id: uuid.UUID, password_hash: str, display_name: str | None
 ) -> bool:

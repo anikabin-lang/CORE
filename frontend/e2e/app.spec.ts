@@ -82,9 +82,20 @@ test.describe("public pages", () => {
     w.expectClean();
   });
 
-  test("signed-out visitors reach the login page; unknown addresses say so", async ({ page }) => {
+  test("signed-out visitors see the public overview at / and reach /login from protected routes", async ({
+    page,
+  }) => {
     const w = watch(page);
     await page.goto("/");
+    await expect(page.getByRole("link", { name: "Create account" }).first()).toHaveAttribute(
+      "href",
+      "/register",
+    );
+    await expect(page.getByRole("link", { name: "Sign in" }).first()).toHaveAttribute(
+      "href",
+      "/login",
+    );
+    await page.goto("/dashboard");
     await page.waitForURL("**/login**");
     await page.goto("/orgs/00000000-0000-0000-0000-000000000000/loads");
     await page.waitForURL("**/login**");
@@ -125,6 +136,38 @@ test.describe("authentication", () => {
     await page.goto(workspace);
     await page.waitForURL("**/login**");
     expect((await page.request.get("/api/v1/auth/me")).status()).toBe(401);
+    w.expectClean();
+  });
+
+  test("public self-registration creates an organisation, signs in, signs out via /logout, and signs back in", async ({
+    page,
+  }) => {
+    const w = watch(page);
+    const regEmail = `e2e-reg-${run}@example.test`;
+    const regPass = `e2e-passphrase-${run}-1234`;
+    const orgName = `E2E Yard ${run}`;
+
+    await page.goto("/");
+    await page.getByRole("link", { name: "Create account" }).first().click();
+    await page.waitForURL("**/register");
+    await page.getByLabel("Full name").fill("E2E Self Registered");
+    await page.getByLabel("Email").fill(regEmail);
+    await page.getByLabel("Password").fill(regPass);
+    await page.getByLabel("Organisation name").fill(orgName);
+    await page.getByLabel("Organisation type").selectOption("contractor");
+    await page.getByRole("button", { name: "Create account" }).click();
+
+    await page.waitForURL("**/orgs/**");
+    await expectPageReady(page);
+    await expect(page.getByRole("heading", { name: orgName })).toBeVisible();
+
+    await page.goto("/logout");
+    await page.waitForURL("**/login");
+    await page.getByLabel("Email").fill(regEmail);
+    await page.getByLabel("Password").fill(regPass);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL("**/orgs/**");
+    await expect(page.getByRole("heading", { name: orgName })).toBeVisible();
     w.expectClean();
   });
 

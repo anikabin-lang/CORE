@@ -50,7 +50,7 @@ uv run uvicorn --factory app.main:create_app --reload
 | `/api/v1/orgs/{org_id}/…` | Organisation, members, invitations (permission-checked) |
 | `/api/v1/docs`, `/api/v1/openapi.json` | API docs and schema |
 
-There is no sign-up. To create an organisation and invite its first admin (as `core_app`; the invitation link is printed, the token is not stored):
+Public self-registration (`POST /api/v1/auth/register`) is gated by `PUBLIC_REGISTRATION_ENABLED` (default `false`; `D-047`) and creates a new organisation; joining existing organisations remains invitation-only. To create an organisation and invite its first admin via CLI (as `core_app`; the invitation link is printed, the token is not stored):
 
 ```bash
 uv run python -m app.admin.create_organization --name "Demo Recovery" --slug demo-recovery \

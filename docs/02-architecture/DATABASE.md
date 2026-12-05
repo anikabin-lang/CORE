@@ -76,9 +76,9 @@ erDiagram
 
 **Invitation** (tenant, RLS): `id, organization_id, membership_id (composite FK to the invited membership), email, token_hash (SHA-256, unique), invited_by, created_at, expires_at, accepted_at, revoked_at`. At most one open invitation per membership.
 
-**AuthEvent** (global, append-only, Task 04): `id, event (login_succeeded | login_failed | login_throttled | logout), user_id (NULL when the account is unknown), ip inet, user_agent, request_id, occurred_at`. Sign-in events have no organisation, so they cannot go in `audit_event`. `core_app` may only INSERT; a trigger blocks UPDATE, DELETE and TRUNCATE. It holds IP addresses and user agents: retention is an open question (DPDP).
+**AuthEvent** (global, append-only, Task 04, A2.1): `id, event (login_succeeded | login_failed | login_throttled | logout | register_succeeded | register_failed | register_throttled), user_id (NULL when the account is unknown), ip inet, user_agent, request_id, occurred_at`. Sign-in and registration events have no organisation, so they cannot go in `audit_event`. `core_app` may only INSERT; a trigger blocks UPDATE, DELETE and TRUNCATE. It holds IP addresses and user agents: retention is an open question (DPDP).
 
-**AuthThrottle** (global, Task 04): `key_hash (SHA-256 of "account:<email>" or "ip:<address>"), scope (account | ip), window_started_at, attempts`. Login attempt counters (D-023). The hash is pseudonymous, not anonymous. Expired rows are deleted in small batches during logins.
+**AuthThrottle** (global, Task 04, A2.1): `key_hash (SHA-256 of "account:<email>", "ip:<address>", "register_ip:<address>", or "register_email:<email>"), scope (account | ip | register_ip | register_email), window_started_at, attempts`. Attempt counters (D-023, D-047). The hash is pseudonymous, not anonymous. Expired rows are deleted in small batches during auth attempts.
 
 **Invitation lookup by token** (Task 04): a SELECT-only policy `invitation_by_token` shows `core_app` the one invitation whose `token_hash` equals the transaction-local `app.invitation_token_hash`. Nothing else becomes visible.
 

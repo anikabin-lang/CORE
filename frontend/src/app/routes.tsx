@@ -1,7 +1,11 @@
+import { lazy, Suspense } from "react";
 import { Link, Navigate, useSearchParams, type RouteObject } from "react-router";
 
+import { ErrorState, LoadingState } from "../components/States";
 import { LoginPage } from "../features/auth/LoginPage";
-import { useMe } from "../features/auth/queries";
+import { LogoutPage } from "../features/auth/LogoutPage";
+import { RegisterPage } from "../features/auth/RegisterPage";
+import { useAuthOptions, useMe } from "../features/auth/queries";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { InspectionsPage } from "../features/inspections/InspectionsPage";
 import { LoadDetailPage } from "../features/loads/LoadDetailPage";
@@ -22,9 +26,12 @@ import { StatusScreen } from "./StatusScreen";
 
 /** Sections ``/?to=`` may open: the workspace navigation's own entries, nothing else. */
 const SECTIONS = new Set(NAV_GROUPS.flatMap((g) => g.items.map((i) => i.to)).filter(Boolean));
+const LazyOverviewPage = lazy(async () => ({
+  default: (await import("../features/overview/OverviewPage")).OverviewPage,
+}));
 
 /**
- * ``/``: the first organisation of the signed-in user (validated again by OrgLayout).
+ * ``/`` and ``/dashboard``: the first organisation of the signed-in user (validated again by OrgLayout).
  * ``/?to=<section>`` opens that section of it, so public pages can link into the workspace
  * without knowing an organisation; anything not in the navigation falls back to the dashboard.
  */
@@ -51,16 +58,56 @@ function OrgRedirect() {
   return <Navigate to={`/orgs/${first.organization_id}${section}`} replace />;
 }
 
+function OverviewRoute() {
+  const me = useMe();
+  const options = useAuthOptions();
+  return (
+    <Suspense fallback={<LoadingState label="Loading CORE…" />}>
+      <LazyOverviewPage
+        signedIn={Boolean(me.data)}
+        registrationEnabled={options.data?.public_registration_enabled ?? false}
+      />
+    </Suspense>
+  );
+}
+
+/**
+ * ``/``: authenticated visitors continue to their organisation dashboard; unauthenticated
+ * visitors see the public CORE overview with Create Account and Sign In actions (D-047).
+ */
+function HomePage() {
+  const me = useMe();
+  const options = useAuthOptions();
+  if (me.isPending) {
+    return (
+      <main aria-busy="true">
+        <LoadingState label="Checking your session…" />
+      </main>
+    );
+  }
+  if (me.isError) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
+  if (me.data) return <OrgRedirect />;
+  return (
+    <Suspense fallback={<LoadingState label="Loading CORE…" />}>
+      <LazyOverviewPage
+        signedIn={false}
+        registrationEnabled={options.data?.public_registration_enabled ?? false}
+      />
+    </Suspense>
+  );
+}
+
 export const routes: RouteObject[] = [
+  { index: true, element: <HomePage />, errorElement: <RouteError /> },
   {
-    // The cinematic Overview. Public and data-free; its heavy 3D code loads only here.
+    // The cinematic Overview. Public and data-free; its heavy 3D code loads only here and at /.
     path: "/overview",
-    lazy: async () => ({
-      Component: (await import("../features/overview/OverviewPage")).OverviewPage,
-    }),
+    element: <OverviewRoute />,
     errorElement: <RouteError />,
   },
+  { path: "/register", element: <RegisterPage />, errorElement: <RouteError /> },
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
+  { path: "/logout", element: <LogoutPage />, errorElement: <RouteError /> },
   // Public: the link in the invitation email (token in the URL fragment).
   {
     path: "/invitations/accept",
@@ -73,7 +120,7 @@ export const routes: RouteObject[] = [
     element: <RequireAuth />,
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <OrgRedirect /> },
+      { path: "dashboard", element: <OrgRedirect /> },
       {
         path: "orgs/:orgId",
         element: <OrgLayout />,

@@ -41,6 +41,15 @@
   border-color: var(--colour-danger);
   background: var(--colour-danger-bg);
 }
+.field select option {
+  background: var(--colour-surface);
+  color: var(--colour-text);
+}
+.hint {
+  margin: 0;
+  color: var(--colour-muted);
+  font-size: var(--text-xs);
+}
 .error {
   margin: 0;
   color: var(--colour-danger);

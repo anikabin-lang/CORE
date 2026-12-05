@@ -34,6 +34,9 @@ export function membership(orgId: string, name: string, role: Me["memberships"][
 /** A small stand-in for the real API contract: sessions, CSRF double submit, problem+json. */
 export class FakeBackend {
   signedIn: boolean;
+  publicRegistrationEnabled: boolean;
+  registeredEmails = new Set<string>(["ada@example.org"]);
+  currentUser = { id: "u-1", email: "ada@example.org", display_name: "Ada Admin" };
   memberships: Me["memberships"];
   /** Organisations the server knows (a membership alone is not trusted by the client). */
   knownOrgs = new Set<string>();
@@ -42,8 +45,15 @@ export class FakeBackend {
   csrf = ANON;
   failRuns = false;
 
-  constructor(options: { signedIn?: boolean; memberships?: Me["memberships"] } = {}) {
+  constructor(
+    options: {
+      signedIn?: boolean;
+      memberships?: Me["memberships"];
+      publicRegistrationEnabled?: boolean;
+    } = {},
+  ) {
     this.signedIn = options.signedIn ?? true;
+    this.publicRegistrationEnabled = options.publicRegistrationEnabled ?? true;
     this.memberships = options.memberships ?? [membership(ORG_A, "Alpha", "org_admin")];
     this.memberships.forEach((m) => this.knownOrgs.add(m.organization_id));
     if (this.signedIn) this.csrf = SESSION;
@@ -51,7 +61,7 @@ export class FakeBackend {
 
   get me(): Me {
     return {
-      user: { id: "u-1", email: "ada@example.org", display_name: "Ada Admin" },
+      user: this.currentUser,
       memberships: this.memberships,
     };
   }
@@ -82,6 +92,46 @@ export class FakeBackend {
       http.get("*/api/v1/auth/csrf", ({ request }) => {
         this.record(request);
         return HttpResponse.json({ csrf_token: this.csrf });
+      }),
+      http.get("*/api/v1/auth/options", ({ request }) => {
+        this.record(request);
+        return HttpResponse.json({
+          public_registration_enabled: this.publicRegistrationEnabled,
+        });
+      }),
+      http.post("*/api/v1/auth/register", async ({ request }) => {
+        this.record(request);
+        if (!this.csrfOk(request)) return problem(403, "csrf_failed", "CSRF check failed.");
+        if (!this.publicRegistrationEnabled) {
+          return problem(404, "not_found", "Not found.");
+        }
+        const body = (await request.json()) as {
+          full_name: string;
+          email: string;
+          password: string;
+          organization_name: string;
+          organization_kind: string;
+        };
+        const normalized = body.email.trim().toLowerCase();
+        if (this.registeredEmails.has(normalized)) {
+          return problem(
+            409,
+            "conflict",
+            "Registration could not be completed. If you already have an account, please sign in.",
+          );
+        }
+        this.registeredEmails.add(normalized);
+        const newOrgId = "33333333-3333-4333-8333-333333333333";
+        this.knownOrgs.add(newOrgId);
+        this.currentUser = {
+          id: "u-new",
+          email: normalized,
+          display_name: body.full_name.trim(),
+        };
+        this.memberships = [membership(newOrgId, body.organization_name.trim(), "org_admin")];
+        this.signedIn = true;
+        this.csrf = SESSION;
+        return HttpResponse.json({ ...this.me, csrf_token: SESSION }, { status: 201 });
       }),
       http.post("*/api/v1/auth/login", async ({ request }) => {
         this.record(request);

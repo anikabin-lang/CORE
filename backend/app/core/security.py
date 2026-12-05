@@ -13,6 +13,7 @@ import hmac
 import ipaddress
 import re
 import secrets
+import unicodedata
 from dataclasses import dataclass
 
 import anyio
@@ -27,6 +28,7 @@ _CSRF_PATTERN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 
 PASSWORD_MIN_LENGTH = 12
 PASSWORD_MAX_LENGTH = 1024
+_SLUG_NON_ALNUM = re.compile(r"[^a-z0-9]+")
 
 
 # --------------------------------------------------------------------- tokens
@@ -84,6 +86,28 @@ def normalize_email(value: str) -> str:
     return email.lower()
 
 
+def validate_new_password(value: str) -> str:
+    """Reject whitespace-only passwords while preserving arbitrary passphrases."""
+    if not value.strip():
+        raise ValueError("Password cannot be blank or whitespace only.")
+    return value
+
+
+def organization_slug_from_name(name: str, *, suffix: str | None = None) -> str:
+    """Derive a collision-resistant slug matching PostgreSQL's ``organization_slug_check``.
+
+    Always appends a short random hex suffix so duplicate organisation names do
+    not collide and cannot be used to probe existing organisations.
+    """
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    cleaned = _SLUG_NON_ALNUM.sub("-", ascii_name.lower()).strip("-")
+    base = cleaned or "org"
+    tail = suffix if suffix is not None else secrets.token_hex(3)
+    max_prefix = 63 - 1 - len(tail)
+    prefix = base[:max_prefix].rstrip("-") or "org"
+    return f"{prefix}-{tail}"
+
+
 # ---------------------------------------------------------------- passwords
 
 
@@ -130,18 +154,34 @@ class PasswordHashing:
 # --------------------------------------------------------------- client info
 
 
-def client_ip(host: str | None) -> str | None:
-    """The peer address if it is an IP address (TestClient reports "testclient").
+def client_ip(
+    host: str | None,
+    *,
+    forwarded_for: str | None = None,
+    trusted_proxy_cidrs: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (),
+) -> str | None:
+    """Resolve the client IP from the peer address and optional trusted proxy chain.
 
-    This is the direct peer. Behind a reverse proxy it is the proxy's address,
-    so trusted forwarding headers must be configured when one is deployed.
+    ``X-Forwarded-For`` is ignored unless ``host`` is a valid IP inside
+    ``trusted_proxy_cidrs``. When trusted, walks the forwarded list right-to-left
+    and returns the first valid IP outside ``trusted_proxy_cidrs``.
     """
     if not host:
         return None
     try:
-        return str(ipaddress.ip_address(host))
+        peer = ipaddress.ip_address(host)
     except ValueError:
         return None
+    if trusted_proxy_cidrs and forwarded_for and any(peer in net for net in trusted_proxy_cidrs):
+        hops = [part.strip() for part in forwarded_for.split(",") if part.strip()]
+        for hop in reversed(hops):
+            try:
+                addr = ipaddress.ip_address(hop)
+            except ValueError:
+                return str(peer)
+            if not any(addr in net for net in trusted_proxy_cidrs):
+                return str(addr)
+    return str(peer)
 
 
 def clip_user_agent(value: str | None) -> str | None:

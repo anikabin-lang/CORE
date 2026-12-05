@@ -29,8 +29,11 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
+
 from app.core.config import Settings
 from app.core.db import Database
+from app.core.db_errors import constraint_name
 from app.core.email import EmailDeliveryUnavailable, EmailMessage, EmailSender
 from app.core.errors import (
     AppError,
@@ -47,6 +50,7 @@ from app.core.security import (
     is_token_shaped,
     new_token,
     normalize_email,
+    organization_slug_from_name,
     token_hash,
 )
 from app.core.tenancy import (
@@ -101,9 +105,13 @@ class EmailUnavailable(AppError):
 
 
 INVALID_CREDENTIALS_DETAIL = "The email address or password is incorrect."
+REGISTRATION_CONFLICT_DETAIL = (
+    "Registration could not be completed. If you already have an account, please sign in."
+)
 INVITATION_INVALID_DETAIL = "This invitation is invalid, has expired or has already been used."
 # Membership is resolved before any tenant context; every failure looks the same.
 ORG_NOT_FOUND_DETAIL = "Organization not found."
+_MAX_SLUG_ATTEMPTS = 5
 
 
 # --------------------------------------------------------------- values
@@ -158,29 +166,71 @@ class IdentityService:
 
     # ------------------------------------------------------------- login
 
+    async def _check_throttle(
+        self,
+        keys: list[tuple[bytes, str, int]],
+        *,
+        window_s: int,
+        event: str,
+        detail: str,
+        client: ClientInfo,
+    ) -> None:
+        """Count an attempt in its own committed transaction; raise 429 if over a limit."""
+        retry_after = 0.0
+        async with global_session(self.db) as session:
+            for key, scope, limit in keys:
+                attempts, remaining = await repo.throttle_hit(
+                    session, key_hash=key, scope=scope, window_s=window_s
+                )
+                if attempts > limit:
+                    retry_after = max(retry_after, remaining)
+            await repo.throttle_cleanup(session, window_s)
+        if retry_after > 0:
+            await self._auth_event(event, None, client)
+            raise TooManyAttempts(
+                detail,
+                headers={"Retry-After": str(max(1, int(retry_after + 0.999)))},
+            )
+
     async def _count_attempt(self, email_key: str, client: ClientInfo) -> None:
-        """Count this attempt (own transaction, committed). Raise 429 if over a limit."""
         s = self.settings
         keys = [
             (token_hash_text(f"account:{email_key}"), "account", s.login_max_attempts_per_account)
         ]
         if client.ip is not None:
             keys.append((token_hash_text(f"ip:{client.ip}"), "ip", s.login_max_attempts_per_ip))
-        retry_after = 0.0
-        async with global_session(self.db) as session:
-            for key, scope, limit in keys:
-                attempts, remaining = await repo.throttle_hit(
-                    session, key_hash=key, scope=scope, window_s=s.login_window_s
-                )
-                if attempts > limit:
-                    retry_after = max(retry_after, remaining)
-            await repo.throttle_cleanup(session, s.login_window_s)
-        if retry_after > 0:
-            await self._auth_event("login_throttled", None, client)
-            raise TooManyAttempts(
-                "Too many sign-in attempts. Try again later.",
-                headers={"Retry-After": str(max(1, int(retry_after + 0.999)))},
+        await self._check_throttle(
+            keys,
+            window_s=s.login_window_s,
+            event="login_throttled",
+            detail="Too many sign-in attempts. Try again later.",
+            client=client,
+        )
+
+    async def _count_register_attempt(self, email_key: str, client: ClientInfo) -> None:
+        s = self.settings
+        keys = [
+            (
+                token_hash_text(f"register_email:{email_key}"),
+                "register_email",
+                s.register_max_attempts_per_email,
             )
+        ]
+        if client.ip is not None:
+            keys.append(
+                (
+                    token_hash_text(f"register_ip:{client.ip}"),
+                    "register_ip",
+                    s.register_max_attempts_per_ip,
+                )
+            )
+        await self._check_throttle(
+            keys,
+            window_s=s.register_window_s,
+            event="register_throttled",
+            detail="Too many registration attempts. Try again later.",
+            client=client,
+        )
 
     async def _auth_event(self, event: str, user_id: uuid.UUID | None, client: ClientInfo) -> None:
         async with global_session(self.db) as session:
@@ -192,6 +242,104 @@ class IdentityService:
                 user_agent=client.user_agent,
                 request_id=client.request_id,
             )
+
+    async def register(
+        self,
+        *,
+        full_name: str,
+        email: str,
+        password: str,
+        organization_name: str,
+        organization_kind: str,
+        client: ClientInfo,
+        presented_token: str | None,
+    ) -> IssuedSession:
+        """Register a user, new organisation, active org_admin membership and session."""
+        if not self.settings.public_registration_enabled:
+            raise NotFound("Not found.")
+        try:
+            normalized = normalize_email(email)
+        except InvalidEmailError:
+            raise ValidationFailed(
+                "Enter a valid email address.",
+                errors=[{"field": "email", "message": "Enter a valid email address."}],
+            ) from None
+
+        await self._count_register_attempt(normalized, client)
+        password_hash = await self.passwords.hash(password)
+
+        for _ in range(_MAX_SLUG_ATTEMPTS):
+            org_id = uuid.uuid7()
+            slug = organization_slug_from_name(organization_name)
+            try:
+                async with tenant_session(self.db, TenantContext(org_id=org_id)) as session:
+                    user_id = await repo.insert_registered_user(
+                        session,
+                        email=normalized,
+                        display_name=full_name,
+                        password_hash=password_hash,
+                    )
+                    await repo.insert_organization(
+                        session,
+                        org_id=org_id,
+                        name=organization_name,
+                        slug=slug,
+                        kind=organization_kind,
+                    )
+                    await set_tenant_context(
+                        session, TenantContext(org_id=org_id, user_id=user_id, role=Role.ORG_ADMIN)
+                    )
+                    membership_id = await repo.insert_membership(
+                        session,
+                        org_id=org_id,
+                        user_id=user_id,
+                        role=Role.ORG_ADMIN,
+                        status="active",
+                        invited_by=None,
+                    )
+                    await repo.insert_audit_event(
+                        session,
+                        org_id=org_id,
+                        actor_user_id=user_id,
+                        action="organization.created",
+                        entity_type="organization",
+                        entity_id=org_id,
+                        changes=_changes(
+                            slug=slug, kind=organization_kind, source="self_registration"
+                        ),
+                        request_id=client.request_id,
+                    )
+                    await repo.insert_audit_event(
+                        session,
+                        org_id=org_id,
+                        actor_user_id=user_id,
+                        action="membership.activated",
+                        entity_type="membership",
+                        entity_id=membership_id,
+                        changes=_changes(role=str(Role.ORG_ADMIN), source="self_registration"),
+                        request_id=client.request_id,
+                    )
+                    issued = await self._issue_session(session, user_id, client, presented_token)
+                    await repo.insert_auth_event(
+                        session,
+                        event="register_succeeded",
+                        user_id=user_id,
+                        ip=client.ip,
+                        user_agent=client.user_agent,
+                        request_id=client.request_id,
+                    )
+                log.info("auth.register_succeeded", user_id=str(user_id), org_id=str(org_id))
+                return issued
+            except IntegrityError as exc:
+                cname = constraint_name(exc)
+                if cname == "organization_slug_key":
+                    continue
+                if cname == "user_email_key":
+                    await self._auth_event("register_failed", None, client)
+                    raise Conflict(REGISTRATION_CONFLICT_DETAIL) from None
+                raise
+
+        raise Conflict("Could not allocate a unique organisation identifier. Try again.")
 
     async def login(
         self, email: str, password: str, client: ClientInfo, presented_token: str | None

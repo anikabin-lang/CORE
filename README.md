@@ -531,7 +531,7 @@ The measures below are implemented in the codebase. CORE makes **no claim of reg
 | Area | Approach |
 |---|---|
 | **Sessions** | A 256-bit random token in an `HttpOnly`, `SameSite=Lax` cookie, which is `Secure` and `__Host-`-prefixed outside local and test. Only its SHA-256 is stored. Sessions have idle (12 h) and absolute (7 days) expiry, checked on every request, and a new session is issued on sign-in. |
-| **Passwords** | Argon2id. Sign-in failures look the same whatever the cause. There is no self-service sign-up: an operator creates an organisation, and its first admin is invited. |
+| **Passwords** | Argon2id. Sign-in failures look the same whatever the cause. Self-registration is gated by `PUBLIC_REGISTRATION_ENABLED` (default `false`; [D-047](DECISIONS.md)) and creates a new organisation; joining existing organisations remains invitation-only, and operators can still provision organisations via CLI. |
 | **Throttling** | Sign-in attempts are counted per account and per IP in PostgreSQL before the password is checked. Over the limit, the answer is `429` with `Retry-After`. |
 | **CSRF** | An `X-CSRF-Token` header is required on every state-changing request, and it is bound to the session token. |
 | **Authorisation** | Membership roles are `org_admin`, `project_manager`, `operator`, `reviewer` and `viewer`, checked against a permission matrix. Roles are read on every request, so revocations apply immediately. |

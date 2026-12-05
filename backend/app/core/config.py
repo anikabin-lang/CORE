@@ -21,13 +21,14 @@ configure the database explicitly.
 
 from __future__ import annotations
 
+import ipaddress
 import os
 from functools import cached_property
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
@@ -112,6 +113,15 @@ class Settings(BaseSettings):
     login_window_s: int = Field(default=15 * 60, ge=1)
     login_max_attempts_per_account: int = Field(default=5, ge=1)
     login_max_attempts_per_ip: int = Field(default=50, ge=1)
+    # Public self-registration (D-047). Fail-closed by default; enable explicitly
+    # via PUBLIC_REGISTRATION_ENABLED=true in local dev or competition deployment.
+    public_registration_enabled: bool = False
+    register_window_s: int = Field(default=15 * 60, ge=1)
+    register_max_attempts_per_ip: int = Field(default=20, ge=1)
+    register_max_attempts_per_email: int = Field(default=5, ge=1)
+    # Reverse-proxy CIDRs whose X-Forwarded-For header is trusted. Empty by default:
+    # forwarded headers are ignored until a hosting proxy is explicitly configured.
+    trusted_proxy_cidrs: Annotated[tuple[str, ...], NoDecode] = ()
     # Invitations.
     invitation_ttl_s: int = Field(default=7 * 24 * 3600, ge=60)
     # Where the browser app lives; invitation links point here.
@@ -203,6 +213,24 @@ class Settings(BaseSettings):
     def _blank_password_is_unset(cls, value: SecretStr | None) -> SecretStr | None:
         return _blank_is_none(value)
 
+    @field_validator("trusted_proxy_cidrs", mode="before")
+    @classmethod
+    def _parse_trusted_proxy_cidrs(cls, value: object) -> object:
+        if isinstance(value, str):
+            parts = [item.strip() for item in value.split(",") if item.strip()]
+            return tuple(parts)
+        return value
+
+    @field_validator("trusted_proxy_cidrs", mode="after")
+    @classmethod
+    def _validate_trusted_proxy_cidrs(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        for raw in value:
+            try:
+                ipaddress.ip_network(raw, strict=False)
+            except ValueError:
+                raise ValueError(f"invalid TRUSTED_PROXY_CIDRS entry: {raw!r}") from None
+        return value
+
     @model_validator(mode="after")
     def _require_database_outside_local(self) -> Settings:
         if self.app_env in ("staging", "production") and self.database is None:
@@ -275,6 +303,12 @@ class Settings(BaseSettings):
         if self.session_cookie_secure is not None:
             return self.session_cookie_secure
         return self.app_env not in ("local", "test")
+
+    @cached_property
+    def trusted_proxy_networks(
+        self,
+    ) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+        return tuple(ipaddress.ip_network(raw, strict=False) for raw in self.trusted_proxy_cidrs)
 
     def _role_url(self, user: str, password: SecretStr | None) -> URL | None:
         if password is None:

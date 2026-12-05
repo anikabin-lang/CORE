@@ -94,24 +94,29 @@ const LAYOUT: Record<(typeof CHAPTERS)[number]["id"], number> = {
 };
 
 /** The footer's link columns: real destinations only, the rest is plain text. */
-const FOOTER_COLUMNS: FooterColumn[] = [
-  {
-    title: "Workspace",
-    links: [
-      { label: "Open the workspace", href: "/" },
-      { label: "Sign in", href: "/login" },
-    ],
-  },
-  {
-    // the workspace's own sections, opened in the visitor's organisation (see OrgRedirect)
-    title: "Platform",
-    links: [
-      { label: "Surveys and inspections", href: "/?to=projects" },
-      { label: "Material review", href: "/?to=inspections" },
-      { label: "Recovered inventory", href: "/?to=inventory" },
-    ],
-  },
-];
+function footerColumns(signedIn: boolean, registrationEnabled: boolean): FooterColumn[] {
+  return [
+    {
+      title: "Workspace",
+      links: [
+        ...(registrationEnabled && !signedIn
+          ? [{ label: "Create account", href: "/register" }]
+          : []),
+        { label: "Open the workspace", href: signedIn ? "/dashboard" : "/" },
+        { label: "Sign in", href: "/login" },
+      ],
+    },
+    {
+      // the workspace's own sections, opened in the visitor's organisation (see OrgRedirect)
+      title: "Platform",
+      links: [
+        { label: "Surveys and inspections", href: "/?to=projects" },
+        { label: "Material review", href: "/?to=inspections" },
+        { label: "Recovered inventory", href: "/?to=inventory" },
+      ],
+    },
+  ];
+}
 
 /** Scroll length of the pinned journey, in viewport heights. */
 const JOURNEY_VH = 1900;
@@ -137,7 +142,15 @@ function Words({ text }: { text: string }) {
 }
 
 /** The CORE landing page: one continuous, scroll-driven journey through a deconstruction. */
-export function OverviewPage() {
+export interface OverviewPageProps {
+  signedIn?: boolean;
+  registrationEnabled?: boolean;
+}
+
+export function OverviewPage({
+  signedIn = false,
+  registrationEnabled = true,
+}: OverviewPageProps = {}) {
   useOutsideWorkspace();
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const lite = useMediaQuery("(max-width: 760px), (pointer: coarse)");
@@ -366,12 +379,31 @@ export function OverviewPage() {
           </span>
         </div>
         <nav className={styles.actions} aria-label="Account">
-          <Link to="/login" className={styles.linkQuiet}>
-            Sign in
-          </Link>
-          <Link to="/" className={styles.linkSolid}>
-            Open workspace
-          </Link>
+          {signedIn ? (
+            <>
+              <Link to="/logout" className={styles.linkQuiet}>
+                Sign out
+              </Link>
+              <Link to="/dashboard" className={styles.linkSolid}>
+                Open workspace
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className={styles.linkQuiet}>
+                Sign in
+              </Link>
+              {registrationEnabled ? (
+                <Link to="/register" className={styles.linkSolid}>
+                  Create account
+                </Link>
+              ) : (
+                <Link to="/login" className={styles.linkSolid}>
+                  Open workspace
+                </Link>
+              )}
+            </>
+          )}
         </nav>
       </header>
 
@@ -505,9 +537,27 @@ export function OverviewPage() {
                 ) : null}
                 {c.id === "workspace" ? (
                   <div className={styles.ctaRow}>
-                    <Link to="/" className={styles.linkSolid}>
-                      Open the workspace
-                    </Link>
+                    {signedIn ? (
+                      <Link to="/dashboard" className={styles.linkSolid}>
+                        Open the workspace
+                      </Link>
+                    ) : registrationEnabled ? (
+                      <>
+                        <Link to="/register" className={styles.linkSolid}>
+                          Create account
+                        </Link>
+                        <Link to="/login" className={styles.linkQuiet}>
+                          Sign in
+                        </Link>
+                        <Link to="/" className={styles.linkQuiet}>
+                          Open the workspace
+                        </Link>
+                      </>
+                    ) : (
+                      <Link to="/" className={styles.linkSolid}>
+                        Open the workspace
+                      </Link>
+                    )}
                     <a href="#after" className={styles.linkQuiet}>
                       How CORE works
                     </a>
@@ -523,7 +573,7 @@ export function OverviewPage() {
             wordmark="CORE"
             label="CORE"
             meta="Construction Material Intelligence and Recovery."
-            columns={FOOTER_COLUMNS}
+            columns={footerColumns(signedIn, registrationEnabled)}
             palette={{ background: "#0e1012", ink: "#f2efe8", warm: "#d99a2b" }}
             monoFamily='"CORE Mono", ui-monospace, "SF Mono", Menlo, monospace'
             fit={0.94}

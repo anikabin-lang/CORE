@@ -45,13 +45,16 @@ The twelve-factor approach: all configuration comes from environment variables, 
 DATABASE_URL (core_app)  MIGRATION_DATABASE_URL (core_migrator)
 S3_ENDPOINT_URL  S3_PUBLIC_ENDPOINT_URL  S3_INTERNAL_ENDPOINT_URL  S3_ADDRESSING_STYLE
 S3_BUCKET  S3_REGION  S3_ACCESS_KEY_ID  S3_SECRET_ACCESS_KEY  S3_CORS_ALLOWED_ORIGINS
-SESSION_SECRET  SESSION_IDLE_MINUTES  SESSION_MAX_DAYS
+SESSION_SECRET  SESSION_IDLE_MINUTES  SESSION_MAX_DAYS  SESSION_COOKIE_SECURE
+PUBLIC_APP_URL  PUBLIC_REGISTRATION_ENABLED (default false; D-047)  TRUSTED_PROXY_CIDRS (default empty, D-047)
 INFERENCE_ADAPTER=mock|http  INFERENCE_URL  INFERENCE_API_TOKEN  INFERENCE_TIMEOUT_S
 INFERENCE_MEDIA_URL_TTL_S  INFERENCE_CHUNK_SIZE  INFERENCE_RENDITION_MAX_PX
 JOB_LEASE_SECONDS  JOB_MAX_ATTEMPTS
 MEDIA_MAX_IMAGE_MB  MEDIA_MAX_VIDEO_MB
 APP_ENV=local|staging|production  LOG_LEVEL
 ```
+
+`PUBLIC_REGISTRATION_ENABLED` defaults to `false` in application configuration; local development (`infrastructure/.env`) and the competition deployment set `PUBLIC_REGISTRATION_ENABLED=true`, and setting it back to `false` disables self-registration without a code change. `TRUSTED_PROXY_CIDRS` defaults to empty (no forwarded headers trusted) until a hosting provider is selected.
 
 Secrets come from the host's secret manager in hosted environments and are never committed.
 

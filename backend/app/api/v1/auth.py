@@ -22,10 +22,12 @@ from app.api.deps import (
 from app.core.config import Settings
 from app.core.security import csrf_token_for_session, is_csrf_shaped
 from app.modules.identity.schemas import (
+    AuthOptionsResponse,
     CsrfResponse,
     InvitationAccept,
     LoginRequest,
     MeResponse,
+    RegisterRequest,
     SessionResponse,
 )
 
@@ -49,6 +51,39 @@ async def csrf(
     set_csrf_cookie(response, settings, token)
     response.headers["Cache-Control"] = "no-store"
     return CsrfResponse(csrf_token=token)
+
+
+@router.get("/options", summary="Public authentication capabilities")
+async def auth_options(response: Response, settings: SettingsDep) -> AuthOptionsResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return AuthOptionsResponse(public_registration_enabled=settings.public_registration_enabled)
+
+
+@router.post(
+    "/register",
+    status_code=status.HTTP_201_CREATED,
+    summary="Register a new user and organisation",
+)
+async def register(
+    body: RegisterRequest,
+    request: Request,
+    response: Response,
+    identity: Identity,
+    settings: SettingsDep,
+) -> SessionResponse:
+    issued = await identity.register(
+        full_name=body.full_name,
+        email=body.email,
+        password=body.password,
+        organization_name=body.organization_name,
+        organization_kind=body.organization_kind,
+        client=client_info(request),
+        presented_token=presented_session_token(request),
+    )
+    csrf_token = set_session_cookies(response, settings, issued.token)
+    me = await identity.me(issued.user_id)
+    response.headers["Cache-Control"] = "no-store"
+    return SessionResponse(**me.model_dump(), csrf_token=csrf_token)
 
 
 @router.post("/login", summary="Sign in with email and password")

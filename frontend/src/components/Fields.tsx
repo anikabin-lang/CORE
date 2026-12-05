@@ -1,6 +1,7 @@
 import {
   useId,
   type ReactNode,
+  type Ref,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
@@ -15,23 +16,31 @@ interface Common {
 export function SelectField({
   label,
   error,
+  id,
+  ref,
   children,
   ...rest
-}: Common & SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
-  const id = useId();
+}: Common &
+  SelectHTMLAttributes<HTMLSelectElement> & {
+    children: ReactNode;
+    ref?: Ref<HTMLSelectElement>;
+  }) {
+  const generated = useId();
+  const selectId = id ?? generated;
   return (
     <div className={styles.field}>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={selectId}>{label}</label>
       <select
         {...rest}
-        id={id}
+        id={selectId}
+        ref={ref}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={error ? `${selectId}-error` : undefined}
       >
         {children}
       </select>
       {error ? (
-        <p id={`${id}-error`} role="alert" className={styles.error}>
+        <p id={`${selectId}-error`} role="alert" className={styles.error}>
           {error}
         </p>
       ) : null}

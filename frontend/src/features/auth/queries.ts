@@ -5,8 +5,26 @@ import { ApiError } from "../../api/problem";
 import type { Me } from "../../api/types";
 
 export const meKey = ["me"] as const;
+export const authOptionsKey = ["auth", "options"] as const;
 /** Set when a request failed with 401 while signed in: the login page says why. */
 export const expiredKey = ["session", "expired"] as const;
+
+export interface AuthOptions {
+  public_registration_enabled: boolean;
+}
+
+async function fetchAuthOptions(): Promise<AuthOptions> {
+  return unwrap(api.GET("/api/v1/auth/options"));
+}
+
+export function useAuthOptions() {
+  return useQuery({
+    queryKey: authOptionsKey,
+    queryFn: fetchAuthOptions,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
 
 async function fetchMe(): Promise<Me | null> {
   const { data, error, response } = await api.GET("/api/v1/auth/me");
@@ -32,6 +50,29 @@ export function useLogin() {
   return useMutation({
     mutationFn: (body: LoginInput) => unwrap(api.POST("/api/v1/auth/login", { body })),
     onSuccess: ({ csrf_token, user, memberships }) => {
+      setCsrfToken(csrf_token); // in memory only
+      client.removeQueries({ queryKey: expiredKey });
+      client.setQueryData(meKey, { user, memberships });
+    },
+  });
+}
+
+export type OrganizationKind = "recovery_facility" | "contractor" | "developer" | "other";
+
+export interface RegisterInput {
+  full_name: string;
+  email: string;
+  password: string;
+  organization_name: string;
+  organization_kind: OrganizationKind;
+}
+
+export function useRegister() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: RegisterInput) => unwrap(api.POST("/api/v1/auth/register", { body })),
+    onSuccess: ({ csrf_token, user, memberships }) => {
+      client.clear();
       setCsrfToken(csrf_token); // in memory only
       client.removeQueries({ queryKey: expiredKey });
       client.setQueryData(meKey, { user, memberships });
