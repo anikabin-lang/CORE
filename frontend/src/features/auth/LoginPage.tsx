@@ -24,7 +24,9 @@ type Values = z.infer<typeof schema>;
 /** Only same-origin paths: never follow a redirect to another site. */
 function safeNext(from: unknown): string {
   const path = typeof from === "string" ? from : "";
-  return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/login") ? path : "/";
+  return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/login")
+    ? path
+    : "/overview";
 }
 
 export function LoginPage() {
@@ -37,7 +39,7 @@ export function LoginPage() {
   const { register, handleSubmit, formState } = useForm<Values>({ resolver: zodResolver(schema) });
   const expired = client.getQueryData(expiredKey) === true;
   const state = location.state as { from?: { pathname: string; search: string } } | null;
-  const next = safeNext(state?.from ? `${state.from.pathname}${state.from.search}` : "/");
+  const next = safeNext(state?.from ? `${state.from.pathname}${state.from.search}` : "/overview");
   const registrationEnabled = options.data?.public_registration_enabled ?? false;
 
   if (me.isPending) {

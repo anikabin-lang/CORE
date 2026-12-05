@@ -47,12 +47,24 @@ describe("login and logout", () => {
       state: { from: { pathname: "//evil.example", search: "" } },
     });
     await signIn();
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG_A}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/overview"));
+  });
+
+  it("lands on the main landing page after signing in and opens the workspace from there", async () => {
+    const backend = new FakeBackend({ signedIn: false });
+    const { router } = renderApp(backend, "/login");
+    await signIn();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/overview"));
+    const openLink = await screen.findByRole("link", { name: "Open workspace" });
+    expect(openLink).toHaveAttribute("href", "/dashboard");
+    await userEvent.click(openLink);
+    expect(await screen.findByRole("heading", { name: "Alpha" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG_A}`);
   });
 
   it("signs out with the session CSRF token, clears the session and returns to login", async () => {
     const backend = new FakeBackend({ signedIn: false });
-    const { router } = renderApp(backend, "/login");
+    const { router } = renderApp(backend, "/dashboard");
     await signIn();
     await screen.findByRole("heading", { name: "Alpha" });
     await userEvent.click(screen.getByRole("button", { name: "Ada Admin" }));
@@ -66,7 +78,7 @@ describe("login and logout", () => {
 
   it("keeps tokens out of web storage", async () => {
     const backend = new FakeBackend({ signedIn: false });
-    renderApp(backend, "/login");
+    renderApp(backend, "/dashboard");
     await signIn();
     await screen.findByRole("heading", { name: "Alpha" });
     expect(localStorage.length).toBe(0);
@@ -78,7 +90,7 @@ describe("login and logout", () => {
 describe("CSRF", () => {
   it("refreshes a stale token once and retries the request", async () => {
     const backend = new FakeBackend({ signedIn: false });
-    renderApp(backend, "/login");
+    renderApp(backend, "/dashboard");
     await signIn();
     await screen.findByRole("heading", { name: "Alpha" });
     backend.csrf = "rotated-csrf"; // the server's token changed under the page

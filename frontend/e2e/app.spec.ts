@@ -125,6 +125,8 @@ test.describe("authentication", () => {
 
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL("**/overview");
+    await page.getByRole("link", { name: "Open workspace" }).click();
     await page.waitForURL("**/orgs/**");
     await expectPageReady(page);
     const workspace = page.url();
@@ -166,6 +168,8 @@ test.describe("authentication", () => {
     await page.getByLabel("Email").fill(regEmail);
     await page.getByLabel("Password").fill(regPass);
     await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL("**/overview");
+    await page.getByRole("link", { name: "Open workspace" }).click();
     await page.waitForURL("**/orgs/**");
     await expect(page.getByRole("heading", { name: orgName })).toBeVisible();
     w.expectClean();
