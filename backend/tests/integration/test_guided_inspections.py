@@ -19,7 +19,7 @@ def _url(org: uuid.UUID) -> str:
     return f"/api/v1/orgs/{org}/guided-inspections"
 
 
-async def test_before_demolition_minimal_guided_creation(
+async def test_before_demolition_guided_creation_rejected(
     api: TestClient, app_db: Database, auth_settings: Settings
 ) -> None:
     org = await create_org(app_db, "builders-one")
@@ -35,23 +35,9 @@ async def test_before_demolition_minimal_guided_creation(
         },
         headers={"Idempotency-Key": str(uuid.uuid4()), "X-CSRF-Token": csrf(api)},
     )
-    assert res.status_code == 201, res.text
-    body = res.json()
-    assert body["workflow_type"] == "before_demolition"
-    assert body["context"] == "pre_demolition"
-    assert body["inspection"]["status"] == "open"
-    assert body["building_id"] is not None
-    assert body["survey_id"] is not None
-    assert body["load_id"] is None
-
-    proj = api.get(f"/api/v1/orgs/{org.id}/projects/{body['project_id']}")
-    assert proj.status_code == 200
-    assert proj.json()["name"] == "Sector 18 Tower B"
-    assert proj.json()["status"] == "active"
-
-    survey = api.get(f"/api/v1/orgs/{org.id}/surveys/{body['survey_id']}")
-    assert survey.status_code == 200
-    assert survey.json()["status"] == "in_progress"
+    assert res.status_code == 422, res.text
+    assert api.get(f"/api/v1/orgs/{org.id}/projects").json()["items"] == []
+    assert api.get(f"/api/v1/orgs/{org.id}/inspections").json()["items"] == []
 
 
 async def test_after_demolition_guided_creation_with_optional_weighbridge(

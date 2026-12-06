@@ -119,7 +119,7 @@ class InferenceChunkHandler:
         result = await self._await_result(request, submission)
 
         spec = catalog.for_context(plan.run["context"], plan.run["source"])
-        if spec is None:
+        if spec is None or plan.run["context"] != "incoming_load_materials":
             raise PermanentJobError("unknown_inference_context")
         answered = (result.model.name, result.model.version)
         if answered != (plan.run["model_name"], plan.run["model_version"]):

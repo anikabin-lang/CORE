@@ -64,22 +64,11 @@ class InspectionsService:
             survey = await places_repo.get_survey(s, ctx.org_id, survey_id, lock=True)
             if survey is None:
                 raise NotFound("Survey not found.")
-            if survey["status"] not in lifecycle.SURVEY_ACCEPTS_INSPECTIONS:
-                raise Conflict(f"A {survey['status']} survey accepts no new inspections.")
-            row = await self._insert(s, ctx, "pre_demolition", survey_id, None, body, rid)
-            if survey["status"] == "draft":
-                await places_repo.set_survey_status(s, ctx.org_id, survey_id, "in_progress")
-                await _status_audit(
-                    s,
-                    ctx,
-                    "survey",
-                    "pre_demolition_survey",
-                    survey_id,
-                    "draft",
-                    "in_progress",
-                    rid,
-                )
-        return _inspection(row)
+            raise _invalid(
+                "survey_id",
+                "Before-demolition inspections are not supported; CORE focuses exclusively "
+                "on after-demolition inspections.",
+            )
 
     async def create_for_load(
         self, ctx: TenantContext, load_id: uuid.UUID, body: InspectionCreate, rid: str | None

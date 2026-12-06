@@ -10,6 +10,7 @@ from decimal import Decimal
 from app.core.db import Database
 from app.core.tenancy import TenantContext, tenant_session
 from app.modules.identity.permissions import Role
+from app.modules.inspections import repository as inspections_repo
 from app.modules.inspections.schemas import InspectionCreate
 from app.modules.inspections.service import InspectionsService
 from app.modules.jobs import service as jobs
@@ -18,7 +19,8 @@ from app.modules.loads.schemas import LoadCreate, WeighbridgeCreate
 from app.modules.loads.service import LoadsService
 from app.modules.media import repository as media_repo
 from app.modules.media.policy import original_key
-from app.modules.places.schemas import BuildingCreate, ProjectCreate, SiteCreate, SurveyCreate
+from app.modules.places import repository as places_repo
+from app.modules.places.schemas import BuildingCreate, ProjectCreate, SiteCreate
 from app.modules.places.service import PlacesService
 
 
@@ -57,10 +59,37 @@ async def seed_domain(db: Database, org: uuid.UUID, admin: uuid.UUID) -> Domain:
         ctx, ProjectCreate(site_id=site.id, name="Tower demolition"), None
     )
     building = await places.create_building(ctx, project.id, BuildingCreate(name="Block A"), None)
-    survey = await places.create_survey(ctx, building.id, SurveyCreate(), None)
-    survey_inspection = await inspections.create_for_survey(
-        ctx, survey.id, InspectionCreate(level="Ground"), None
-    )
+    # Seed historical pre-demolition records directly in SQL so historical read/RLS/inventory
+    # tests can run while creation APIs remain rejected for the After-demolition MVP.
+    async with tenant_session(db, ctx) as s:
+        survey_id = await places_repo.insert_survey(
+            s,
+            org,
+            {
+                "id": uuid.uuid7(),
+                "building_id": building.id,
+                "surveyor_user_id": None,
+                "surveyor_name": None,
+                "started_on": None,
+                "summary": None,
+                "created_by": admin,
+            },
+        )
+        survey_insp = await inspections_repo.insert_inspection(
+            s,
+            org,
+            {
+                "id": uuid.uuid7(),
+                "context": "pre_demolition",
+                "survey_id": survey_id,
+                "load_id": None,
+                "level": "Ground",
+                "zone_or_room": None,
+                "location_note": None,
+                "created_by": admin,
+            },
+        )
+        await places_repo.set_survey_status(s, org, survey_id, "in_progress")
     load = await loads.create_load(
         ctx,
         LoadCreate(
@@ -83,8 +112,8 @@ async def seed_domain(db: Database, org: uuid.UUID, admin: uuid.UUID) -> Domain:
         facility=facility.id,
         project=project.id,
         building=building.id,
-        survey=survey.id,
-        survey_inspection=survey_inspection.id,
+        survey=survey_id,
+        survey_inspection=survey_insp["id"],
         load=load.id,
         weighbridge=load.weighbridge_records[0].id,
         load_inspection=load_inspection.id,

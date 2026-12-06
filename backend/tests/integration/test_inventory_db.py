@@ -17,8 +17,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.core.errors import Conflict, NotFound, ValidationFailed
 from app.core.tenancy import tenant_session
-from app.modules.inspections.schemas import InspectionCreate
-from app.modules.inspections.service import InspectionsService
+from app.modules.inspections import repository as inspections_repo
 from app.modules.inventory.schemas import EvidenceCreate, ItemCreate, ItemUpdate, WithdrawRequest
 from app.modules.inventory.service import (
     DetectionNotReviewed,
@@ -28,7 +27,8 @@ from app.modules.inventory.service import (
     SurveyCompleted,
     SurveyHasDraftInventory,
 )
-from app.modules.places.schemas import SurveyCreate, SurveyStatusUpdate
+from app.modules.places import repository as places_repo
+from app.modules.places.schemas import SurveyStatusUpdate
 from app.modules.places.service import PlacesService
 from tests.integration.inferencekit import Rig, rows
 from tests.integration.inventorykit import Detections, detections
@@ -279,11 +279,10 @@ async def test_evidence_must_belong_to_the_survey(
         media=elsewhere,
         user=t.admin.user_id,
     )
-    # another survey of the same organisation
-    places = PlacesService(rig.db)
-    other_survey = await places.create_survey(t.ctx, t.domain.building, SurveyCreate(), None)
+    # another survey of the same organisation (seeded historically)
+    other_survey_id = await _fresh_survey(rig, t)
     other = await d.inventory.create(
-        t.ctx, other_survey.id, ItemCreate(source="manual", category="door"), None
+        t.ctx, other_survey_id, ItemCreate(source="manual", category="door"), None
     )
     with pytest.raises(ValidationFailed):
         await d.inventory.add_evidence(
@@ -540,11 +539,36 @@ async def test_postgresql_refuses_completion_with_a_draft(
 
 
 async def _fresh_survey(rig: Rig, t: Tenant) -> uuid.UUID:
-    survey = await PlacesService(rig.db).create_survey(
-        t.ctx, t.domain.building, SurveyCreate(), None
-    )
-    await InspectionsService(rig.db).create_for_survey(t.ctx, survey.id, InspectionCreate(), None)
-    return survey.id
+    async with tenant_session(rig.db, t.ctx) as s:
+        survey_id = await places_repo.insert_survey(
+            s,
+            t.org.id,
+            {
+                "id": uuid.uuid7(),
+                "building_id": t.domain.building,
+                "surveyor_user_id": None,
+                "surveyor_name": None,
+                "started_on": None,
+                "summary": None,
+                "created_by": t.admin.user_id,
+            },
+        )
+        await inspections_repo.insert_inspection(
+            s,
+            t.org.id,
+            {
+                "id": uuid.uuid7(),
+                "context": "pre_demolition",
+                "survey_id": survey_id,
+                "load_id": None,
+                "level": None,
+                "zone_or_room": None,
+                "location_note": None,
+                "created_by": t.admin.user_id,
+            },
+        )
+        await places_repo.set_survey_status(s, t.org.id, survey_id, "in_progress")
+    return survey_id
 
 
 async def test_a_draft_in_flight_blocks_completion_until_it_commits(

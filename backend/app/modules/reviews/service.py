@@ -162,10 +162,13 @@ class ReviewService:
                 raise NotFound("Media not found.")
             if media["kind"] != "image" or media["status"] != "uploaded" or not media["context"]:
                 raise _invalid("media", "only uploaded inspection images can be reviewed")
-            # The taxonomy of the configured model, where it has one for this context.
+            # Only active after-demolition inspections accept new detections.
             spec = catalog.for_adapter(media["context"], self.inference_adapter)
             if spec is None:
-                spec = catalog.for_inspection(media["context"])
+                raise _invalid(
+                    "inspection_id",
+                    "adding detections is only supported for after-demolition inspections",
+                )
             if body.label not in spec.labels:
                 raise _invalid(
                     "label", f"not a label of {spec.taxonomy_id} {spec.taxonomy_version}"

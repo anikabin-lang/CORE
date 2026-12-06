@@ -7,7 +7,6 @@ URLs. Everything here is MOCK inference (D-027): fixtures, never image analysis.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import uuid
 
 import pytest
@@ -165,32 +164,12 @@ async def test_run_produces_mock_predictions_and_masks(
     assert sum(rig.client.inferences.values()) == 3
 
 
-async def test_pre_demolition_run_makes_instances(
-    rig: Rig, two_orgs: tuple[Tenant, Tenant], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # MockInferenceClient picks a fixture by hashing media_id (mod 3); sample 2 in
-    # pre_demolition_components.json is intentionally empty. Pick real UUIDv7s whose
-    # hashes select samples 0 and 1 so the assertion is deterministic.
-    real_uuid7 = uuid.uuid7
-
-    def _non_empty_media_uuid7() -> uuid.UUID:
-        while True:
-            candidate = real_uuid7()
-            if int.from_bytes(hashlib.sha256(candidate.bytes).digest()[:4]) % 3 != 2:
-                return candidate
-
-    monkeypatch.setattr(uuid, "uuid7", _non_empty_media_uuid7)
-
+async def test_pre_demolition_run_is_rejected(rig: Rig, two_orgs: tuple[Tenant, Tenant]) -> None:
     t, _ = two_orgs
     insp = t.domain.survey_inspection
-    await rig.images(t, 2, insp)
-    run = await rig.start(t, insp)
-    await rig.run_all()
-    assert await run_status(rig.db, t.org.id, run.id) == "succeeded"
-    preds = await predictions_of(rig.db, t.org.id, run.id)
-    assert preds
-    assert {p.type for p in preds} == {"instance"}
-    assert all(p.label_code for p in preds)
+    await rig.images(t, 1, insp)
+    with pytest.raises(ValidationFailed):
+        await rig.start(t, insp)
 
 
 async def test_sync_mode_gives_the_same_outcome(rig: Rig, two_orgs: tuple[Tenant, Tenant]) -> None:

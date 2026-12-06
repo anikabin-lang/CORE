@@ -11,18 +11,17 @@ from app.modules.common import LongText, Name, ShortText, Strict
 from app.modules.inspections.schemas import InspectionContext, InspectionOut
 from app.modules.loads.schemas import WeighbridgeCreate
 
-WorkflowType = Literal["before_demolition", "after_demolition"]
+WorkflowType = Literal["after_demolition"]
 
 
 class GuidedInspectionCreate(Strict):
     """Minimal onboarding payload: creates a project/hierarchy or attaches to an existing one."""
 
-    workflow_type: WorkflowType
+    workflow_type: WorkflowType = "after_demolition"
     project_id: uuid.UUID | None = None
     project_name: Name | None = None
     location: LongText | None = None
     site_id: uuid.UUID | None = None
-    building_name: Name | None = None
     load_reference: ShortText | None = None
     vehicle_registration: Annotated[str, Field(min_length=1, max_length=50)] | None = None
     weighbridge: WeighbridgeCreate | None = None
@@ -37,18 +36,8 @@ class GuidedInspectionCreate(Strict):
                 raise ValueError("project_name is required when creating a new project")
             if self.site_id is None and self.location is None:
                 raise ValueError("location is required when creating a new site")
-        if self.workflow_type == "before_demolition":
-            if (
-                self.weighbridge is not None
-                or self.load_reference is not None
-                or self.vehicle_registration is not None
-            ):
-                raise ValueError("load and weighbridge fields apply only to after_demolition")
-        else:
-            if self.building_name is not None:
-                raise ValueError("building_name applies only to before_demolition")
-            if self.weighbridge is not None and self.weighbridge.supersedes_id is not None:
-                raise ValueError("a new load's ticket cannot supersede anything")
+        if self.weighbridge is not None and self.weighbridge.supersedes_id is not None:
+            raise ValueError("a new load's ticket cannot supersede anything")
         return self
 
 

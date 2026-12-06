@@ -235,34 +235,11 @@ class PlacesService:
             parent = await repo.building_project_for_update(s, ctx.org_id, building_id)
             if parent is None:
                 raise NotFound("Building not found.")
-            if parent["project_status"] not in lifecycle.PROJECT_ACCEPTS_CHILDREN:
-                raise Conflict(f"A {parent['project_status']} project accepts no new surveys.")
-            if body.surveyor_user_id is not None and not await repo.is_active_member(
-                s, ctx.org_id, body.surveyor_user_id
-            ):
-                raise unknown_reference("surveyor_user_id", "member")
-            survey_id = await repo.insert_survey(
-                s,
-                ctx.org_id,
-                {
-                    "id": uuid.uuid7(),
-                    "building_id": building_id,
-                    "created_by": ctx.user_id,
-                    **body.model_dump(),
-                },
+            raise ValidationFailed(
+                "Pre-demolition surveys are not supported; CORE focuses exclusively on "
+                "after-demolition workflows.",
+                errors=[{"field": "building_id", "message": "pre-demolition surveys unsupported"}],
             )
-            await record_audit(
-                s,
-                ctx,
-                action="survey.created",
-                entity_type="pre_demolition_survey",
-                entity_id=survey_id,
-                changes={"building_id": building_id, "status": "draft"},
-                request_id=rid,
-            )
-            row = await repo.get_survey(s, ctx.org_id, survey_id)
-        assert row is not None
-        return _survey(row)
 
     async def get_survey(self, ctx: TenantContext, survey_id: uuid.UUID) -> SurveyOut:
         authorize(ctx, Permission.ORG_READ)

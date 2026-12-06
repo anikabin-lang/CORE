@@ -49,6 +49,7 @@ def test_the_live_catalog_is_the_contract() -> None:
     assert catalog.for_context(spec.context, "live") == spec
     assert catalog.for_context(spec.context) != spec  # the mock keeps its own
     assert catalog.for_adapter("pre_demolition", "http") is None
+    assert catalog.for_adapter("pre_demolition", "mock") is None
     assert catalog.for_taxonomy(spec.taxonomy_id, spec.taxonomy_version) == spec
 
 

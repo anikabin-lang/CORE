@@ -1,4 +1,4 @@
-"""Atomic guided setup for Before-demolition and After-demolition inspections."""
+"""Atomic guided setup for After-demolition inspections."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from app.core import idempotency
 from app.core.audit import record_audit
 from app.core.db import Database
 from app.core.db_errors import constraint_name
-from app.core.errors import Conflict, ValidationFailed
+from app.core.errors import Conflict
 from app.core.tenancy import TenantContext, tenant_session
 from app.modules import lifecycle
 from app.modules.common import unknown_reference
@@ -83,30 +83,19 @@ class GuidedInspectionService:
                 if stored is not None:
                     return GuidedInspectionOut.model_validate(stored)
 
-                site_id, project_id, project_name, site_address = await _resolve_site_and_project(
+                site_id, project_id, _project_name, site_address = await _resolve_site_and_project(
                     s, ctx, body, rid
                 )
 
-                if body.workflow_type == "before_demolition":
-                    out = await _create_before_demolition(
-                        s,
-                        ctx,
-                        body,
-                        site_id=site_id,
-                        project_id=project_id,
-                        project_name=project_name,
-                        rid=rid,
-                    )
-                else:
-                    out = await _create_after_demolition(
-                        s,
-                        ctx,
-                        body,
-                        site_id=site_id,
-                        project_id=project_id,
-                        site_address=site_address,
-                        rid=rid,
-                    )
+                out = await _create_after_demolition(
+                    s,
+                    ctx,
+                    body,
+                    site_id=site_id,
+                    project_id=project_id,
+                    site_address=site_address,
+                    rid=rid,
+                )
 
                 await idempotency.finish(s, ctx, key, 201, out.model_dump(mode="json"))
                 return out
@@ -118,16 +107,11 @@ class GuidedInspectionService:
 
 def _authorize_guided(ctx: TenantContext, body: GuidedInspectionCreate) -> None:
     authorize(ctx, Permission.INSPECTION_WRITE)
-    if body.workflow_type == "before_demolition":
+    authorize(ctx, Permission.LOAD_WRITE)
+    if body.project_id is None:
         authorize(ctx, Permission.PROJECT_WRITE)
-        if body.project_id is None and body.site_id is None:
+        if body.site_id is None:
             authorize(ctx, Permission.SITE_WRITE)
-    else:
-        authorize(ctx, Permission.LOAD_WRITE)
-        if body.project_id is None:
-            authorize(ctx, Permission.PROJECT_WRITE)
-            if body.site_id is None:
-                authorize(ctx, Permission.SITE_WRITE)
 
 
 async def _resolve_site_and_project(
@@ -139,14 +123,6 @@ async def _resolve_site_and_project(
             raise unknown_reference("project_id", "project")
         if project["status"] not in lifecycle.PROJECT_ACCEPTS_CHILDREN:
             raise Conflict(f"A {project['status']} project accepts no new inspections.")
-        if body.workflow_type == "before_demolition" and body.site_id not in (
-            None,
-            project["site_id"],
-        ):
-            raise ValidationFailed(
-                "site_id must match the selected project's site.",
-                errors=[{"field": "site_id", "message": "must match project's site"}],
-            )
         target_site_id: uuid.UUID = body.site_id or project["site_id"]
         site = await places_repo.get_site(s, ctx.org_id, target_site_id, lock=True)
         if site is None:
@@ -166,9 +142,7 @@ async def _resolve_site_and_project(
     else:
         assert body.location is not None
         site_id = uuid.uuid7()
-        kind = (
-            "demolition_site" if body.workflow_type == "before_demolition" else "recovery_facility"
-        )
+        kind = "recovery_facility"
         site_row = await places_repo.insert_site(
             s,
             ctx.org_id,
@@ -220,94 +194,6 @@ async def _resolve_site_and_project(
         request_id=rid,
     )
     return site_id, project_id, project_row["name"], site_address
-
-
-async def _create_before_demolition(
-    s: AsyncSession,
-    ctx: TenantContext,
-    body: GuidedInspectionCreate,
-    *,
-    site_id: uuid.UUID,
-    project_id: uuid.UUID,
-    project_name: str,
-    rid: str | None,
-) -> GuidedInspectionOut:
-    building_id = await places_repo.insert_building(
-        s,
-        ctx.org_id,
-        {
-            "id": uuid.uuid7(),
-            "project_id": project_id,
-            "name": body.building_name or project_name,
-            "address_or_reference": body.location,
-            "use_type": None,
-            "storeys": None,
-            "year_built": None,
-            "gross_floor_area_m2": None,
-            "notes": None,
-            "created_by": ctx.user_id,
-        },
-    )
-    await record_audit(
-        s,
-        ctx,
-        action="building.created",
-        entity_type="building",
-        entity_id=building_id,
-        changes={"project_id": project_id, "name": body.building_name or project_name},
-        request_id=rid,
-    )
-
-    survey_id = await places_repo.insert_survey(
-        s,
-        ctx.org_id,
-        {
-            "id": uuid.uuid7(),
-            "building_id": building_id,
-            "surveyor_user_id": None,
-            "surveyor_name": None,
-            "started_on": datetime.now(UTC).date(),
-            "summary": None,
-            "created_by": ctx.user_id,
-        },
-    )
-    await record_audit(
-        s,
-        ctx,
-        action="survey.created",
-        entity_type="pre_demolition_survey",
-        entity_id=survey_id,
-        changes={"building_id": building_id, "status": "draft"},
-        request_id=rid,
-    )
-
-    insp_row = await _insert_inspection(
-        s,
-        ctx,
-        context="pre_demolition",
-        survey_id=survey_id,
-        load_id=None,
-        body=body,
-        rid=rid,
-    )
-    await places_repo.set_survey_status(s, ctx.org_id, survey_id, "in_progress")
-    await _status_audit(
-        s, ctx, "survey", "pre_demolition_survey", survey_id, "draft", "in_progress", rid
-    )
-
-    inspection = InspectionOut.model_validate(dict(insp_row))
-    return GuidedInspectionOut(
-        inspection_id=inspection.id,
-        workflow_type=body.workflow_type,
-        context="pre_demolition",
-        site_id=site_id,
-        project_id=project_id,
-        building_id=building_id,
-        survey_id=survey_id,
-        load_id=None,
-        weighbridge_id=None,
-        inspection=inspection,
-    )
 
 
 async def _create_after_demolition(

@@ -367,7 +367,9 @@ def test_terminal_status_rollup() -> None:
 
 def test_fixtures_are_labelled_mock_and_consistent() -> None:
     specs = catalog.mock_catalog()
-    assert set(specs) == {"pre_demolition", "incoming_load"}
+    assert set(specs) == {"incoming_load"}
+    assert catalog.for_adapter("pre_demolition", "mock") is None
+    assert catalog.for_adapter("pre_demolition", "http") is None
     for spec in specs.values():
         assert spec.model.name == "mock"
         assert spec.samples

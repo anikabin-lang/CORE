@@ -54,76 +54,39 @@ def created(r: httpx2.Response) -> dict[str, Any]:
 # ----------------------------------------------------------------- workflows
 
 
-async def test_pre_demolition_workflow(
+async def test_pre_demolition_creation_rejected_and_historical_records_readable(
     api: TestClient, app_db: Database, auth_settings: Settings
 ) -> None:
     org, admin = await org_with_admin(app_db, auth_settings)
+    d = await seed_domain(app_db, org.id, admin.user_id)
     assert login(api, admin.email).status_code == 200
     b = base(org.id)
 
-    site = created(
-        api.post(
-            f"{b}/sites",
-            json={
-                "name": "Tower site",
-                "kind": "demolition_site",
-                "latitude": "28.6139",
-                "longitude": "77.209",
-            },
-        )
-    )
-    project = created(api.post(f"{b}/projects", json={"site_id": site["id"], "name": "Tower"}))
-    assert project["status"] == "planned"
-    building = created(
-        api.post(
-            f"{b}/projects/{project['id']}/buildings",
-            json={
-                "name": "Block A",
-                "address_or_reference": "Plot 7",
-                "use_type": "residential",
-                "storeys": 8,
-                "year_built": 1984,
-                "gross_floor_area_m2": "5400.50",
-            },
-        )
-    )
-    assert (building["site_id"], building["gross_floor_area_m2"]) == (site["id"], "5400.50")
-    survey = created(
-        api.post(
-            f"{b}/buildings/{building['id']}/surveys",
-            json={"surveyor_user_id": str(admin.user_id), "started_on": "2026-12-01"},
-        )
-    )
-    assert (survey["status"], survey["project_id"], survey["site_id"]) == (
-        "draft",
-        project["id"],
-        site["id"],
+    # New pre-demolition surveys and inspections are rejected with 422.
+    survey_res = api.post(f"{b}/buildings/{d.building}/surveys", json={})
+    assert problem(survey_res)["status"] == 422
+
+    insp_res = api.post(f"{b}/surveys/{d.survey}/inspections", json={"level": "Ground"})
+    assert problem(insp_res)["status"] == 422
+
+    # Historical pre-demolition records remain accessible and updatable without errors.
+    assert api.get(f"{b}/buildings/{d.building}/surveys").status_code == 200
+    assert api.get(f"{b}/surveys/{d.survey}").json()["status"] == "in_progress"
+    listed = api.get(f"{b}/inspections", params={"survey_id": str(d.survey)}).json()
+    assert any(
+        i["id"] == str(d.survey_inspection) and i["context"] == "pre_demolition"
+        for i in listed["items"]
     )
 
-    # Several inspections of one survey (floors, revisits); the first starts it.
-    floors = [
-        created(api.post(f"{b}/surveys/{survey['id']}/inspections", json={"level": level}))
-        for level in ("Ground", "First", "Roof")
-    ]
-    assert all(i["context"] == "pre_demolition" and i["survey_id"] == survey["id"] for i in floors)
-    assert api.get(f"{b}/surveys/{survey['id']}").json()["status"] == "in_progress"
-    listed = api.get(f"{b}/inspections", params={"survey_id": survey["id"]}).json()
-    assert {i["id"] for i in listed["items"]} == {i["id"] for i in floors}
-
-    r = api.patch(f"{b}/inspections/{floors[0]['id']}", json={"status": "completed"})
+    r = api.patch(f"{b}/inspections/{d.survey_inspection}", json={"status": "completed"})
     assert (r.status_code, r.json()["status"]) == (200, "completed")
-    r = api.patch(f"{b}/surveys/{survey['id']}", json={"status": "completed"})
+    r = api.patch(f"{b}/surveys/{d.survey}", json={"status": "completed"})
     assert r.status_code == 200
     assert r.json()["completed_on"]
-    # A completed survey accepts no new inspections.
-    r = api.post(f"{b}/surveys/{survey['id']}/inspections", json={})
-    assert problem(r)["status"] == 409
 
     # Archived projects accept no new buildings.
-    assert (
-        api.patch(f"{b}/projects/{project['id']}", json={"status": "archived"}).status_code == 200
-    )
-    r = api.post(f"{b}/projects/{project['id']}/buildings", json={"name": "Late"})
+    assert api.patch(f"{b}/projects/{d.project}", json={"status": "archived"}).status_code == 200
+    r = api.post(f"{b}/projects/{d.project}/buildings", json={"name": "Late"})
     assert problem(r)["status"] == 409
 
 
@@ -265,11 +228,6 @@ async def test_own_project_origin_and_cross_org_references(
             "origin.project_id",
         ),
         (
-            f"/buildings/{a.building}/surveys",
-            {"surveyor_user_id": str(admin_b.user_id)},
-            "surveyor_user_id",
-        ),
-        (
             f"/loads/{a.load}/weighbridge-records",
             {
                 "unit": "kg",
@@ -408,7 +366,7 @@ ENDPOINTS: dict[str, tuple[Call, set[str], int]] = {
     "POST surveys": (
         lambda c, b, d: c.post(f"{b}/buildings/{d.building}/surveys", json={}),
         WRITE,
-        201,
+        422,
     ),
     "PATCH survey": (
         lambda c, b, d: c.patch(f"{b}/surveys/{d.survey}", json={"status": "completed"}),
@@ -438,7 +396,7 @@ ENDPOINTS: dict[str, tuple[Call, set[str], int]] = {
     "POST survey inspection": (
         lambda c, b, d: c.post(f"{b}/surveys/{d.survey}/inspections", json={}),
         FIELD,
-        201,
+        422,
     ),
     "POST load inspection": (
         lambda c, b, d: c.post(f"{b}/loads/{d.load}/inspections", json={}),
@@ -608,14 +566,11 @@ async def test_audit_events(api: TestClient, app_db: Database, auth_settings: Se
         ("site.created", d.facility),
         ("project.created", d.project),
         ("building.created", d.building),
-        ("survey.created", d.survey),
-        ("inspection.created", d.survey_inspection),
-        ("survey.status_changed", d.survey),
         ("load.created", d.load),
         ("weighbridge.recorded", d.weighbridge),
         ("inspection.created", d.load_inspection),
         ("load.status_changed", d.load),
-    ]  # seeded media is inserted directly (upload intents are audited in test_media_api)
+    ]  # historical survey & inspection are SQL-seeded; media intents audited elsewhere
     assert all(r["actor_user_id"] == admin.user_id for r in rows)
     by_action = {r["action"]: r["changes"] for r in rows}
     assert by_action["load.status_changed"] == {

@@ -168,7 +168,7 @@ class InventoryService:
         self, ctx: TenantContext, survey_id: uuid.UUID, body: ItemCreate, rid: str | None
     ) -> ItemOut:
         authorize(ctx, Permission.INVENTORY_WRITE)
-        spec = catalog.for_inspection(_CONTEXT)
+        spec = catalog.for_legacy_components()
         with _database_rules():
             async with tenant_session(self.db, ctx) as s:
                 await self._lock_survey(s, ctx, survey_id)
@@ -254,7 +254,7 @@ class InventoryService:
         self, ctx: TenantContext, item_id: uuid.UUID, body: EvidenceCreate, rid: str | None
     ) -> ItemOut:
         authorize(ctx, Permission.INVENTORY_WRITE)
-        spec = catalog.for_inspection(_CONTEXT)
+        spec = catalog.for_legacy_components()
         with _database_rules():
             async with tenant_session(self.db, ctx) as s:
                 survey_id = await self._survey_of(s, ctx, item_id)

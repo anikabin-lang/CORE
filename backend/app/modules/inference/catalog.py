@@ -1,18 +1,15 @@
 """What can be asked of the inference adapter: contexts, tasks, models, taxonomies.
 
 Creating a model run needs no network call. The mock's declarations come from
-the labelled mock fixtures (D-027); the real model's come from
+the labelled mock fixture (D-027); the real model's come from
 ``contracts/inference/v1`` (``models.json`` and ``taxonomy.json``, D-046) and
-are used by the ``http`` adapter. Only incoming-load materials have a real model.
-
-An inspection's context decides
-the inference context (and through it the tasks, model and taxonomy):
+are used by the ``http`` adapter. CORE supports only ``incoming_load``
+(after-demolition) inspections for active inference.
 
 =================  ===========================  ======================
-Inspection         Inference context             Tasks
+Inspection         Inference context            Tasks
 =================  ===========================  ======================
-pre_demolition     pre_demolition_components     instance
-incoming_load      incoming_load_materials       region, composition
+incoming_load      incoming_load_materials      region, composition
 =================  ===========================  ======================
 """
 
@@ -99,15 +96,36 @@ def live_catalog() -> dict[str, ContextSpec]:
     return out
 
 
+_LEGACY_COMPONENT_SPEC = ContextSpec(
+    context="pre_demolition_components",
+    inspection_context="pre_demolition",
+    tasks=("instance",),
+    model=ModelSelector(name="mock", version="mock-components-1"),
+    taxonomy_id="mock-components",
+    taxonomy_version="mock-0",
+    labels=frozenset(
+        {"door", "window", "steel_beam", "timber_beam", "radiator", "sanitary_ware", "staircase"}
+    ),
+    samples=(),
+)
+
+
+def for_legacy_components() -> ContextSpec:
+    """Read-only taxonomy lookup for historical pre-demolition records."""
+    return _LEGACY_COMPONENT_SPEC
+
+
 def for_adapter(inspection_context: str, adapter: str) -> ContextSpec | None:
-    """What a new run uses. None: the real service has no model for this context."""
+    """What a new run uses. None: no active model supports this inspection context."""
+    if inspection_context != "incoming_load":
+        return None
     if adapter == "http":
         return live_catalog().get(inspection_context)
     return for_inspection(inspection_context)
 
 
 def for_taxonomy(taxonomy_id: str, taxonomy_version: str) -> ContextSpec | None:
-    for spec in (*mock_catalog().values(), *live_catalog().values()):
+    for spec in (*mock_catalog().values(), *live_catalog().values(), _LEGACY_COMPONENT_SPEC):
         if (spec.taxonomy_id, spec.taxonomy_version) == (taxonomy_id, taxonomy_version):
             return spec
     return None
