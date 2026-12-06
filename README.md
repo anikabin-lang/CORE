@@ -18,8 +18,9 @@ person decided as two separate records.
 > weights, its photographs, the model's suggestion and the human review, and none of them can overwrite another.
 
 **No external AI API is used.** Segmentation runs in our own inference service (`ml/serving`): a frozen DINOv2
-backbone with a small trained head. When that service is not attached, a mock adapter answers and every result is
-labelled **MOCK DATA** in the interface.
+backbone with a small trained head. The head (14 KB) is committed in [`ml/model/`](ml/model/core-seg-e2-seed123-repro-v1.0/);
+the backbone is fetched from its pinned revision and verified by SHA-256. Every result the app shows comes from that
+model, and the app contains no simulated output.
 
 ---
 
@@ -44,7 +45,7 @@ CORE decides what to do from the situation in front of it:
 | A large photograph is uploaded | Sends it **straight to storage in parts** with a signed URL. The API never proxies the bytes. |
 | A model run finishes | Writes the prediction **once**. It is never edited. |
 | A person reviews a suggestion | Saves accept, correct, reject or uncertain as a **separate review record**, so the AI's answer and the human decision are both visible. |
-| The model service is not attached | Uses a mock adapter and labels every result **MOCK DATA**. |
+| The model service is unreachable | Retries the job, then fails the run with a clear error. It **never invents a result**. |
 | Before-demolition work is requested | Refuses it (HTTP 422). The active scope is after-demolition loads (D-048). |
 | Someone asks for another organisation's record | Hides it. The database enforces this with row-level security, not only the interface. |
 
@@ -90,14 +91,14 @@ flowchart LR
     API --> DB[("PostgreSQL 18<br/>row-level security")]
     API --> S3[("S3-compatible bucket<br/>private, signed URLs")]
     API --> Q["Job queue + worker<br/>(media, video frames, inference)"]
-    Q -->|"signed photo URLs"| AI["Inference service<br/>(model, or mock adapter)"]
+    Q -->|"signed photo URLs"| AI["Inference service<br/>(DINOv2 + trained head)"]
 ```
 
 - `backend/`: FastAPI, SQLAlchemy 2 (async), and a worker for media processing and model runs.
 - `database/`: Alembic migrations, including the row-level security policies.
 - `frontend/`: React 19, TanStack Query, React Router, with API types generated from the OpenAPI schema.
 - `contracts/inference/v1`: the versioned contract between the app and any inference service. The app depends only on this.
-- `ml/`: the inference module and the service. No datasets or weights are stored in this repository.
+- `ml/`: the inference module and the service, with the trained 14 KB head in `ml/model/`. No datasets and no backbone weights are stored in this repository.
 
 ## How a load is inspected
 
@@ -173,29 +174,39 @@ Measured on a developer laptop while other software was running, so treat the fi
 
 ### Measured performance
 
+Measured on one laptop (AMD Ryzen 5 5600H, 12 threads, 15 GB RAM, Windows 11) with other software running, against the
+production build served by `vite preview` and a local API, database and storage. Treat the figures as indicative.
+
 | Measure | Result |
 |---|---|
 | First load of the app shell | 153 kB gzip (JavaScript and CSS) |
-| `GET /auth/me`, local, 40 requests | 38 ms median |
-| Lists of loads, inspections and sites, local, 40 requests each | 54 to 61 ms median, 63 to 149 ms at the 95th percentile |
-| Sign-in (Argon2id verification) | 235 ms. This cost is deliberate |
+| Lighthouse, mobile profile, median of 3 runs: sign-in page | performance 99 (range 88 to 100), accessibility 100, best practices 96, SEO 100 |
+| Lighthouse, register page | performance 87 (86 to 99), accessibility 100, best practices 96, SEO 100 |
+| Lighthouse, signed-in dashboard | performance 59 (58 to 67), accessibility 100, best practices 100, SEO 100. Slower: its charts animate in and lay out under 4x CPU throttling (total blocking time about 3.7 s). Not yet optimised |
+| API, 100 sequential requests each, after warm-up | median 31 to 49 ms and 95th percentile 53 to 70 ms for `/auth/me`, the organisation and the lists of loads, inspections, model runs, sites and projects. `/healthz`: 3.5 ms median |
+| Model, one 960 x 720 photograph on CPU (15 runs) | median 0.92 s, 95th percentile 1.16 s |
+| Model service start | 20 s with the files cached, 133 s on the first cold start (loading PyTorch and the 88 MB backbone from disk) |
+| Upload, analysis and review of a load, in a browser (end to end) | 15 to 29 s for one to three photographs, including upload and image processing |
+
+The best-practices score of 96 on the public pages is one console line: the browser logs the expected 401 when the
+app asks `/auth/me` before anyone has signed in.
 
 ## Testing
 
 ```bash
-cd backend  && uv run pytest --cov=app        # 765 tests, 94% line coverage of app/ (CI fails below 90%)
-cd frontend && pnpm test:coverage             # 166 tests; 82% statements, 72% branches, 83% functions, 84% lines (CI fails below 75/66/78/77)
+cd backend  && uv run pytest --cov=app        # 763 tests, 94% line coverage of app/ (CI fails below 90%)
+cd frontend && pnpm test:coverage             # 162 tests; 82% statements, 72% branches, 83% functions, 84% lines (CI fails below 75/66/78/77)
 cd frontend && pnpm e2e                       # Playwright in real Chrome + axe audit (WCAG 2.2 AA + best practice); needs a disposable stack
 cd backend  && uv run ruff check . && uv run mypy app   # lint (security rules, complexity limit 10) and types
 cd frontend && pnpm lint && pnpm typecheck    # eslint, prettier, strict TypeScript
 ```
 
 What is covered:
-- **Backend:** 765 tests, 267 unit and the rest integration against a real PostgreSQL 18 and S3. Row-level security is tested by running queries as the restricted `core_app` role.
+- **Backend:** 763 tests, 267 unit and the rest integration against a real PostgreSQL 18 and S3. Row-level security is tested by running queries as the restricted `core_app` role.
 - **Audit rules:** predictions are write-once, reviews are separate rows, corrections are new records, and another organisation's record is hidden.
 - **Security:** sessions, CSRF, rate limits, roles, security headers, upload validation.
-- **Browser:** the load → inspection → review → accepted journey, the refusal of before-demolition work, and 11 accessibility tests, against a real API, worker, database and storage.
-- **AI code:** 108 tests for the inference service, its input restrictions and the evaluation helpers (run locally; they need `torch`).
+- **Browser:** the load → inspection → review → accepted journey, the refusal of before-demolition work, a photograph segmented by the real model, and 12 accessibility tests. In all, 27 browser tests (25 run in the last full run; 2 need a second organisation and a viewer account), against a real API, worker, database, storage and model service.
+- **AI code:** tests for the inference service (19, all passing in the last run), its input restrictions and the evaluation helpers (run locally; they need `torch`).
 - More detail: [`docs/04-development/TESTING.md`](docs/04-development/TESTING.md).
 
 ---
@@ -207,10 +218,10 @@ backend/          FastAPI app, worker, tests
 database/         Alembic migrations and row-level security policies
 frontend/         React app, Playwright tests, static-host config
 contracts/        Versioned inference contract (inference/v1)
-ml/               Inference module and service (no weights or datasets stored here)
+ml/               Inference module and service, with the trained head (no datasets, no backbone)
 infrastructure/   Docker Compose for PostgreSQL and S3, bucket setup
 docs/             Architecture, development and AI/data documents
-render.yaml       API deployment blueprint
+deploy/space/     One container: PostgreSQL, API, worker and model service (Hugging Face Space)
 ```
 
 Product context: [`CONTEXT.md`](CONTEXT.md) · Decisions: [`DECISIONS.md`](DECISIONS.md) · Status: [`STATUS.md`](STATUS.md)
@@ -226,6 +237,10 @@ uv sync
 uv run python -m app.admin.bootstrap
 uv run alembic -c ../database/alembic.ini upgrade head
 uv run python -m app                                    # http://127.0.0.1:8000/api/v1/docs
+uv run python -m app.worker                             # in a second terminal
+
+# the model service (in a third terminal; Python 3.14, CPU PyTorch, see ml/serving/requirements.txt)
+cd ../ml && CORE_DATA_ROOT=/some/folder/outside/the/repo python -m serving   # fetches the 88 MB backbone once
 
 cd ../frontend
 corepack enable && pnpm install --frozen-lockfile
@@ -237,7 +252,7 @@ Browser tests need a disposable stack: [`frontend/e2e/README.md`](frontend/e2e/R
 
 ## Deploy
 
-The static site deploys to Vercel or Netlify (`frontend/vercel.json`, `frontend/netlify.toml`), and the API
-to a container host from `backend/Dockerfile` and `render.yaml`, with PostgreSQL 18 and an S3-compatible bucket.
-The full steps and the post-deploy checks are in
+The static site deploys to Vercel (`frontend/vercel.json`) or Netlify (`frontend/netlify.toml`), and the API
+to a Hugging Face Space (`deploy/space/`: one container with PostgreSQL 18, the API, the worker and the model
+service) with an S3-compatible bucket for photographs. The Space's database is not persistent. The full steps and the post-deploy checks are in
 [`docs/04-development/DEPLOYMENT_CHECKLIST.md`](docs/04-development/DEPLOYMENT_CHECKLIST.md).

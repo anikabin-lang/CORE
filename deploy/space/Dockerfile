@@ -1,5 +1,7 @@
-# CORE on one Hugging Face Space (Docker SDK): the API, the job worker and the model service
-# in a single container, so the free CPU tier (about 16 GB of RAM) holds PyTorch and DINOv2.
+# CORE on one Hugging Face Space (Docker SDK): PostgreSQL 18, the API, the job worker and the
+# model service in a single container, so the free CPU tier (about 16 GB of RAM) holds PyTorch
+# and DINOv2. PostgreSQL runs here because the schema's bootstrap needs a superuser, which
+# managed databases do not give. Its disk is not persistent: a restart starts empty.
 #
 # The Space repository holds only this file and README.md; the code is cloned at build time.
 #   docker build -f deploy/space/Dockerfile --build-arg REPO_URL=https://github.com/<owner>/<repo>.git .
