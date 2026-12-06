@@ -1,12 +1,12 @@
-"""MockInferenceClient: a deterministic stand-in for the inference service (D-027).
+"""FakeInferenceClient: a deterministic test double for the inference service.
 
-MOCK. It never analyses an image. For each media item it returns one of the
-hand-written fixture results of the request's context, chosen by the media id
-(so the same photo always gets the same result), and it filters them by
-``options.min_confidence``. Everything it returns is marked ``model.name =
-"mock"``, and runs made with it are stored with ``source = "mock"``.
+TEST ONLY. It is not part of the application and is never started by it. It
+never analyses an image: for each media item it returns one of the
+hand-written results in ``incoming_load_materials.json``, chosen by the media
+id, so the same photo always gets the same result, and it filters them by
+``options.min_confidence``. The real model runs in ``ml/serving``.
 
-What it does implement for real is the service behaviour the application
+What it does implement is the service behaviour the application
 proposes (DATA_FLOW.md §5.3-5.4, pending Anika), so those paths are tested:
 
 * POST with a new ``request_id``: recorded and accepted (``202``; with
@@ -27,7 +27,7 @@ proposes (DATA_FLOW.md §5.3-5.4, pending Anika), so those paths are tested:
 
 Its records live in this process only: two worker processes do not share
 them, and a restart forgets them. That costs at most a repeated (deterministic,
-free) mock inference; predictions are still written once (D-027).
+free) fake inference; predictions are still written once.
 
 Test hooks: ``unavailable`` (fail the next N calls as transient),
 ``item_errors`` (per-media errors), ``clock`` (expiry), and the counters
@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import time
 import urllib.error
 import urllib.request
@@ -46,6 +47,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 
 import anyio
@@ -84,6 +86,17 @@ class _Record:
     items: dict[uuid.UUID, ItemResult] = field(default_factory=dict)
 
 
+_SAMPLES: dict[str, list[dict[str, Any]]] = {}
+
+
+def _samples(context: str) -> list[dict[str, Any]]:
+    if not _SAMPLES:
+        path = Path(__file__).with_name("incoming_load_materials.json")
+        raw = json.loads(path.read_text("utf-8"))
+        _SAMPLES[raw["context"]] = raw["samples"]
+    return _SAMPLES[context]
+
+
 def _fetch(url: str) -> bytes:
     request = urllib.request.Request(url, method="GET")  # noqa: S310 (signed http(s) URL we made)
     with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_S) as response:  # noqa: S310
@@ -93,9 +106,9 @@ def _fetch(url: str) -> bytes:
     return data
 
 
-class MockInferenceClient:
-    adapter: Literal["mock"] = "mock"
-    source: Literal["mock"] = "mock"
+class FakeInferenceClient:
+    adapter: Literal["http"] = "http"
+    source: Literal["live"] = "live"
 
     def __init__(
         self,
@@ -158,7 +171,7 @@ class MockInferenceClient:
     def _maybe_unavailable(self) -> None:
         if self.unavailable > 0:
             self.unavailable -= 1
-            raise InferenceUnavailable("mock: service unavailable")
+            raise InferenceUnavailable("fake: service unavailable")
 
     def _check_alive(self, record: _Record) -> None:
         if self.clock() - record.created_at > self.retention_s:
@@ -239,8 +252,9 @@ def _fixture_result(request: InferenceRequest, media_id: uuid.UUID) -> ItemResul
     """The fixture chosen by the media id, limited to the requested tasks and
     the minimum confidence. Deterministic; never looks at the pixels."""
     spec = _spec(request.context)
-    index = int.from_bytes(hashlib.sha256(media_id.bytes).digest()[:4]) % len(spec.samples)
-    sample: dict[str, Any] = spec.samples[index]
+    samples = _samples(spec.context)
+    index = int.from_bytes(hashlib.sha256(media_id.bytes).digest()[:4]) % len(samples)
+    sample: dict[str, Any] = samples[index]
     floor = float(request.options.get("min_confidence", 0))
     tasks = set(request.tasks)
     return ItemResult.model_validate(

@@ -1,6 +1,6 @@
 """Model runs, predictions and reviews over HTTP, as ``core_app`` (Task 08).
 
-All inference here is MOCK (D-027). The API only enqueues; the test drives the
+All inference here is a test fake. The API only enqueues; the test drives the
 inference worker through the ``rig`` and reads the results back over HTTP.
 """
 
@@ -51,12 +51,12 @@ async def test_create_run_and_read_results(
     a, _ = two_orgs
     run, preds = await _finished_run(rig, media_api, a)
     assert run["status"] == "queued"
-    assert run["source"] == "mock"
+    assert run["source"] == "live"
     assert run["progress"]["total"] == 2
 
     got = media_api.get(f"{base(a.org.id)}/model-runs/{run['id']}").json()
     assert got["status"] == "succeeded"
-    assert got["model"]["name"] == "mock"
+    assert got["model"]["name"] == "core-seg-e2-seed123-repro"
 
     inputs = media_api.get(f"{base(a.org.id)}/model-runs/{run['id']}/inputs").json()["items"]
     assert len(inputs) == 2
@@ -64,7 +64,7 @@ async def test_create_run_and_read_results(
     assert all(i["rendition"]["preprocessing_version"] == "core-preview-1" for i in inputs)
 
     assert preds
-    assert {p["source"] for p in preds} == {"mock"}
+    assert {p["source"] for p in preds} == {"live"}
     assert {p["review_status"] for p in preds} == {"unreviewed"}
     region = next(p for p in preds if p["type"] == "region")
     assert region["label"]
@@ -256,7 +256,7 @@ async def test_reviews_keep_history_and_the_latest_is_current(
     assert accepted.json()["decision"] == "accepted"
     assert media_api.get(f"{url}/predictions/{pid}").json()["review_status"] == "accepted"
 
-    new_label = "plastic" if region["label"] != "plastic" else "metal"
+    new_label = "plastic_rigid" if region["label"] != "plastic_rigid" else "metal_ferrous"
     corrected = media_api.post(
         f"{url}/predictions/{pid}/reviews",
         json={"decision": "corrected", "corrected_label": new_label, "comment": "wrong class"},
@@ -336,7 +336,7 @@ async def test_added_detection_on_media_without_a_prediction(
         f"{url}/media/{image}/reviews",
         json={
             "type": "region",
-            "label": "brick",
+            "label": "gypsum_plasterboard",
             "geometry": {"polygons": [[[0.0, 0.0], [0.5, 0.0], [0.5, 0.5]]]},
             "comment": "missed by the model",
         },
@@ -362,7 +362,7 @@ async def test_added_detection_on_media_without_a_prediction(
         f"{url}/media/{image}/reviews",
         json={
             "type": "instance",
-            "label": "brick",
+            "label": "gypsum_plasterboard",
             "geometry": {"bbox": {"x": 0.7, "y": 0, "w": 0.5, "h": 0.2}},
         },
     )
@@ -372,7 +372,7 @@ async def test_added_detection_on_media_without_a_prediction(
             f"{url}/media/{uuid.uuid4()}/reviews",
             json={
                 "type": "region",
-                "label": "brick",
+                "label": "gypsum_plasterboard",
                 "geometry": {"polygons": [[[0, 0], [1, 0], [1, 1]]]},
             },
         ).status_code

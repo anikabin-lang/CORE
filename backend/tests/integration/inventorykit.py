@@ -1,4 +1,4 @@
-"""Inventory test kit: historical (MOCK) detections on a historical pre-demolition survey."""
+"""Inventory test kit: historical detections on a historical pre-demolition survey."""
 
 from __future__ import annotations
 
@@ -69,8 +69,8 @@ async def detections(rig: Rig, t: Tenant, photos: int = 4) -> Detections:
                 "tasks": list(spec.tasks),
                 "options": {},
                 "retry_of": None,
-                "adapter": "mock",
-                "source": "mock",
+                "adapter": "http",
+                "source": "live",
                 "contract_version": CONTRACT_VERSION,
                 "model_name": spec.model.name,
                 "model_version": spec.model.version,

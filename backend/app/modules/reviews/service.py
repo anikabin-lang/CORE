@@ -66,9 +66,8 @@ def _labels(taxonomy_id: str, taxonomy_version: str) -> frozenset[str]:
 
 
 class ReviewService:
-    def __init__(self, db: Database, inference_adapter: str = "mock") -> None:
+    def __init__(self, db: Database) -> None:
         self.db = db
-        self.inference_adapter = inference_adapter
 
     async def review_prediction(
         self,
@@ -163,7 +162,7 @@ class ReviewService:
             if media["kind"] != "image" or media["status"] != "uploaded" or not media["context"]:
                 raise _invalid("media", "only uploaded inspection images can be reviewed")
             # Only active after-demolition inspections accept new detections.
-            spec = catalog.for_adapter(media["context"], self.inference_adapter)
+            spec = catalog.for_inspection(media["context"])
             if spec is None:
                 raise _invalid(
                     "inspection_id",

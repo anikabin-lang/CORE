@@ -118,7 +118,7 @@ class InferenceChunkHandler:
                 return None
         result = await self._await_result(request, submission)
 
-        spec = catalog.for_context(plan.run["context"], plan.run["source"])
+        spec = catalog.for_context(plan.run["context"])
         if spec is None or plan.run["context"] != "incoming_load_materials":
             raise PermanentJobError("unknown_inference_context")
         answered = (result.model.name, result.model.version)
@@ -167,8 +167,7 @@ class InferenceChunkHandler:
 
     def _request(self, c: Claim, plan: _Plan) -> InferenceRequest:
         run = plan.run
-        # A run is answered only by the adapter it was created for, so mock
-        # output can never be stored as live, or the reverse.
+        # A run is answered only by the adapter it was created for.
         if run["adapter"] != self.client.adapter:
             raise PermanentJobError("inference_adapter_changed")
         model = ModelSelector(name=run["model_name"], version=run["model_version"])

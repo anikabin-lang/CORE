@@ -33,8 +33,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class HttpInferenceClient:
-    adapter: Literal["mock", "http"] = "http"
-    source: Literal["mock", "live"] = "live"
+    adapter: Literal["http"] = "http"
+    source: Literal["live"] = "live"
 
     def __init__(self, base_url: str, timeout_s: float = 30.0) -> None:
         self.base_url = base_url.rstrip("/")

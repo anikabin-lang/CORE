@@ -9,7 +9,7 @@ A handler signals failure with ``RetryableJobError`` or ``PermanentJobError``
 (app.modules.jobs.errors); anything else is retried as ``unexpected_error``.
 
 Task 07 registers the media kinds (app.modules.media.handlers), Task 08 the
-inference chunk (app.modules.inference.handler, with the mock adapter). The
+inference chunk (app.modules.inference.handler). The
 worker claims only kinds registered here.
 """
 
@@ -47,7 +47,6 @@ def build_handlers(
     from app.modules.inference.client import InferenceClient
     from app.modules.inference.handler import InferenceChunkHandler
     from app.modules.inference.http import HttpInferenceClient
-    from app.modules.inference.mock import MockInferenceClient
     from app.modules.media.handlers import (
         PendingExpiryHandler,
         RenditionHandler,
@@ -56,14 +55,7 @@ def build_handlers(
 
     if storage is None:
         return {}
-    client: InferenceClient
-    if settings.inference_adapter == "http":
-        client = HttpInferenceClient(settings.inference_url)
-    else:  # the labelled mock lives in this process (D-027)
-        client = MockInferenceClient(
-            retention_s=settings.mock_inference_retention_s,
-            async_mode=settings.mock_inference_async,
-        )
+    client: InferenceClient = HttpInferenceClient(settings.inference_url)
     return {
         JobKind.MEDIA_PENDING_EXPIRY: PendingExpiryHandler(db, storage),
         JobKind.MEDIA_RENDITION: RenditionHandler(db, storage, settings),

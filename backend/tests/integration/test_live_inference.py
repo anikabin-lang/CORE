@@ -133,9 +133,7 @@ async def live(
     app_db: Database, inference_settings: Settings, storage: ObjectStorage, service: StubService
 ) -> Rig:
     await drain(app_db)
-    settings = inference_settings.model_copy(
-        update={"inference_adapter": "http", "inference_url": service.url}
-    )
+    settings = inference_settings.model_copy(update={"inference_url": service.url})
     client = HttpInferenceClient(settings.inference_url)
     return Rig(
         db=app_db,
@@ -199,7 +197,7 @@ async def test_reviews_are_added_beside_the_unchanged_prediction(
     await live.run_all()
     before = await predictions_of(live.db, t.org.id, run_id)
     timber = next(p for p in before if p.label_code == "timber")
-    reviews = ReviewService(live.db, "http")
+    reviews = ReviewService(live.db)
 
     correction = PredictionReviewCreate(decision="corrected", corrected_label="concrete")
     await reviews.review_prediction(t.ctx, timber.id, correction, None)
@@ -207,7 +205,7 @@ async def test_reviews_are_added_beside_the_unchanged_prediction(
         await reviews.review_prediction(
             t.ctx,
             timber.id,
-            PredictionReviewCreate(decision="corrected", corrected_label="brick"),
+            PredictionReviewCreate(decision="corrected", corrected_label="not_a_material"),
             None,
         )
     added = AddedDetectionCreate(
@@ -247,17 +245,7 @@ async def test_an_invalid_result_stores_no_prediction(
     assert await predictions_of(live.db, t.org.id, run_id) == []
 
 
-async def test_a_live_run_is_never_answered_by_the_mock(
-    live: Rig, rig: Rig, two_orgs: tuple[Tenant, Tenant]
-) -> None:
-    t, _ = two_orgs
-    run_id, _ = await _run(live, t)
-    await rig.run_all()  # the mock adapter's handler claims the job
-    assert await run_status(live.db, t.org.id, run_id) == "failed"
-    assert await predictions_of(live.db, t.org.id, run_id) == []
-
-
-async def test_a_context_without_a_real_model_is_refused_not_mocked(
+async def test_a_context_without_a_real_model_is_refused(
     live: Rig, two_orgs: tuple[Tenant, Tenant]
 ) -> None:
     t, _ = two_orgs

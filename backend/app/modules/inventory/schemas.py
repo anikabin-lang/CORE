@@ -155,7 +155,7 @@ class ItemOut(BaseModel):
     status: ItemStatus
     category: str
     category_basis: Literal["ai_reviewed", "manual"]
-    taxonomy_id: str  # provenance of the category (a labelled MOCK taxonomy for now)
+    taxonomy_id: str  # provenance of the category
     taxonomy_version: str
     subcategory: str | None
     primary_material: str | None

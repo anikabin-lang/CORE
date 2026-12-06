@@ -1,7 +1,7 @@
 """Inference request and result: the application's **draft** (API_CONTRACTS.md §4, D-027).
 
 PENDING ANIKA. These models mirror the application's proposal in
-API_CONTRACTS §4 so that the mock adapter and the normaliser have one shape to
+API_CONTRACTS §4 so that the HTTP adapter and the normaliser have one shape to
 work with. They are not the shared contract: D-004 (the application uses only
 the types in ``contracts/inference/vN``) is unchanged, no schema has been
 published there, and how a draft is marked is open (D-021). Once Anika agrees,
@@ -63,8 +63,8 @@ Point = tuple[Unit, Unit]
 
 
 class PolygonMask(_Wire):
-    """Mask encoding in transit is pending Anika (COCO RLE proposed). The mock
-    sends polygons; the application stores every mask as a PNG."""
+    """Mask encoding in transit is pending Anika (COCO RLE proposed). The
+    service sends PNG masks; the application stores every mask as a PNG."""
 
     encoding: Literal["polygon"]
     polygons: list[Annotated[list[Point], Field(min_length=3)]] = Field(min_length=1)

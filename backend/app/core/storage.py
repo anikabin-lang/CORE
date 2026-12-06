@@ -170,8 +170,8 @@ class ObjectStorage:
 
     def presign_get_for_service(self, key: str, ttl_s: int) -> str:
         """A GET URL for a server-side fetcher, signed for ``S3_ENDPOINT_URL``
-        (the endpoint this process reaches). The in-process mock inference
-        service and the local HTTP service use it. An inference container on the
+        (the endpoint this process reaches). The inference
+        service uses it. An inference container on the
         Compose network would need ``S3_INTERNAL_ENDPOINT_URL`` instead."""
         url: str = self.api.generate_presigned_url(
             "get_object", Params={"Bucket": self.bucket, "Key": key}, ExpiresIn=ttl_s

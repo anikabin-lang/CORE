@@ -1,7 +1,7 @@
 """Model runs end to end against PostgreSQL and SeaweedFS (Task 08).
 
-Real uploads and renditions feed the mock inference service through signed
-URLs. Everything here is MOCK inference (D-027): fixtures, never image analysis.
+Real uploads and renditions feed a fake inference service through signed
+URLs. The fake returns fixtures and never analyses an image.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ from sqlalchemy.exc import DBAPIError
 from app.core.errors import Conflict, ValidationFailed
 from app.core.tenancy import tenant_session
 from app.modules.inference.contract import InferenceRequest, Submission
-from app.modules.inference.mock import MockInferenceClient
 from app.modules.inference.schemas import ModelRunCreate
 from app.modules.inspections.schemas import InspectionStatusUpdate
 from app.modules.inspections.service import InspectionsService
@@ -32,6 +31,7 @@ from tests.integration.inferencekit import (
 )
 from tests.integration.jobkit import expire_lease, make_due
 from tests.integration.mediakit import Tenant
+from tests.support.fake_inference import FakeInferenceClient
 
 
 async def _setup(
@@ -52,8 +52,8 @@ async def test_create_freezes_membership_and_enqueues_jobs(
     t, insp, media = await _setup(rig, two_orgs)
     run = await rig.start(t, insp)
     assert run.status == "queued"
-    assert run.source == "mock"
-    assert run.adapter == "mock"
+    assert run.source == "live"
+    assert run.adapter == "http"
     assert run.progress.total == 3
     chunks = await chunks_of(rig.db, t.org.id, run.id)
     assert len(chunks) == 2  # chunk size 2
@@ -139,7 +139,7 @@ async def test_database_refuses_a_run_on_a_closed_inspection(
 # ----------------------------------------------------------------- happy path
 
 
-async def test_run_produces_mock_predictions_and_masks(
+async def test_run_produces_predictions_and_masks(
     rig: Rig, two_orgs: tuple[Tenant, Tenant]
 ) -> None:
     t, insp, media = await _setup(rig, two_orgs)
@@ -149,7 +149,7 @@ async def test_run_produces_mock_predictions_and_masks(
     assert await run_status(rig.db, t.org.id, run.id) == "succeeded"
     preds = await predictions_of(rig.db, t.org.id, run.id)
     assert preds
-    assert {p.source for p in preds} == {"mock"}
+    assert {p.source for p in preds} == {"live"}
     assert {p.media_asset_id for p in preds} == set(media)
     for chunk in await chunks_of(rig.db, t.org.id, run.id):
         assert chunk.status == "completed"
@@ -547,6 +547,6 @@ async def test_tenant_cannot_see_or_cancel_another_orgs_run(
         )
 
 
-def test_the_mock_is_the_configured_adapter(rig: Rig) -> None:
-    assert isinstance(rig.client, MockInferenceClient)
-    assert rig.client.source == "mock"
+def test_the_rig_uses_the_fake_client(rig: Rig) -> None:
+    assert isinstance(rig.client, FakeInferenceClient)
+    assert rig.client.source == "live"

@@ -1,7 +1,7 @@
 """Component inventory rules, as ``core_app`` against PostgreSQL (Task 09, D-028).
 
 Services are used for the normal flow; raw SQL checks that PostgreSQL refuses
-what the services would also refuse. All detections are MOCK.
+what the services would also refuse. All detections here are test data.
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ async def test_an_accepted_detection_creates_a_draft_item(
         pred.label_code,
         "ai_reviewed",
     )
-    assert (item.taxonomy_id, item.taxonomy_version) == ("mock-components", "mock-0")
+    assert (item.taxonomy_id, item.taxonomy_version) == ("component-categories", "1")
     assert item.evidence_count == 1
     assert item.evidence is not None
     (ev,) = item.evidence
@@ -314,7 +314,7 @@ async def test_postgresql_rejects_cross_tenant_references(
         b,
         "INSERT INTO core.component_inventory_item (organization_id, pre_demolition_survey_id, "
         "category, taxonomy_id, taxonomy_version, category_basis, created_by) "
-        "VALUES (:org, :survey, 'door', 'mock-components', 'mock-0', 'manual', :user)",
+        "VALUES (:org, :survey, 'door', 'component-categories', '1', 'manual', :user)",
         org=b.org.id,
         survey=d.survey,
         user=b.admin.user_id,
@@ -334,7 +334,7 @@ async def test_postgresql_rejects_cross_tenant_references(
         b,
         "INSERT INTO core.component_inventory_item (organization_id, pre_demolition_survey_id, "
         "category, taxonomy_id, taxonomy_version, category_basis, created_by) "
-        "VALUES (:org, :survey, 'door', 'mock-components', 'mock-0', 'manual', :user)",
+        "VALUES (:org, :survey, 'door', 'component-categories', '1', 'manual', :user)",
         org=t.org.id,
         survey=d.survey,
         user=b.admin.user_id,  # a's organisation, b's session
@@ -516,7 +516,7 @@ async def test_drafts_block_survey_completion(rig: Rig, two_orgs: tuple[Tenant, 
         t,
         "INSERT INTO core.component_inventory_item (organization_id, pre_demolition_survey_id, "
         "category, taxonomy_id, taxonomy_version, category_basis, created_by) "
-        "VALUES (:org, :survey, 'door', 'mock-components', 'mock-0', 'manual', :user)",
+        "VALUES (:org, :survey, 'door', 'component-categories', '1', 'manual', :user)",
         org=t.org.id,
         survey=d.survey,
         user=t.admin.user_id,
@@ -583,8 +583,8 @@ async def test_a_draft_in_flight_blocks_completion_until_it_commits(
             text(
                 "INSERT INTO core.component_inventory_item (organization_id, "
                 "pre_demolition_survey_id, category, taxonomy_id, taxonomy_version, "
-                "category_basis, created_by) VALUES (:org, :s, 'door', 'mock-components', "
-                "'mock-0', 'manual', :u)"
+                "category_basis, created_by) VALUES (:org, :s, 'door', 'component-categories', "
+                "'1', 'manual', :u)"
             ),
             {"org": t.org.id, "s": survey, "u": t.admin.user_id},
         )

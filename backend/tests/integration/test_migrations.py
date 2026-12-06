@@ -151,7 +151,7 @@ INFERENCE_TABLES = {  # revision 0006
     "human_review",
 }
 INVENTORY_TABLES = {"component_inventory_item", "component_evidence"}  # revision 0007
-HEAD = "0012"
+HEAD = "0013"
 
 
 def pg_function_def(snap: dict[str, list[tuple[Any, ...]]], name: str) -> str:
@@ -245,7 +245,11 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     command.upgrade(cfg, "0011")
     at_0011 = snapshot(db)
 
-    # Head (0012): child video frames and video_frames job kind.
+    # Revision 0012: child video frames and the video_frames job kind.
+    command.upgrade(cfg, "0012")
+    at_0012 = snapshot(db)
+
+    # Head (0013): model runs and predictions come only from the model service.
     command.upgrade(cfg, "head")
     first = snapshot(db)
     assert _tables(first) == (
@@ -315,6 +319,8 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     )
 
     # Downgrade one revision at a time: exactly the earlier catalogs again.
+    command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0012
     command.downgrade(cfg, "-1")
     assert snapshot(db) == at_0011
     command.downgrade(cfg, "-1")

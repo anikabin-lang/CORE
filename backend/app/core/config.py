@@ -184,10 +184,8 @@ class Settings(BaseSettings):
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
 
-    # Inference (D-027, D-046). "mock" (labelled, the default) or "http": the
-    # inference service at INFERENCE_URL, which fetches media through URLs
-    # signed for S3_ENDPOINT_URL.
-    inference_adapter: Literal["mock", "http"] = "mock"
+    # Inference (D-046, D-050): the inference service at INFERENCE_URL, which
+    # fetches media through URLs signed for S3_ENDPOINT_URL.
     inference_url: str = Field(default="http://127.0.0.1:8100", pattern=r"^https?://[^\s?#]+$")
     # Inputs per chunk (one inference request each); still to be decided.
     inference_chunk_size: int = Field(default=8, ge=1, le=64)
@@ -198,11 +196,6 @@ class Settings(BaseSettings):
     # How long one attempt polls an accepted request before it is retried.
     inference_poll_interval_s: float = Field(default=1.0, gt=0, le=60)
     inference_poll_timeout_s: float = Field(default=60.0, gt=0, le=3600)
-    # The mock service's request and result retention (DATA_FLOW §5.4: >= 7 days).
-    mock_inference_retention_s: int = Field(default=7 * 24 * 3600, ge=60)
-    # The mock accepts a request (202) and produces its result on the next
-    # GET, so the asynchronous path runs too; false returns 200 at once.
-    mock_inference_async: bool = True
 
     @field_validator("database_url", mode="after")
     @classmethod

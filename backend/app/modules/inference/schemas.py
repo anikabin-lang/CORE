@@ -1,8 +1,8 @@
 """API shapes for model runs and predictions (API_CONTRACTS.md §3.2-3.4, D-027).
 
 Clients never see chunks, jobs, object keys or the inference service. Every
-run and prediction carries ``source`` (``mock`` until a real adapter exists);
-the UI must show a MOCK DATA badge for ``source == "mock"``.
+run and prediction carries ``source = "live"``: it was produced by the model
+service from the photograph.
 """
 
 from __future__ import annotations
@@ -66,8 +66,8 @@ class ModelRunOut(BaseModel):
     context: str
     status: RunStatus
     tasks: list[str]
-    source: Literal["mock", "live"]
-    adapter: Literal["mock", "http"]
+    source: Literal["live"]
+    adapter: Literal["http"]
     progress: Progress
     model: ModelProvenance
     error: RunError | None
@@ -142,7 +142,7 @@ class PredictionOut(BaseModel):
     taxonomy: TaxonomyOut
     model: ModelOut
     contract_version: str
-    source: Literal["mock", "live"]
+    source: Literal["live"]
     created_at: datetime
     review_status: ReviewStatus  # from the latest review
     current_review: ReviewSummary | None

@@ -6,8 +6,8 @@ chooses the ``request_id`` (the chunk id) and sends a fingerprint; a repeated
 request with the same id and fingerprint never starts new work; a different
 fingerprint is refused; results can be fetched by id until they expire.
 
-Two implementations: ``MockInferenceClient`` (``mock.py``, the default) and
-``HttpInferenceClient`` (``http.py``) for the local inference service (D-046).
+The implementation is ``HttpInferenceClient`` (``http.py``), which calls the
+inference service (D-046). Tests use a fake in ``tests/support``.
 """
 
 from __future__ import annotations
@@ -56,10 +56,10 @@ class InferenceRejected(InferenceError):
 
 class InferenceClient(Protocol):
     @property
-    def adapter(self) -> Literal["mock", "http"]: ...
+    def adapter(self) -> Literal["http"]: ...
 
     @property
-    def source(self) -> Literal["mock", "live"]: ...
+    def source(self) -> Literal["live"]: ...
 
     async def submit(self, request: InferenceRequest) -> Submission:
         """POST: accept (or recognise) the request and return its state."""

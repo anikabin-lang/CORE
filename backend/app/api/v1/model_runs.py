@@ -1,8 +1,7 @@
 """Model runs and predictions: /api/v1/orgs/{org_id}/model-runs…, /predictions…
 (API_CONTRACTS.md §3.2-3.4, D-027).
 
-Only the labelled mock adapter exists: every run and prediction has
-``source = "mock"``.
+Every run and prediction has ``source = "live"``: the model service produced it.
 """
 
 from __future__ import annotations
@@ -47,7 +46,7 @@ Runs = Annotated[ModelRunService, Depends(model_run_service)]
 @router.post(
     "/model-runs",
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Start a (mock) model run over an open inspection's media (Idempotency-Key required)",
+    summary="Start a model run over an open inspection's media (Idempotency-Key required)",
 )
 async def create_model_run(
     request: Request,

@@ -55,7 +55,7 @@ async def test_inventory_flow_over_http(
     item = created.json()
     assert item["status"] == "draft"
     assert item["category_basis"] == "ai_reviewed"
-    assert item["taxonomy_id"] == "mock-components"
+    assert item["taxonomy_id"] == "component-categories"
     assert item["evidence_count"] == 2
     assert item["quantity"] == "2.00"
 

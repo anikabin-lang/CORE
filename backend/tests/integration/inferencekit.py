@@ -1,8 +1,8 @@
-"""Model-run test kit: ready images, the mock adapter, the chunk handler and a
+"""Model-run test kit: ready images, the fake inference client, the chunk handler and a
 worker that runs only inference jobs.
 
 Images go through the real Task 07 flow (signed upload, completion, rendition
-job), so the mock inference service fetches real renditions from SeaweedFS
+job), so the fake inference service fetches real renditions from SeaweedFS
 through signed URLs and checks their SHA-256. Chunks hold two inputs here so
 that runs with a few images have several chunks.
 """
@@ -22,7 +22,6 @@ from app.core.db import Database
 from app.core.storage import ObjectStorage
 from app.core.tenancy import TenantContext, tenant_session
 from app.modules.inference.handler import InferenceChunkHandler
-from app.modules.inference.mock import MockInferenceClient
 from app.modules.inference.schemas import ModelRunCreate, ModelRunOut
 from app.modules.inference.service import ModelRunService
 from app.modules.jobs.kinds import JobKind
@@ -33,6 +32,7 @@ from app.modules.media.service import MediaService
 from app.worker.loop import Worker, WorkerConfig
 from tests.integration.jobkit import LEASE_S, drain
 from tests.integration.mediakit import Tenant, jpeg, put, sha
+from tests.support.fake_inference import FakeInferenceClient
 
 CHUNK_SIZE = 2
 
@@ -56,7 +56,7 @@ class Rig:
     storage: ObjectStorage
     media: MediaService
     runs: ModelRunService
-    client: MockInferenceClient
+    client: FakeInferenceClient
     handler: InferenceChunkHandler
 
     def worker(self, worker_id: str = "test-worker") -> Worker:
@@ -136,9 +136,7 @@ def inference_settings(media_settings: Settings) -> Settings:
 @pytest.fixture
 async def rig(app_db: Database, inference_settings: Settings, storage: ObjectStorage) -> Rig:
     await drain(app_db)  # earlier tests' leftover jobs must not be claimed here
-    client = MockInferenceClient(
-        retention_s=inference_settings.mock_inference_retention_s, async_mode=True
-    )
+    client = FakeInferenceClient(retention_s=7 * 24 * 3600, async_mode=True)
     return Rig(
         db=app_db,
         settings=inference_settings,

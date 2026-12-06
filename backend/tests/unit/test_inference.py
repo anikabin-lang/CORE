@@ -1,7 +1,7 @@
-"""Pure tests of the mock inference adapter and its helpers (Task 08, D-027).
+"""Pure tests of the fake inference client and the inference helpers (Task 08).
 
-No database or network service: media are ``data:`` URLs. All results are MOCK
-fixtures; nothing analyses an image.
+No database or network service: media are ``data:`` URLs. All results are
+fake fixtures; nothing analyses an image.
 """
 
 from __future__ import annotations
@@ -35,7 +35,6 @@ from app.modules.inference.contract import (
     fingerprint,
     request_fingerprint,
 )
-from app.modules.inference.mock import MockInferenceClient
 from app.modules.inference.normalise import (
     InputRef,
     InvalidResult,
@@ -49,8 +48,9 @@ from app.modules.reviews.schemas import (
     GeometryIn,
     PredictionReviewCreate,
 )
+from tests.support.fake_inference import FakeInferenceClient
 
-MODEL = ModelSelector(name="mock", version="mock-0")
+MODEL = ModelSelector(name="core-seg-e2-seed123-repro", version="v1.0")
 
 
 def _jpeg(color: int = 120) -> bytes:
@@ -73,6 +73,7 @@ def _request(
     url_suffix: str = "",
 ) -> InferenceRequest:
     spec = catalog.for_inspection("incoming_load")
+    assert spec is not None
     tasks = tasks or list(spec.tasks)
     options = options if options is not None else {"min_confidence": 0.25}
     fp = fingerprint(
@@ -134,14 +135,14 @@ def test_fingerprint_ignores_urls_expiry_and_attempt_but_not_content() -> None:
     assert _request(frozen, data, tasks=["region"]).request_fingerprint != base_fp
 
 
-# ------------------------------------------------------------------- the mock
+# ------------------------------------------------------------------- the fake
 
 
 async def test_new_request_is_accepted_and_replay_does_not_infer_again() -> None:
     data = [_jpeg(1), _jpeg(2)]
     frozen = [_frozen(d) for d in data]
     request = _request(frozen, data)
-    client = MockInferenceClient(retention_s=60, async_mode=True)
+    client = FakeInferenceClient(retention_s=60, async_mode=True)
     first = await client.submit(request)
     assert first.status == "accepted"
     assert first.result is None
@@ -149,7 +150,7 @@ async def test_new_request_is_accepted_and_replay_does_not_infer_again() -> None
     assert done.status == "succeeded"
     assert done.result is not None
     assert {r.media_id for r in done.result.results} == {f.media_id for f in frozen}
-    assert done.result.model.name == "mock"
+    assert done.result.model.name == "core-seg-e2-seed123-repro"
     inferred = sum(client.inferences.values())
     assert inferred == 2
 
@@ -166,7 +167,7 @@ async def test_same_id_with_a_different_fingerprint_is_refused() -> None:
     data = [_jpeg()]
     frozen = [_frozen(data[0])]
     request = _request(frozen, data)
-    client = MockInferenceClient(retention_s=60)
+    client = FakeInferenceClient(retention_s=60)
     await client.submit(request)
     with pytest.raises(FingerprintMismatch):
         await client.submit(
@@ -179,12 +180,12 @@ async def test_a_fingerprint_that_does_not_match_the_content_is_rejected() -> No
     request = _request([_frozen(data[0])], data)
     forged = request.model_copy(update={"request_fingerprint": "0" * 64})
     with pytest.raises(InferenceRejected):
-        await MockInferenceClient(retention_s=60).submit(forged)
+        await FakeInferenceClient(retention_s=60).submit(forged)
 
 
 async def test_unknown_id_and_expiry() -> None:
     now = [100.0]
-    client = MockInferenceClient(retention_s=10, clock=lambda: now[0])
+    client = FakeInferenceClient(retention_s=10, clock=lambda: now[0])
     with pytest.raises(InferenceNotFound):
         await client.get(uuid.uuid4())
     data = [_jpeg()]
@@ -199,7 +200,7 @@ async def test_unknown_id_and_expiry() -> None:
 
 async def test_transient_unavailability_is_retryable() -> None:
     data = [_jpeg()]
-    client = MockInferenceClient(retention_s=60)
+    client = FakeInferenceClient(retention_s=60)
     client.unavailable = 1
     request = _request([_frozen(data[0])], data)
     with pytest.raises(InferenceUnavailable) as err:
@@ -212,7 +213,7 @@ async def test_content_that_differs_from_the_hash_fails_only_that_item() -> None
     good, bad = _jpeg(5), _jpeg(6)
     frozen = [_frozen(good), _frozen(good)]  # the second claims `good`'s hash
     request = _request(frozen, [good, bad])
-    client = MockInferenceClient(retention_s=60, async_mode=False)
+    client = FakeInferenceClient(retention_s=60, async_mode=False)
     submission = await client.submit(request)
     assert submission.result is not None
     first, second = submission.result.results
@@ -223,12 +224,12 @@ async def test_content_that_differs_from_the_hash_fails_only_that_item() -> None
     assert not second.error.retryable
 
 
-async def test_the_mock_is_deterministic_per_media_id() -> None:
+async def test_the_fake_is_deterministic_per_media_id() -> None:
     data = [_jpeg(7)]
     frozen = [_frozen(data[0])]
     results = []
     for _ in range(2):
-        client = MockInferenceClient(retention_s=60, async_mode=False)
+        client = FakeInferenceClient(retention_s=60, async_mode=False)
         submission = await client.submit(_request(frozen, data))
         assert submission.result is not None
         results.append(submission.result.results[0].model_dump(mode="json"))
@@ -277,7 +278,7 @@ async def _result(label_ok: bool = True) -> tuple[Any, list[InputRef], Any]:
     data = [_jpeg(9)]
     frozen = [_frozen(data[0])]
     request = _request(frozen, data)
-    client = MockInferenceClient(retention_s=60, async_mode=False)
+    client = FakeInferenceClient(retention_s=60, async_mode=False)
     submission = await client.submit(request)
     assert submission.result is not None
     inputs = [InputRef(uuid.uuid4(), frozen[0].media_id, 64, 48)]
@@ -365,16 +366,12 @@ def test_terminal_status_rollup() -> None:
     assert terminal_status({"cancelled": 1}, False) == "failed"
 
 
-def test_fixtures_are_labelled_mock_and_consistent() -> None:
-    specs = catalog.mock_catalog()
-    assert set(specs) == {"incoming_load"}
-    assert catalog.for_adapter("pre_demolition", "mock") is None
-    assert catalog.for_adapter("pre_demolition", "http") is None
-    for spec in specs.values():
-        assert spec.model.name == "mock"
-        assert spec.samples
-        assert catalog.for_taxonomy(spec.taxonomy_id, spec.taxonomy_version) is spec
-        assert catalog.for_context(spec.context) is spec
+def test_the_catalog_offers_a_model_for_after_demolition_loads_only() -> None:
+    spec = catalog.for_inspection("incoming_load")
+    assert spec is not None
+    assert catalog.for_inspection("pre_demolition") is None
+    assert catalog.for_taxonomy(spec.taxonomy_id, spec.taxonomy_version) is spec
+    assert catalog.for_context(spec.context) is spec
 
 
 # ----------------------------------------------------------------- review shapes
@@ -384,11 +381,11 @@ def test_review_schemas() -> None:
     PredictionReviewCreate(decision="accepted")
     PredictionReviewCreate(decision="uncertain")
     PredictionReviewCreate(decision="uncertain", comment="occluded by dust")
-    PredictionReviewCreate(decision="corrected", corrected_label="brick")
+    PredictionReviewCreate(decision="corrected", corrected_label="gypsum_plasterboard")
     for bad in (
         {"decision": "corrected"},
-        {"decision": "accepted", "corrected_label": "brick"},
-        {"decision": "uncertain", "corrected_label": "brick"},
+        {"decision": "accepted", "corrected_label": "gypsum_plasterboard"},
+        {"decision": "uncertain", "corrected_label": "gypsum_plasterboard"},
         {"decision": "rejected", "corrected_geometry": {"bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}},
         {"decision": "added"},
     ):

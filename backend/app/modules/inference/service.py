@@ -162,14 +162,10 @@ class ModelRunService:
         return inspection
 
     def _spec(self, inspection_context: str) -> catalog.ContextSpec:
-        spec = catalog.for_adapter(inspection_context, self.settings.inference_adapter)
+        spec = catalog.for_inspection(inspection_context)
         if spec is None:
             raise _invalid("inspection_id", "no model is available for this kind of inspection")
         return spec
-
-    @property
-    def _source(self) -> str:
-        return "live" if self.settings.inference_adapter == "http" else "mock"
 
     @staticmethod
     def _tasks(spec: catalog.ContextSpec, requested: Sequence[str] | None) -> list[str]:
@@ -234,8 +230,8 @@ class ModelRunService:
                 "tasks": list(tasks),
                 "options": options,
                 "retry_of": retry_of,
-                "adapter": self.settings.inference_adapter,
-                "source": self._source,
+                "adapter": "http",
+                "source": "live",
                 "contract_version": CONTRACT_VERSION,
                 "model_name": spec.model.name,
                 "model_version": spec.model.version,
@@ -305,7 +301,7 @@ class ModelRunService:
                 "tasks": list(tasks),
                 "inputs": len(media),
                 "chunks": len(batches),
-                "source": self._source,
+                "source": "live",
                 "retry_of_model_run_id": retry_of,
             },
             request_id=rid,
