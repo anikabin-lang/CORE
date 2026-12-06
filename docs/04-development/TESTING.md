@@ -26,7 +26,7 @@
 | Suite | Result |
 |---|---|
 | Frontend (166 tests) | 84 % of lines, 82 % of statements, 72 % of branches, 83 % of functions (`pnpm test:coverage`); the run fails below 77 / 75 / 66 / 78 |
-| Backend, full suite (764 tests) | 94 % of lines of `app/` (`uv run pytest --cov=app`); CI fails the combined report below 90 % |
+| Backend, full suite (765 tests) | 94 % of lines of `app/` (`uv run pytest --cov=app`); CI fails the combined report below 90 % |
 | Backend, unit tests alone (267 tests) | 55 % of statements (`uv run pytest tests/unit --cov=app`) |
 | Browser tests | 2 journey tests and 11 accessibility tests, all passing locally |
 

@@ -47,7 +47,7 @@ Every number below was measured on the code in this repository.
 
 | Area | Evidence |
 |---|---|
-| **Backend tests** | 764 tests (267 unit, the rest integration against a real PostgreSQL 18 and S3), all passing. Line coverage of `app/` is **94 %**; CI fails below 90 % |
+| **Backend tests** | 765 tests (267 unit, the rest integration against a real PostgreSQL 18 and S3), all passing. Line coverage of `app/` is **94 %**; CI fails below 90 % |
 | **Frontend tests** | 166 unit and component tests, all passing. Coverage: 82 % statements, 72 % branches, 83 % functions, 84 % lines; CI fails below 75 / 66 / 78 / 77 |
 | **Browser tests** | Playwright in real Chrome against a real API, worker, database and storage: the load → inspection → review → accepted journey, the check that before-demolition work is refused (2 tests), and an accessibility audit (11 tests) |
 | **Accessibility** | axe-core with the WCAG 2.0 to 2.2 A and AA rules plus best practices, run on the sign-in, register and not-found pages in English and Hindi, and on every workspace section, with 0 violations including colour contrast. One `h1` per view, a skip link that is the first tab stop, visible focus on every stop, a language toggle that updates `<html lang>`. Details and limits: [`docs/04-development/ACCESSIBILITY.md`](docs/04-development/ACCESSIBILITY.md) |
