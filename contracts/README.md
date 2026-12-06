@@ -1,6 +1,6 @@
 # contracts/
 
-**Owner:** Shared (Anika + Anika) · **Status:** draft `1.0-draft.2` (D-046, Proposed).
+**Owner:** Shared · **Status:** draft `1.0-draft.2` (D-046, Proposed).
 
 This is the versioned interface between the application and the AI inference service.
 

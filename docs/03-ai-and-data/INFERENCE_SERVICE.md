@@ -1,6 +1,6 @@
 # CORE inference service (research baseline)
 
-**Owner:** Anika (service, model) · shared with Anika (contract) · **Decision:** D-046 (Proposed)
+**Owner:** Anika (service, model, contract) · **Decision:** D-046 (Proposed)
 
 The website analyses incoming-load photographs with a local segmentation model. It is a **research
 baseline**: not validated for production or field use, and never evaluated on the sealed test set.

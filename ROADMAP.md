@@ -33,7 +33,7 @@ Final application architecture: inspection-centred data model; job, execution, c
 | 09 ✅ | Migration `0007` (D-028): component_inventory_item, component_evidence, inventory API, survey-completion rule; reads of model runs made read-only | Evidence and survey-completion rules |
 | 10 ✅ | Frontend skeleton (D-029): Vite, React 19, router, Query, generated client, login, org switcher, **MOCK DATA** badge | Typecheck, lint and Vitest green |
 | 11 | Frontend flows: load → inspection → review; building → survey → inspection → review → inventory | Both Playwright journeys pass. **Partly done (Task 11):** sites, projects, buildings, surveys, loads, weighbridge, inspections and media upload, tested with Vitest. Still to do: image viewer, prediction review, inventory screens and the Playwright journeys |
-| 12 | Draft contract schemas and examples, with Anika (shared) + contract tests | Examples validate; the normaliser accepts every example |
+| 12 | Draft contract schemas and examples, (shared) + contract tests | Examples validate; the normaliser accepts every example |
 
 Tasks 10–11 may be split into a Phase 1.2 if 1.1 grows too large.
 

@@ -9,7 +9,7 @@ Format: `D-NNN — Title` · status · owner · date, then context, decision and
 ### D-001 — Monorepo with workstream-owned directories
 
 **Accepted** · shared · 2026-12-02
-One repository holds both workstreams. Top-level directories map to owners (see `TEAM_WORKSTREAMS.md`). This keeps the inference contract and the application in one place and avoids cross-repo version drift.
+One repository holds both workstreams. Top-level directories map to the application and AI workstreams. This keeps the inference contract and the application in one place and avoids cross-repo version drift.
 
 ### D-002 — Trunk-based work on `main`
 
@@ -201,7 +201,7 @@ See `DATA_FLOW.md` §5.
 D-004 (Accepted) is **not** amended by this entry. Two options:
 
 1. Introduce `contracts/inference/v0/` and amend D-004.
-2. **(Recommended)** Keep `v1/`, with `contract_version: "1.0-draft.N"`. While it is a draft, breaking changes are allowed inside `v1/` with a bumped draft number, as an exception to the AGENTS.md "version bump" rule. Freeze to `1.0` at the first real integration (Phase 2).
+2. **(Recommended)** Keep `v1/`, with `contract_version: "1.0-draft.N"`. While it is a draft, breaking changes are allowed inside `v1/` with a bumped draft number, as an exception to the "version bump" rule. Freeze to `1.0` at the first real integration (Phase 2).
 
 No schemas or taxonomies are created until this is agreed.
 
@@ -292,7 +292,7 @@ Implements FILE_STORAGE_AND_MEDIA §3–§5 and API_CONTRACTS §3.1 (Task 07, mi
   - writes a preview (`MEDIA_PREVIEW_MAX_PX`, 2048) and a thumbnail (`MEDIA_THUMBNAIL_MAX_PX`, 512) as JPEG, under `.../renditions/{execution_id}/`;
   - records the keys, sizes and SHA-256 hashes only in the fenced apply. CHECKs require those keys to be under the asset's `renditions/` prefix.
 
-  The preview uses the `rendition_*` columns (D-024) and is the image that inference will use. Its size limit is still to be agreed with Anika (`INFERENCE_RENDITION_MAX_PX`). A file that cannot be decoded is a handled outcome (`failed` with a code, no retries).
+  The preview uses the `rendition_*` columns (D-024) and is the image that inference will use. Its size limit is still to be decided (`INFERENCE_RENDITION_MAX_PX`). A file that cannot be decoded is a handled outcome (`failed` with a code, no retries).
 
 - **Jobs:** `jobs.fenced()` runs a step in a transaction that has locked a still-current execution, without finishing it. Expiry uses it to change status before its S3 deletes.
 - **GPS** is read from EXIF and stored only if the organisation's `settings.store_gps` is true (default false). `captured_at` is taken from EXIF only when it has a time-zone offset.
@@ -640,7 +640,7 @@ The first real model behind the inference seam is the packaged E2 seed-123 head 
 
 ### D-047 — Public self-registration with automatic organisation creation
 
-**Accepted** · shared · 2026-12-06 · jointly approved by Anika and Anika (approval evidence: joint review and approval of the Phase A2.1 public self-registration architecture and implementation plan)
+**Accepted** · shared · 2026-12-06 · approved by Anika (approval evidence: joint review and approval of the Phase A2.1 public self-registration architecture and implementation plan)
 
 **Amends D-023** ("no self-service sign-up / CLI-only organisation creation") and formally supersedes the Phase 1.1 no-self-registration restriction across `AUTH_AND_ACCESS_CONTROL.md` §4, `README.md`, `backend/README.md` and `docs/04-development/LOCAL_SETUP.md`, while preserving **D-011** (organisation-scoped tenancy, composite foreign keys, forced RLS, `core_app`), **D-012** (`HttpOnly` session cookies and CSRF protection, with no browser-stored JWTs and no external identity provider such as Firebase, Auth0 or Clerk), **D-023**'s security controls, and strictly **invitation-only** joining of existing organisations.
 
@@ -662,3 +662,14 @@ CORE's initial product and active MVP focus exclusively on **After-demolition (`
 - **Active workflow removal:** Active user-facing entry points for Before-demolition (dashboard workflow card, `/start` inspection-type toggle, projects guided-start CTA, primary `Inventory` navigation item, building new-survey creation UI, survey new-inspection creation UI, pre-demolition media uploads, and `Start AI analysis` actions) are removed. Backend endpoints reject attempts to create new `before_demolition` guided inspections, new `pre_demolition_survey` records (`POST /buildings/{id}/surveys`), new `pre_demolition` survey inspections (`POST /surveys/{id}/inspections`), new `pre_demolition` model runs under both `mock` and `http` adapters (`POST /model-runs`), worker `pre_demolition_components` execution, and new `pre_demolition` reviewer detections (`POST /media/{id}/reviews`) with HTTP `422` (`ValidationFailed`).
 - **Historical database & contract preservation:** Existing `pre_demolition_survey`, `pre_demolition` `inspection`, `component_inventory_item`, `model_run`, `prediction`, and `human_review` rows, applied Alembic migrations (`0001`–`0012`), forced RLS policies, and audit trails are preserved untouched without destructive migrations. Historical records remain readable without application errors. Shared contract definitions in `contracts/inference/v1/` (which already declare `incoming_load` only in `models.json`) and Anika's `ml/` code are untouched pending future joint contract action; obsolete `pre_demolition_components` examples in `contracts/proposals/inference-draft/` remain documented as deferred pre-demolition scope.
 - **Roadmap deferral:** Pre-demolition building surveys and reusable component detection/inventory move out of the active MVP scope (`D-017`) to deferred future roadmap extensions (Phase 4+).
+
+### D-049 — Remove the 3D overview; sign-in lands on the dashboard
+
+**Accepted** · shared · 2026-12-07
+
+**Supersedes** the `/overview` route described in D-030, D-037, D-038 and D-039, and amends the public-route paragraph of D-047.
+
+- **What changed:** the scroll-driven 3D overview page is removed, with its code, its scene assets (`public/scene/`), the wordmark footer used only by it, its strings, and the `three`, `gsap` and `lenis` dependencies. `/` sends a signed-in user to their organisation dashboard and a signed-out visitor to `/login`, which links to `/register` while public registration is enabled. After sign-in the user lands on the dashboard.
+- **Why:** the product is a data-heavy workspace; the dashboard is where its value is. The overview added about 4,900 lines, three runtime dependencies and 2 MB of assets that every deployment and test run had to carry, and the WebGL canvas could not be audited for contrast.
+- **Kept:** the colour and theme dock, the workspace design (D-040 and later), and every API and contract.
+- **Consequence:** the earlier decisions above remain in the log as history; their `/overview` route no longer exists.

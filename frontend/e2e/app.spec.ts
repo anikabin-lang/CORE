@@ -335,8 +335,9 @@ test.describe("layouts", () => {
         await shot(page, `layout-${size.name}-${section || "dashboard"}-end`);
       }
       // the navigation stays reachable: the current tab is in the bar
+      const nav = page.getByRole("navigation", { name: /navigation/ });
       await expect(
-        page.getByRole("navigation", { name: /navigation/ }).getByRole("link", { name: "Members" }),
+        nav.getByRole("link", { name: "Members" }).or(nav.getByRole("button", { name: /Members/ })),
       ).toBeAttached();
       w.expectClean();
     });
