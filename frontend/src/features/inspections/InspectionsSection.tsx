@@ -1,18 +1,19 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 
 import type { Inspection } from "../../api/types";
-import { Badge } from "../../components/Badge";
+import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { TextAreaField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toasts";
+import { useI18n } from "../../i18n/I18nProvider";
 import { can } from "../../lib/permissions";
-import { blank, dateTime } from "../common/format";
+import { blank } from "../common/format";
 import { applyServerError, FormCard, FormError, FormGrid, PagedTable, Section } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
 
@@ -24,38 +25,44 @@ type Pages = UseInfiniteQueryResult<
 
 export function InspectionsTable({ query }: { query: Pages }) {
   const { orgId } = useOrg();
+  const { t, formatDateTime } = useI18n();
   return (
     <PagedTable
       query={query}
-      caption="Inspections"
+      caption={t("inspections.title")}
       rowKey={(i) => i.id}
-      empty={{ title: "No inspections yet" }}
+      empty={{ title: t("inspections.emptyYet") }}
       columns={[
         {
-          header: "Inspection",
+          header: t("inspections.singleCol"),
           cell: (i) => (
             <Link to={`/orgs/${orgId}/inspections/${i.id}`}>
-              {[i.level, i.zone_or_room].filter(Boolean).join(" · ") || "Inspection"}
+              {[i.level, i.zone_or_room].filter(Boolean).join(" · ") || t("inspections.singleCol")}
             </Link>
           ),
         },
         {
-          header: "Workflow",
-          cell: (i) => (i.context === "pre_demolition" ? "Pre-demolition" : "Incoming load"),
+          header: t("inspections.workflowLabel"),
+          cell: (i) =>
+            i.context === "pre_demolition"
+              ? t("inspections.workflowBefore")
+              : t("inspections.workflowAfter"),
         },
-        { header: "Status", cell: (i) => <Badge>{i.status}</Badge> },
-        { header: "Created", cell: (i) => dateTime(i.created_at) },
+        { header: t("common.statusLabel"), cell: (i) => <StatusBadge status={i.status} /> },
+        { header: t("inspections.createdLabel"), cell: (i) => formatDateTime(i.created_at) },
       ]}
     />
   );
 }
 
-const schema = z.object({
-  level: z.string().max(100, "At most 100 characters"),
-  zone_or_room: z.string().max(200, "At most 200 characters"),
-  location_note: z.string().max(1000, "At most 1000 characters"),
-});
-type Values = z.infer<typeof schema>;
+function buildSchema(t: ReturnType<typeof useI18n>["t"]) {
+  return z.object({
+    level: z.string().max(100, t("common.maxChars", { max: 100 })),
+    zone_or_room: z.string().max(200, t("common.maxChars", { max: 200 })),
+    location_note: z.string().max(1000, t("common.maxChars", { max: 1000 })),
+  });
+}
+type Values = z.infer<ReturnType<typeof buildSchema>>;
 
 function NewInspectionForm({
   parent,
@@ -65,9 +72,11 @@ function NewInspectionForm({
   onDone: () => void;
 }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const toast = useToast();
   const navigate = useNavigate();
   const create = useCreateInspection(orgId, parent);
+  const schema = useMemo(() => buildSchema(t), [t]);
   const [formError, setFormError] = useState<string | null>(null);
   const { register, handleSubmit, setError, formState } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -82,7 +91,7 @@ function NewInspectionForm({
         zone_or_room: blank(v.zone_or_room),
         location_note: blank(v.location_note),
       });
-      toast.push("info", "Inspection created.");
+      toast.push("info", t("inspections.createdToast"));
       void navigate(`/orgs/${orgId}/inspections/${created.id}`);
     } catch (e) {
       setFormError(applyServerError(e, setError, ["level", "zone_or_room", "location_note"]));
@@ -90,22 +99,26 @@ function NewInspectionForm({
   });
   return (
     <FormCard
-      title="New inspection"
+      title={t("inspections.newButton")}
       onSubmit={(e) => void submit(e)}
-      submit="Create inspection"
+      submit={t("inspections.createButton")}
       busy={create.isPending}
       onCancel={onDone}
     >
       <FormGrid>
-        <TextField label="Level" error={err.level?.message} {...register("level")} />
         <TextField
-          label="Zone or room"
+          label={t("inspections.levelLabel")}
+          error={err.level?.message}
+          {...register("level")}
+        />
+        <TextField
+          label={t("inspections.zoneLabel")}
           error={err.zone_or_room?.message}
           {...register("zone_or_room")}
         />
       </FormGrid>
       <TextAreaField
-        label="Location note"
+        label={t("inspections.locationNoteLabel")}
         error={err.location_note?.message}
         {...register("location_note")}
       />
@@ -126,15 +139,18 @@ export function InspectionsSection({
   stateLabel: string;
 }) {
   const { orgId, membership } = useOrg();
+  const { t } = useI18n();
   const inspections = useInspections(orgId, parent);
   const [creating, setCreating] = useState(false);
   const canWrite = can(membership.role, "inspection.write");
   return (
-    <Section title="Inspections">
+    <Section title={t("inspections.title")}>
       {canWrite && accepts && !creating ? (
-        <Button onClick={() => setCreating(true)}>New inspection</Button>
+        <Button onClick={() => setCreating(true)}>{t("inspections.newButton")}</Button>
       ) : null}
-      {canWrite && !accepts ? <p>A {stateLabel} record accepts no new inspections.</p> : null}
+      {canWrite && !accepts ? (
+        <p>{t("inspections.closedParentNote", { status: stateLabel })}</p>
+      ) : null}
       {creating ? <NewInspectionForm parent={parent} onDone={() => setCreating(false)} /> : null}
       <InspectionsTable query={inspections} />
     </Section>

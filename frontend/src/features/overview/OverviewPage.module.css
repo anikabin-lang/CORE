@@ -444,8 +444,13 @@
   display: inline-block;
   overflow: hidden;
   vertical-align: top;
-  padding-bottom: 0.1em;
-  margin-bottom: -0.1em;
+  padding-top: 0.14em;
+  margin-top: -0.14em;
+  padding-bottom: 0.16em;
+  margin-bottom: -0.16em;
+}
+:global([lang="hi"]) .headline {
+  line-height: 1.18;
 }
 .word {
   --w: clamp(0, calc((var(--in) * (var(--n) + 5) - var(--i)) / 5), 1);
@@ -495,15 +500,18 @@
 }
 @media (max-width: 40rem) {
   .actions {
-    gap: 1rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.55rem;
   }
   .actions .linkQuiet,
   .actions .linkSolid {
     white-space: nowrap;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
+    font-size: 0.72rem;
   }
   .actions .linkSolid {
-    padding: 0 0.9rem;
+    padding: 0 0.75rem;
   }
   .shade {
     background: linear-gradient(

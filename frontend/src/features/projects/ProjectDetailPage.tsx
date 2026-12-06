@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router";
 import { z } from "zod";
@@ -9,9 +9,10 @@ import { Button } from "../../components/Button";
 import { SelectField, TextAreaField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toasts";
-import { label, nextStates, PROJECT, PROJECT_ACCEPTS_CHILDREN } from "../../lib/lifecycle";
+import { useI18n } from "../../i18n/I18nProvider";
+import { nextStates, PROJECT, PROJECT_ACCEPTS_CHILDREN } from "../../lib/lifecycle";
 import { can } from "../../lib/permissions";
-import { blank, date, dateTime } from "../common/format";
+import { blank } from "../common/format";
 import { StatusActions } from "../common/StatusActions";
 import {
   applyServerError,
@@ -45,30 +46,36 @@ const USES = [
   "other",
 ] as const;
 
-const optionalInt = (min: number, max: number, name: string) =>
+const optionalInt = (min: number, max: number, field: string, t: ReturnType<typeof useI18n>["t"]) =>
   z
     .string()
     .refine(
       (v) => v.trim() === "" || (/^\d+$/.test(v.trim()) && Number(v) >= min && Number(v) <= max),
       {
-        message: `${name} must be a whole number from ${min} to ${max}`,
+        message: t("common.wholeNumberError", { field, min, max }),
       },
     );
 
-const schema = z.object({
-  name: z.string().trim().min(1, "Enter a name").max(200, "At most 200 characters"),
-  address_or_reference: z.string().max(1000, "At most 1000 characters"),
-  use_type: z.string(),
-  storeys: optionalInt(0, 300, "Storeys"),
-  year_built: optionalInt(1000, 2100, "Year built"),
-  gross_floor_area_m2: z
-    .string()
-    .refine((v) => v.trim() === "" || (!Number.isNaN(Number(v)) && Number(v) > 0), {
-      message: "Floor area must be a number above 0",
-    }),
-  notes: z.string().max(4000, "At most 4000 characters"),
-});
-type Values = z.infer<typeof schema>;
+function buildSchema(t: ReturnType<typeof useI18n>["t"]) {
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, t("common.enterName"))
+      .max(200, t("common.maxChars", { max: 200 })),
+    address_or_reference: z.string().max(1000, t("common.maxChars", { max: 1000 })),
+    use_type: z.string(),
+    storeys: optionalInt(0, 300, t("projects.storeysLabel"), t),
+    year_built: optionalInt(1000, 2100, t("projects.yearBuiltLabel"), t),
+    gross_floor_area_m2: z
+      .string()
+      .refine((v) => v.trim() === "" || (!Number.isNaN(Number(v)) && Number(v) > 0), {
+        message: t("projects.floorAreaPositiveError"),
+      }),
+    notes: z.string().max(4000, t("common.maxChars", { max: 4000 })),
+  });
+}
+type Values = z.infer<ReturnType<typeof buildSchema>>;
 const FIELDS = [
   "name",
   "address_or_reference",
@@ -81,8 +88,10 @@ const FIELDS = [
 
 function NewBuildingForm({ projectId, onDone }: { projectId: string; onDone: () => void }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const toast = useToast();
   const create = useCreateBuilding(orgId, projectId);
+  const schema = useMemo(() => buildSchema(t), [t]);
   const [formError, setFormError] = useState<string | null>(null);
   const { register, handleSubmit, setError, formState } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -111,7 +120,7 @@ function NewBuildingForm({ projectId, onDone }: { projectId: string; onDone: () 
         gross_floor_area_m2: blank(v.gross_floor_area_m2),
         notes: blank(v.notes),
       });
-      toast.push("info", `Building “${v.name}” created.`);
+      toast.push("info", t("projects.buildingCreatedToast", { name: v.name }));
       onDone();
     } catch (e) {
       setFormError(applyServerError(e, setError, FIELDS));
@@ -120,47 +129,59 @@ function NewBuildingForm({ projectId, onDone }: { projectId: string; onDone: () 
 
   return (
     <FormCard
-      title="New building"
+      title={t("projects.newBuildingTitle")}
       onSubmit={(e) => void submit(e)}
-      submit="Create building"
+      submit={t("projects.createBuildingButton")}
       busy={create.isPending}
       onCancel={onDone}
     >
       <FormGrid>
-        <TextField label="Name" error={err.name?.message} {...register("name")} />
-        <SelectField label="Use" error={err.use_type?.message} {...register("use_type")}>
-          <option value="">Not stated</option>
+        <TextField
+          label={t("projects.nameLabel")}
+          error={err.name?.message}
+          {...register("name")}
+        />
+        <SelectField
+          label={t("projects.useLabelShort")}
+          error={err.use_type?.message}
+          {...register("use_type")}
+        >
+          <option value="">{t("projects.notStated")}</option>
           {USES.map((u) => (
             <option key={u} value={u}>
-              {label(u)}
+              {t(`projects.buildingUses.${u}`)}
             </option>
           ))}
         </SelectField>
         <TextField
-          label="Storeys"
+          label={t("projects.storeysLabel")}
           inputMode="numeric"
           error={err.storeys?.message}
           {...register("storeys")}
         />
         <TextField
-          label="Year built"
+          label={t("projects.yearBuiltLabel")}
           inputMode="numeric"
           error={err.year_built?.message}
           {...register("year_built")}
         />
         <TextField
-          label="Gross floor area (m²)"
+          label={t("projects.gfaLabel")}
           inputMode="decimal"
           error={err.gross_floor_area_m2?.message}
           {...register("gross_floor_area_m2")}
         />
       </FormGrid>
       <TextField
-        label="Address or reference"
+        label={t("projects.addressOrRefLabel")}
         error={err.address_or_reference?.message}
         {...register("address_or_reference")}
       />
-      <TextAreaField label="Notes" error={err.notes?.message} {...register("notes")} />
+      <TextAreaField
+        label={t("projects.notesLabel")}
+        error={err.notes?.message}
+        {...register("notes")}
+      />
       <FormError message={formError} />
     </FormCard>
   );
@@ -168,6 +189,7 @@ function NewBuildingForm({ projectId, onDone }: { projectId: string; onDone: () 
 
 export function ProjectDetailPage() {
   const { orgId, membership } = useOrg();
+  const { t, localizeStatus, formatDate, formatDateTime } = useI18n();
   const { projectId = "" } = useParams();
   const project = useProject(orgId, projectId);
   const site = useSite(orgId, project.data?.site_id ?? "");
@@ -176,31 +198,43 @@ export function ProjectDetailPage() {
   const [creating, setCreating] = useState(false);
   const canWrite = can(membership.role, "project.write");
 
+  const buildingUseLabel = (useType: string) =>
+    (USES as readonly string[]).includes(useType)
+      ? t(`projects.buildingUses.${useType as (typeof USES)[number]}`)
+      : useType;
+
   return (
     <Loaded query={project}>
       {(p) => (
         <>
           <Breadcrumbs
-            items={[{ label: "Projects", to: `/orgs/${orgId}/projects` }, { label: p.name }]}
+            items={[
+              { label: t("projects.title"), to: `/orgs/${orgId}/projects` },
+              { label: p.name },
+            ]}
           />
-          <PageHeader title={p.name} eyebrow="Project" badges={<StatusBadge status={p.status} />} />
+          <PageHeader
+            title={p.name}
+            eyebrow={t("projects.eyebrowSingle")}
+            badges={<StatusBadge status={p.status} />}
+          />
           <Facts
             rows={[
               [
-                "Site",
+                t("projects.siteLabel"),
                 <Link key="s" to={`/orgs/${orgId}/sites/${p.site_id}`}>
-                  {site.data?.name ?? "Site"}
+                  {site.data?.name ?? t("projects.siteColFallback")}
                 </Link>,
               ],
-              ["Reference", p.reference],
-              ["Start", p.start_date ? date(p.start_date) : null],
-              ["End", p.end_date ? date(p.end_date) : null],
-              ["Description", p.description],
-              ["Updated", dateTime(p.updated_at)],
+              [t("projects.referenceLabel"), p.reference],
+              [t("projects.startCol"), p.start_date ? formatDate(p.start_date) : null],
+              [t("projects.endCol"), p.end_date ? formatDate(p.end_date) : null],
+              [t("projects.descriptionLabel"), p.description],
+              [t("projects.updatedCol"), formatDateTime(p.updated_at)],
             ]}
           />
           {canWrite ? (
-            <Section title="Status">
+            <Section title={t("common.statusLabel")}>
               <StatusActions
                 states={nextStates(PROJECT, p.status)}
                 onMove={(s) => setStatus.mutate(s as ProjectStatus)}
@@ -208,36 +242,45 @@ export function ProjectDetailPage() {
                 error={setStatus.error}
               />
               {nextStates(PROJECT, p.status).length === 0 ? (
-                <p>No further status changes are possible.</p>
+                <p>{t("common.noFurtherStatusChanges")}</p>
               ) : null}
             </Section>
           ) : null}
-          <Section title="Buildings" note="Surveys are opened from a building.">
+          <Section title={t("projects.buildingsTitle")} note={t("projects.buildingsNote")}>
             {canWrite && PROJECT_ACCEPTS_CHILDREN.includes(p.status) && !creating ? (
-              <Button onClick={() => setCreating(true)}>New building</Button>
+              <Button onClick={() => setCreating(true)}>{t("projects.newBuildingButton")}</Button>
             ) : null}
             {canWrite && !PROJECT_ACCEPTS_CHILDREN.includes(p.status) ? (
-              <p>A {label(p.status)} project accepts no new buildings.</p>
+              <p>{t("projects.noNewBuildingsNote", { status: localizeStatus(p.status) })}</p>
             ) : null}
             {creating ? (
               <NewBuildingForm projectId={p.id} onDone={() => setCreating(false)} />
             ) : null}
             <PagedTable
               query={buildings}
-              caption="Buildings"
+              caption={t("projects.buildingsTitle")}
               rowKey={(b) => b.id}
               empty={{
-                title: "No buildings yet",
-                text: "Add the buildings that will be surveyed.",
+                title: t("projects.noBuildingsTitle"),
+                text: t("projects.noBuildingsText"),
               }}
               columns={[
                 {
-                  header: "Building",
+                  header: t("projects.buildingCol"),
                   cell: (b) => <Link to={`/orgs/${orgId}/buildings/${b.id}`}>{b.name}</Link>,
                 },
-                { header: "Use", cell: (b) => (b.use_type ? label(b.use_type) : "—") },
-                { header: "Storeys", cell: (b) => b.storeys ?? "—" },
-                { header: "Year built", cell: (b) => b.year_built ?? "—" },
+                {
+                  header: t("projects.useLabelShort"),
+                  cell: (b) => (b.use_type ? buildingUseLabel(b.use_type) : t("common.noneDash")),
+                },
+                {
+                  header: t("projects.storeysLabel"),
+                  cell: (b) => b.storeys ?? t("common.noneDash"),
+                },
+                {
+                  header: t("projects.yearBuiltLabel"),
+                  cell: (b) => b.year_built ?? t("common.noneDash"),
+                },
               ]}
             />
           </Section>

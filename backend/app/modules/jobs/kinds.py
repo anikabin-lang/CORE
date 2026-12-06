@@ -20,6 +20,9 @@ class JobKind(StrEnum):
     # Make the thumbnail and preview renditions of a stored image. Target:
     # media_asset. Enqueued when an upload completes (Task 07), available at once.
     MEDIA_RENDITION = "media_rendition"
+    # Probe and extract representative timestamped JPEG frames from a stored video.
+    # Target: media_asset (parent video). Enqueued when a video upload completes (UX-4).
+    VIDEO_FRAMES = "video_frames"
     # Send one model-run chunk to the inference adapter and record its results.
     # Target: model_run_chunk. Enqueued with the model run (Task 08).
     INFERENCE_CHUNK = "inference_chunk"

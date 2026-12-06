@@ -126,7 +126,7 @@
   line-height: 1.2;
 }
 .brandText select {
-  min-height: 1.6rem !important;
+  min-height: var(--tap) !important;
   max-width: 15rem !important;
   margin-left: -0.25rem;
   padding: 0 1.5rem 0 0.25rem;
@@ -164,6 +164,9 @@
 }
 .account {
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
 }
 
 /* ---------- the dock ---------- */
@@ -415,14 +418,15 @@
 }
 @media (max-width: 40rem) {
   .topbar {
-    padding: 1rem 1rem 0.75rem;
+    padding: 0.875rem 0.875rem 0.75rem;
+    gap: 0.5rem;
   }
   .main {
     padding-left: 1rem;
     padding-right: 1rem;
   }
   .brandText select {
-    max-width: 11rem !important;
-    font-size: 0.9375rem !important;
+    max-width: 9rem !important;
+    font-size: 0.875rem !important;
   }
 }

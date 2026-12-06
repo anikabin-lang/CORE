@@ -6,7 +6,7 @@ import { Button } from "../../components/Button";
 import { SelectField } from "../../components/Fields";
 import { SourceBadge } from "../../components/MockBadge";
 import { ErrorState, LoadingState } from "../../components/States";
-import { dateTime } from "../common/format";
+import { useI18n } from "../../i18n/I18nProvider";
 import { useInspections } from "../inspections/queries";
 import { useOrg } from "../organizations/OrgContext";
 
@@ -21,7 +21,7 @@ import {
   useMediaReviews,
   useRunInstances,
 } from "./queries";
-import { words } from "./vocabulary";
+import { categoryLabel } from "./vocabulary";
 
 /** What a reviewed detection is sent as: exactly one of the two ids (D-028). */
 export type DetectionRef = { prediction_id: string } | { review_id: string };
@@ -40,6 +40,7 @@ const rowsOf = <T,>(q: Paged<T>): T[] => q.data?.pages.flatMap((p) => p.items) ?
 
 /** Loading, error and "Load more" around a list a person picks from. */
 function Pickable<T>({ query, children }: { query: Paged<T>; children: (rows: T[]) => ReactNode }) {
+  const { t } = useI18n();
   if (query.isPending) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return (
@@ -51,15 +52,11 @@ function Pickable<T>({ query, children }: { query: Paged<T>; children: (rows: T[
           busy={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
         >
-          Load more
+          {t("common.loadMore")}
         </Button>
       ) : null}
     </>
   );
-}
-
-function inspectionName(i: { level: string | null; zone_or_room: string | null; id: string }) {
-  return [i.level, i.zone_or_room].filter(Boolean).join(" · ") || `Inspection ${i.id.slice(0, 8)}`;
 }
 
 /** The survey's inspections, as a select. Photographs and detections belong to one of them. */
@@ -73,26 +70,29 @@ export function InspectionSelect({
   onChange: (inspectionId: string) => void;
 }) {
   const { orgId } = useOrg();
+  const { t, localizeStatus } = useI18n();
   const inspections = useInspections(orgId, { surveyId });
-  if (inspections.isPending) return <LoadingState label="Loading inspections…" />;
+  if (inspections.isPending) return <LoadingState label={t("inventory.loadingInspections")} />;
   if (inspections.isError) {
     return <ErrorState error={inspections.error} onRetry={() => void inspections.refetch()} />;
   }
   const rows = rowsOf(inspections);
   if (rows.length === 0) {
-    return (
-      <p className={styles.notice}>
-        This survey has no inspections yet. Photographs and detections are recorded in an inspection
-        of the survey.
-      </p>
-    );
+    return <p className={styles.notice}>{t("inventory.noSurveyInspections")}</p>;
   }
+  const inspectionName = (i: { level: string | null; zone_or_room: string | null; id: string }) =>
+    [i.level, i.zone_or_room].filter(Boolean).join(" · ") ||
+    t("inventory.inspectionFallback", { id: i.id.slice(0, 8) });
   return (
-    <SelectField label="Inspection" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Choose an inspection</option>
+    <SelectField
+      label={t("inventory.inspectionLabel")}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">{t("inventory.chooseInspectionOpt")}</option>
       {rows.map((i) => (
         <option key={i.id} value={i.id}>
-          {inspectionName(i)} ({i.status})
+          {inspectionName(i)} ({localizeStatus(i.status)})
         </option>
       ))}
     </SelectField>
@@ -106,9 +106,6 @@ function Thumb({ media }: { media: Media | undefined }) {
     <span className={styles.thumb} aria-hidden="true" />
   );
 }
-
-const photoName = (m: Media | undefined, id: string) =>
-  m?.original_filename ?? `Photograph ${id.slice(0, 8)}`;
 
 /** Instance predictions of one run whose current review is accepted or corrected. */
 function RunDetections({
@@ -125,9 +122,12 @@ function RunDetections({
   onChange: (ref: DetectionRef) => void;
 }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const name = useId();
   const predictions = useRunInstances(orgId, runId);
   const chosen = value && "prediction_id" in value ? value.prediction_id : null;
+  const photoName = (m: Media | undefined, id: string) =>
+    m?.original_filename ?? t("inventory.photoFallbackName", { id: id.slice(0, 8) });
   return (
     <Pickable query={predictions}>
       {(rows) => {
@@ -138,13 +138,9 @@ function RunDetections({
         return (
           <>
             {eligible.length === 0 ? (
-              <p className={styles.notice}>
-                No accepted or corrected component detections in this run yet. Review the detections
-                in the inspection first; unreviewed and rejected detections cannot support an
-                inventory item.
-              </p>
+              <p className={styles.notice}>{t("inventory.noEligibleDetections")}</p>
             ) : (
-              <ul className={styles.choices} aria-label="Reviewed detections">
+              <ul className={styles.choices} aria-label={t("inventory.reviewedDetectionsAria")}>
                 {eligible.map((p) => (
                   <li key={p.id}>
                     <label>
@@ -156,12 +152,9 @@ function RunDetections({
                       />
                       <Thumb media={photos.get(p.media_asset_id)} />
                       <span className={styles.choiceText}>
-                        <strong>{words(detectionLabel(p))}</strong>
+                        <strong>{categoryLabel(detectionLabel(p), t)}</strong>
                         <span className={styles.meta}>
                           {photoName(photos.get(p.media_asset_id), p.media_asset_id)}
-                          {p.confidence !== null
-                            ? ` · confidence ${p.confidence.toFixed(2)}`
-                            : null}
                         </span>
                       </span>
                       <span className={styles.choiceBadges}>
@@ -175,9 +168,12 @@ function RunDetections({
             )}
             {others > 0 ? (
               <p className={styles.meta}>
-                {others} other component detection{others === 1 ? "" : "s"} listed here{" "}
-                {others === 1 ? "is" : "are"} unreviewed or rejected
-                {category ? `, or not a ${words(category)},` : ""} and cannot be used.
+                {t(others === 1 ? "inventory.othersUnusableSingle" : "inventory.othersUnusable", {
+                  count: others,
+                  categoryPart: category
+                    ? t("inventory.othersCategoryPart", { category: categoryLabel(category, t) })
+                    : "",
+                })}
               </p>
             ) : null}
           </>
@@ -200,6 +196,7 @@ function AddedDetections({
   onChange: (ref: DetectionRef) => void;
 }) {
   const { orgId } = useOrg();
+  const { t, formatDateTime, localizeStatus } = useI18n();
   const name = useId();
   const reviews = useMediaReviews(orgId, mediaId);
   const chosen = value && "review_id" in value ? value.review_id : null;
@@ -210,14 +207,10 @@ function AddedDetections({
           (r) => isEligibleAddedReview(r) && (!category || r.corrected_label === category),
         );
         if (added.length === 0) {
-          return (
-            <p className={styles.notice}>
-              No components were added by a reviewer on this photograph.
-            </p>
-          );
+          return <p className={styles.notice}>{t("inventory.noAddedOnPhoto")}</p>;
         }
         return (
-          <ul className={styles.choices} aria-label="Added detections">
+          <ul className={styles.choices} aria-label={t("inventory.addedDetectionsAria")}>
             {added.map((r) => (
               <li key={r.id}>
                 <label>
@@ -228,10 +221,16 @@ function AddedDetections({
                     onChange={() => onChange({ review_id: r.id })}
                   />
                   <span className={styles.choiceText}>
-                    <strong>{words(r.corrected_label ?? "component")}</strong>
-                    <span className={styles.meta}>Added {dateTime(r.created_at)}</span>
+                    <strong>
+                      {r.corrected_label
+                        ? categoryLabel(r.corrected_label, t)
+                        : t("inventory.detectionFallback")}
+                    </strong>
+                    <span className={styles.meta}>
+                      {t("inventory.addedOn", { when: formatDateTime(r.created_at) })}
+                    </span>
                   </span>
-                  <Badge tone="info">added</Badge>
+                  <Badge tone="info">{localizeStatus("added")}</Badge>
                 </label>
               </li>
             ))}
@@ -260,6 +259,7 @@ export function DetectionPicker({
   onChange: (ref: DetectionRef | null) => void;
 }) {
   const { orgId } = useOrg();
+  const { t, formatDateTime, localizeStatus } = useI18n();
   const [inspectionId, setInspectionId] = useState("");
   const [kind, setKind] = useState<"model" | "added">("model");
   const [runId, setRunId] = useState("");
@@ -269,6 +269,8 @@ export function DetectionPicker({
   const photoRows = rowsOf(photosQuery).filter(isUsablePhoto);
   const photos = new Map(photoRows.map((m) => [m.id, m]));
   const group = useId();
+  const photoName = (m: Media | undefined, id: string) =>
+    m?.original_filename ?? t("inventory.photoFallbackName", { id: id.slice(0, 8) });
 
   const reset = () => onChange(null);
   return (
@@ -285,7 +287,7 @@ export function DetectionPicker({
       />
       {inspectionId ? (
         <fieldset className={styles.tabs}>
-          <legend>Detection</legend>
+          <legend>{t("inventory.detectionLegend")}</legend>
           <label>
             <input
               type="radio"
@@ -296,7 +298,7 @@ export function DetectionPicker({
                 reset();
               }}
             />
-            Found by a model run
+            {t("inventory.foundByModelRun")}
           </label>
           <label>
             <input
@@ -308,7 +310,7 @@ export function DetectionPicker({
                 reset();
               }}
             />
-            Added by a reviewer
+            {t("inventory.addedByReviewerOpt")}
           </label>
         </fieldset>
       ) : null}
@@ -316,20 +318,20 @@ export function DetectionPicker({
         <Pickable query={runs}>
           {(rows) =>
             rows.length === 0 ? (
-              <p className={styles.notice}>No model runs for this inspection yet.</p>
+              <p className={styles.notice}>{t("inventory.noModelRuns")}</p>
             ) : (
               <SelectField
-                label="Model run"
+                label={t("inventory.modelRunLabel")}
                 value={runId}
                 onChange={(e) => {
                   setRunId(e.target.value);
                   reset();
                 }}
               >
-                <option value="">Choose a model run</option>
+                <option value="">{t("inventory.chooseModelRun")}</option>
                 {rows.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {dateTime(r.queued_at)} · {r.status.replaceAll("_", " ")}
+                    {formatDateTime(r.queued_at)} · {localizeStatus(r.status)}
                     {r.source === "mock" ? " · MOCK DATA" : ""}
                   </option>
                 ))}
@@ -351,17 +353,17 @@ export function DetectionPicker({
         <Pickable query={photosQuery}>
           {() =>
             photoRows.length === 0 ? (
-              <p className={styles.notice}>No uploaded photographs in this inspection.</p>
+              <p className={styles.notice}>{t("inventory.noUploadedPhotos")}</p>
             ) : (
               <SelectField
-                label="Photograph"
+                label={t("inventory.photographLabel")}
                 value={mediaId}
                 onChange={(e) => {
                   setMediaId(e.target.value);
                   reset();
                 }}
               >
-                <option value="">Choose a photograph</option>
+                <option value="">{t("inventory.choosePhotoOpt")}</option>
                 {photoRows.map((m) => (
                   <option key={m.id} value={m.id}>
                     {photoName(m, m.id)}
@@ -393,9 +395,12 @@ export function PhotoPicker({
   exclude: ReadonlySet<string>;
 }) {
   const { orgId } = useOrg();
+  const { t, formatDateTime } = useI18n();
   const [inspectionId, setInspectionId] = useState("");
   const photos = useInspectionPhotos(orgId, inspectionId);
   const name = useId();
+  const photoName = (m: Media | undefined, id: string) =>
+    m?.original_filename ?? t("inventory.photoFallbackName", { id: id.slice(0, 8) });
   return (
     <div className={styles.stack}>
       <InspectionSelect
@@ -411,14 +416,10 @@ export function PhotoPicker({
           {(rows) => {
             const usable = rows.filter((m) => isUsablePhoto(m) && !exclude.has(m.id));
             if (usable.length === 0) {
-              return (
-                <p className={styles.notice}>
-                  No uploaded photographs in this inspection that are not already linked.
-                </p>
-              );
+              return <p className={styles.notice}>{t("inventory.noUnlinkedPhotos")}</p>;
             }
             return (
-              <ul className={styles.choices} aria-label="Photographs">
+              <ul className={styles.choices} aria-label={t("inventory.photographsAria")}>
                 {usable.map((m) => (
                   <li key={m.id}>
                     <label>
@@ -431,7 +432,9 @@ export function PhotoPicker({
                       <Thumb media={m} />
                       <span className={styles.choiceText}>
                         <strong>{photoName(m, m.id)}</strong>
-                        <span className={styles.meta}>Uploaded {dateTime(m.created_at)}</span>
+                        <span className={styles.meta}>
+                          {t("inventory.uploadedAt", { when: formatDateTime(m.created_at) })}
+                        </span>
                       </span>
                     </label>
                   </li>

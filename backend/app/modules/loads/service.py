@@ -274,39 +274,49 @@ class LoadsService:
         body: WeighbridgeCreate,
         rid: str | None,
     ) -> uuid.UUID:
-        gross, tare, net = body.kilograms()
-        record_id = uuid.uuid7()
-        values: dict[str, Any] = {
-            "id": record_id,
-            "load_id": load_id,
+        return await insert_weighbridge_record(s, ctx, load_id, body, rid)
+
+
+async def insert_weighbridge_record(
+    s: AsyncSession,
+    ctx: TenantContext,
+    load_id: uuid.UUID,
+    body: WeighbridgeCreate,
+    rid: str | None,
+) -> uuid.UUID:
+    gross, tare, net = body.kilograms()
+    record_id = uuid.uuid7()
+    values: dict[str, Any] = {
+        "id": record_id,
+        "load_id": load_id,
+        "gross_kg": gross,
+        "tare_kg": tare,
+        "net_kg": net,
+        "entered_unit": body.unit,
+        "ticket_reference": body.ticket_reference,
+        "measured_at": body.measured_at,
+        "supersedes_id": body.supersedes_id,
+        "correction_reason": body.correction_reason,
+        "recorded_by": ctx.user_id,
+    }
+    await repo.insert_record(s, ctx.org_id, values)
+    await record_audit(
+        s,
+        ctx,
+        action="weighbridge.corrected" if body.supersedes_id else "weighbridge.recorded",
+        entity_type="weighbridge_record",
+        entity_id=record_id,
+        changes={
+            "incoming_load_id": load_id,
+            "net_kg": net,
             "gross_kg": gross,
             "tare_kg": tare,
-            "net_kg": net,
             "entered_unit": body.unit,
-            "ticket_reference": body.ticket_reference,
-            "measured_at": body.measured_at,
             "supersedes_id": body.supersedes_id,
-            "correction_reason": body.correction_reason,
-            "recorded_by": ctx.user_id,
-        }
-        await repo.insert_record(s, ctx.org_id, values)
-        await record_audit(
-            s,
-            ctx,
-            action="weighbridge.corrected" if body.supersedes_id else "weighbridge.recorded",
-            entity_type="weighbridge_record",
-            entity_id=record_id,
-            changes={
-                "incoming_load_id": load_id,
-                "net_kg": net,
-                "gross_kg": gross,
-                "tare_kg": tare,
-                "entered_unit": body.unit,
-                "supersedes_id": body.supersedes_id,
-            },
-            request_id=rid,
-        )
-        return record_id
+        },
+        request_id=rid,
+    )
+    return record_id
 
 
 def _check_measured_at(body: WeighbridgeCreate) -> None:

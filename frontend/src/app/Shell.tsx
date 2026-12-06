@@ -3,8 +3,8 @@ import { Link, useLocation } from "react-router";
 import { Check, CirclePlay, Moon, Palette as PaletteIcon, Sun } from "lucide-react";
 
 import { useOrg } from "../features/organizations/OrgContext";
-import { roleLabel } from "../features/members/roles";
-import { sentence } from "../lib/lifecycle";
+import { useI18n, type TranslationKey } from "../i18n/I18nProvider";
+import { LanguageToggle } from "../i18n/LanguageToggle";
 
 import { AccountMenu } from "./AccountMenu";
 import { PALETTES, useAppearance, type Palette } from "./appearance";
@@ -13,6 +13,13 @@ import { visibleNav } from "./navigation";
 import { OrgSwitcher } from "./OrgSwitcher";
 import { PillTabs, type Tab } from "./PillTabs";
 import styles from "./Shell.module.css";
+
+const PALETTE_KEYS: Record<Palette, TranslationKey> = {
+  pastel: "nav.palettePastel",
+  mono: "nav.paletteMono",
+  ocean: "nav.paletteOcean",
+  sage: "nav.paletteSage",
+};
 
 /**
  * The workspace frame (D-041), in Corbel's style: a soft colour mesh behind glass panes; a top
@@ -25,12 +32,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const section = pathname.split("/")[3] ?? "";
   const { theme, palette, setTheme, setPalette } = useAppearance();
+  const { t, localizeOrgKind, localizeRole } = useI18n();
 
   const tabs: Tab[] = visibleNav(membership.role).map((item) => ({
     id: item.to || "home",
     to: `/orgs/${orgId}${item.to ? `/${item.to}` : ""}`,
-    label: item.label,
-    title: item.hint,
+    label: t(item.labelKey),
+    title: t(item.hintKey),
     state: section === item.to ? "page" : item.also?.includes(section) ? "related" : null,
   }));
 
@@ -42,26 +50,27 @@ export function Shell({ children }: { children: ReactNode }) {
         <i />
       </div>
       <a href="#main" className={styles.skip}>
-        Skip to content
+        {t("common.skipToContent")}
       </a>
 
       <header className={styles.topbar}>
         <div className={styles.brand}>
           {/* the mark leads home to the landing page; the dashboard is the first tab */}
-          <Link to="/overview" className={styles.mark} aria-label="CORE home">
+          <Link to="/overview" className={styles.mark} aria-label={t("common.coreHome")}>
             <BrandMark size={24} />
           </Link>
           <span className={styles.brandText}>
             <OrgSwitcher />
             <small>
-              {sentence(organization.kind)} · {roleLabel(membership.role)}
+              {localizeOrgKind(organization.kind)} · {localizeRole(membership.role)}
             </small>
           </span>
         </div>
         <div className={styles.tabs}>
-          <PillTabs label={`${organization.name} navigation`} tabs={tabs} />
+          <PillTabs label={t("nav.navLabel", { org: organization.name })} tabs={tabs} />
         </div>
         <div className={styles.account}>
+          <LanguageToggle />
           <AccountMenu />
         </div>
       </header>
@@ -91,6 +100,7 @@ function Dock({
   onTheme: () => void;
   onPalette: (p: Palette) => void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -137,7 +147,7 @@ function Dock({
       <div className={styles.dock} ref={wrap}>
         <Link to="/overview" className={styles.dockBtn}>
           <CirclePlay size={18} aria-hidden="true" />
-          <span className={styles.tip}>The CORE story</span>
+          <span className={styles.tip}>{t("nav.dockStoryTooltip")}</span>
         </Link>
         <span className={styles.rule} aria-hidden="true" />
         <button
@@ -149,7 +159,7 @@ function Dock({
           onClick={() => setOpen((o) => !o)}
         >
           <PaletteIcon size={18} aria-hidden="true" />
-          <span className={styles.tip}>Colour</span>
+          <span className={styles.tip}>{t("nav.dockPaletteLabel")}</span>
         </button>
         <button type="button" className={styles.dockBtn} onClick={onTheme}>
           <span key={theme} className={styles.swap}>
@@ -160,18 +170,19 @@ function Dock({
             )}
           </span>
           <span className={styles.tip}>
-            {theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            {theme === "dark" ? t("nav.dockThemeLight") : t("nav.dockThemeDark")}
           </span>
         </button>
 
         {open ? (
-          <div className={styles.popover} role="dialog" aria-label="Colour">
-            <p className={styles.popTitle}>Colour</p>
-            <p className={styles.popNote}>
-              Applies straight away, on this device. Status colours keep their meaning in every
-              palette.
-            </p>
-            <div role="radiogroup" aria-label="Palette" className={styles.palettes}>
+          <div className={styles.popover} role="dialog" aria-label={t("nav.dockPaletteLabel")}>
+            <p className={styles.popTitle}>{t("nav.dockPaletteLabel")}</p>
+            <p className={styles.popNote}>{t("nav.dockPaletteNote")}</p>
+            <div
+              role="radiogroup"
+              aria-label={t("nav.dockPaletteAria")}
+              className={styles.palettes}
+            >
               {PALETTES.map((p, i) => {
                 const on = p.id === palette;
                 return (
@@ -193,7 +204,7 @@ function Dock({
                         <i key={c} style={{ background: c }} />
                       ))}
                     </span>
-                    {p.label}
+                    {t(PALETTE_KEYS[p.id])}
                     {on ? (
                       <span className={styles.tick} aria-hidden="true">
                         <Check size={11} strokeWidth={3} />

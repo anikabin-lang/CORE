@@ -1,18 +1,41 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { Inspection } from "../../api/types";
+import type { Inspection, Media } from "../../api/types";
 import { can } from "../../lib/permissions";
-import { canOpen } from "../media/MediaGallery";
+import { ActionError } from "../common/ui";
 import { useMediaList } from "../media/queries";
 import { useOrg } from "../organizations/OrgContext";
 
-import { ModelRunsSection } from "./ModelRunsSection";
+import { ModelRunsSection, TechnicalRunHistory } from "./ModelRunsSection";
 import { PhotoViewer } from "./PhotoViewer";
-import { useInspectionRuns } from "./queries";
+import { useInspectionRuns, useRunInputs } from "./queries";
+
+function sortVideoFrames(frames: Media[]): Media[] {
+  return [...frames].sort((a, b) => (a.frame_index ?? 0) - (b.frame_index ?? 0));
+}
+
+function orderAnalysableImages(images: Media[]): Media[] {
+  const byGroup = new Map<string, Media[]>();
+  for (const img of images) {
+    const key = img.parent_media_id ?? img.id;
+    const group = byGroup.get(key) ?? [];
+    group.push(img);
+    byGroup.set(key, group);
+  }
+  const ordered: Media[] = [];
+  for (const group of byGroup.values()) {
+    ordered.push(
+      ...(group.length > 1 && group[0]?.parent_media_id ? sortVideoFrames(group) : group),
+    );
+  }
+  return ordered;
+}
 
 /**
- * The review half of an inspection: the open photograph with the selected run's
- * predictions, then the model runs. Shares the media list query with the gallery.
+ * Coordinates AI model runs and the focal AI Inspection Results Workbench across
+ * both uploaded photographs and FFmpeg-extracted video frames: auto-opens results
+ * once a user-initiated run succeeds, exposes "View AI results" for historical runs,
+ * and keeps technical tables tucked away.
  */
 export function ReviewWorkspace({
   inspection,
@@ -24,38 +47,170 @@ export function ReviewWorkspace({
   onOpenMedia: (mediaId: string | null) => void;
 }) {
   const { orgId, membership } = useOrg();
-  const runs = useInspectionRuns(orgId, inspection.id);
-  const media = useMediaList(orgId, { inspectionId: inspection.id });
   const [chosenRunId, setChosenRunId] = useState<string | null>(null);
+  const [initiatedRunId, setInitiatedRunId] = useState<string | null>(null);
+  const autoOpenedRuns = useRef<Set<string>>(new Set());
+  const workbenchRef = useRef<HTMLDivElement>(null);
 
-  const allRuns = runs.data?.pages.flatMap((p) => p.items) ?? [];
-  // Default: the newest run (the list is newest first).
+  const media = useMediaList(orgId, { inspectionId: inspection.id });
+  const runs = useInspectionRuns(orgId, inspection.id);
+
+  const allMedia = useMemo(() => media.data?.pages.flatMap((p) => p.items) ?? [], [media.data]);
+  // Every ready image in the inspection (standalone photos + sorted child video frames).
+  const analysableImages = useMemo(
+    () =>
+      orderAnalysableImages(
+        allMedia.filter((m) => m.kind === "image" && m.processing_status === "succeeded"),
+      ),
+    [allMedia],
+  );
+  const standalonePhotos = useMemo(
+    () => analysableImages.filter((m) => !m.parent_media_id),
+    [analysableImages],
+  );
+  const videos = useMemo(() => allMedia.filter((m) => m.kind === "video"), [allMedia]);
+  const processingVideosCount = useMemo(
+    () => videos.filter((v) => v.status === "uploaded" && v.processing_status === "queued").length,
+    [videos],
+  );
+
+  const allRuns = useMemo(() => runs.data?.pages.flatMap((p) => p.items) ?? [], [runs.data]);
   const selectedRun = allRuns.find((r) => r.id === chosenRunId) ?? allRuns[0] ?? null;
-  const items = media.data?.pages.flatMap((p) => p.items) ?? [];
-  const photos = items.filter(canOpen);
-  const open = photos.find((m) => m.id === openMediaId);
+  const trackedRun = initiatedRunId ? (allRuns.find((r) => r.id === initiatedRunId) ?? null) : null;
+
+  const needInputsRunId =
+    trackedRun && (trackedRun.status === "succeeded" || trackedRun.status === "partially_succeeded")
+      ? trackedRun.id
+      : selectedRun && selectedRun.status === "partially_succeeded"
+        ? selectedRun.id
+        : "";
+  const inputsQuery = useRunInputs(orgId, needInputsRunId, needInputsRunId !== "");
+  const runInputs = useMemo(
+    () => inputsQuery.data?.pages.flatMap((p) => p.items) ?? [],
+    [inputsQuery.data],
+  );
+
+  const failedInputIds = useMemo(
+    () => new Set(runInputs.filter((i) => i.status === "failed").map((i) => i.media_asset_id)),
+    [runInputs],
+  );
+
+  // Resolve whether openMediaId points to a video, an extracted frame, or a standalone photo.
+  const viewerState = useMemo(() => {
+    if (!openMediaId) {
+      return { activeVideo: null as Media | null, items: standalonePhotos, index: -1 };
+    }
+    const openedVideo = videos.find((v) => v.id === openMediaId);
+    if (openedVideo) {
+      const frames = sortVideoFrames(
+        analysableImages.filter((m) => m.parent_media_id === openedVideo.id),
+      );
+      return { activeVideo: openedVideo, items: frames, index: frames.length > 0 ? 0 : -1 };
+    }
+    const openedImage = analysableImages.find((m) => m.id === openMediaId);
+    if (openedImage?.parent_media_id) {
+      const parent = videos.find((v) => v.id === openedImage.parent_media_id) ?? null;
+      const frames = sortVideoFrames(
+        analysableImages.filter((m) => m.parent_media_id === openedImage.parent_media_id),
+      );
+      return {
+        activeVideo: parent,
+        items: frames,
+        index: frames.findIndex((f) => f.id === openedImage.id),
+      };
+    }
+    return {
+      activeVideo: null as Media | null,
+      items: standalonePhotos,
+      index: standalonePhotos.findIndex((p) => p.id === openMediaId),
+    };
+  }, [openMediaId, videos, analysableImages, standalonePhotos]);
+
+  const isViewerOpen = viewerState.index >= 0;
+
+  // Automatically open the workbench once a run started by this user reaches a terminal viewable state.
+  useEffect(() => {
+    if (!initiatedRunId || autoOpenedRuns.current.has(initiatedRunId)) return;
+    if (!trackedRun) return;
+    if (trackedRun.status !== "succeeded" && trackedRun.status !== "partially_succeeded") return;
+    if (analysableImages.length === 0) return;
+
+    const succeededSet = new Set(
+      runInputs.filter((inp) => inp.status === "succeeded").map((inp) => inp.media_asset_id),
+    );
+    if (inputsQuery.isLoading && succeededSet.size === 0) return;
+
+    const target = analysableImages.find((p) => succeededSet.has(p.id)) ?? analysableImages[0];
+    if (!target) return;
+
+    autoOpenedRuns.current.add(initiatedRunId);
+    onOpenMedia(target.id);
+    workbenchRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [initiatedRunId, trackedRun, analysableImages, runInputs, inputsQuery.isLoading, onOpenMedia]);
+
+  const handleOpenResults = (runId: string) => {
+    setChosenRunId(runId);
+    const firstValid =
+      analysableImages.find((p) => !failedInputIds.has(p.id)) ?? analysableImages[0];
+    if (firstValid) {
+      onOpenMedia(
+        openMediaId && analysableImages.some((p) => p.id === openMediaId)
+          ? openMediaId
+          : firstValid.id,
+      );
+    }
+    workbenchRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <>
-      {open ? (
-        <PhotoViewer
-          key={open.id}
-          inspection={inspection}
-          media={open}
-          photos={photos}
-          run={selectedRun}
-          canReview={can(membership.role, "review.submit")}
-          onNavigate={onOpenMedia}
-          onClose={() => onOpenMedia(null)}
-        />
-      ) : null}
+      <ActionError error={runs.error} />
       <ModelRunsSection
-        inspection={inspection}
-        runs={runs}
-        selectedRun={selectedRun}
-        onSelect={setChosenRunId}
-        canWrite={can(membership.role, "inspection.write")}
-        photos={items}
+        orgId={orgId}
+        inspectionId={inspection.id}
+        inspectionStatus={inspection.status}
+        runs={allRuns}
+        photos={analysableImages}
+        processingVideosCount={processingVideosCount}
+        selectedRunId={selectedRun?.id ?? null}
+        hasOpenPhoto={isViewerOpen}
+        showHistoryDrawer={false}
+        onOpenResults={handleOpenResults}
+        onStarted={(id) => {
+          setChosenRunId(id);
+          setInitiatedRunId(id);
+        }}
+      />
+
+      <div ref={workbenchRef}>
+        {isViewerOpen ? (
+          <PhotoViewer
+            orgId={orgId}
+            photos={viewerState.items}
+            index={viewerState.index}
+            activeVideo={viewerState.activeVideo}
+            run={selectedRun}
+            allRuns={allRuns}
+            failedInputIds={failedInputIds}
+            canReview={can(membership.role, "review.submit")}
+            onSelectPhoto={onOpenMedia}
+            onSelectRun={setChosenRunId}
+            onClose={() => onOpenMedia(null)}
+          />
+        ) : null}
+      </div>
+
+      <TechnicalRunHistory
+        orgId={orgId}
+        inspectionStatus={inspection.status}
+        runs={allRuns}
+        photos={analysableImages}
+        selectedRunId={selectedRun?.id ?? null}
+        onOpenResults={handleOpenResults}
+        onStarted={(id) => {
+          setChosenRunId(id);
+          setInitiatedRunId(id);
+        }}
       />
     </>
   );

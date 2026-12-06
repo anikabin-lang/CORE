@@ -549,6 +549,263 @@
         "title": "GeometryIn",
         "type": "object"
       },
+      "GuidedInspectionCreate": {
+        "additionalProperties": false,
+        "description": "Minimal onboarding payload: creates a project/hierarchy or attaches to an existing one.",
+        "properties": {
+          "building_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Name"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "load_reference": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Reference"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "location_note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Note"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id"
+          },
+          "vehicle_registration": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Registration"
+          },
+          "weighbridge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeighbridgeCreate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workflow_type": {
+            "enum": [
+              "before_demolition",
+              "after_demolition"
+            ],
+            "title": "Workflow Type",
+            "type": "string"
+          },
+          "zone_or_room": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Or Room"
+          }
+        },
+        "required": [
+          "workflow_type"
+        ],
+        "title": "GuidedInspectionCreate",
+        "type": "object"
+      },
+      "GuidedInspectionOut": {
+        "properties": {
+          "building_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Id"
+          },
+          "context": {
+            "enum": [
+              "pre_demolition",
+              "incoming_load"
+            ],
+            "title": "Context",
+            "type": "string"
+          },
+          "inspection": {
+            "$ref": "#/components/schemas/InspectionOut"
+          },
+          "inspection_id": {
+            "format": "uuid",
+            "title": "Inspection Id",
+            "type": "string"
+          },
+          "load_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Id"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          },
+          "survey_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Survey Id"
+          },
+          "weighbridge_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weighbridge Id"
+          },
+          "workflow_type": {
+            "enum": [
+              "before_demolition",
+              "after_demolition"
+            ],
+            "title": "Workflow Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inspection_id",
+          "workflow_type",
+          "context",
+          "site_id",
+          "project_id",
+          "building_id",
+          "survey_id",
+          "load_id",
+          "weighbridge_id",
+          "inspection"
+        ],
+        "title": "GuidedInspectionOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1969,6 +2226,20 @@
       },
       "MaskOut": {
         "properties": {
+          "extent": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extent"
+          },
           "format": {
             "const": "png",
             "title": "Format",
@@ -1977,6 +2248,17 @@
           "height": {
             "title": "Height",
             "type": "integer"
+          },
+          "pixel_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pixel Count"
           },
           "url": {
             "anyOf": [
@@ -2087,6 +2369,33 @@
             ],
             "title": "Duration Ms"
           },
+          "frame_count": {
+            "default": 0,
+            "title": "Frame Count",
+            "type": "integer"
+          },
+          "frame_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Index"
+          },
+          "frame_timestamp_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Timestamp Ms"
+          },
           "height": {
             "anyOf": [
               {
@@ -2146,6 +2455,18 @@
               }
             ],
             "title": "Original Filename"
+          },
+          "parent_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Media Id"
           },
           "preview_height": {
             "anyOf": [
@@ -3648,6 +3969,7 @@
               "unreviewed",
               "accepted",
               "corrected",
+              "uncertain",
               "rejected"
             ],
             "title": "Review Status",
@@ -3734,6 +4056,7 @@
             "enum": [
               "accepted",
               "corrected",
+              "uncertain",
               "rejected"
             ],
             "title": "Decision",
@@ -4090,6 +4413,7 @@
             "enum": [
               "accepted",
               "corrected",
+              "uncertain",
               "rejected",
               "added"
             ],
@@ -5705,6 +6029,75 @@
         "summary": "Start a pre-demolition survey of a building",
         "tags": [
           "sites and projects"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/guided-inspections": {
+      "post": {
+        "operationId": "create_guided_inspection_api_v1_orgs__org_id__guided_inspections_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuidedInspectionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuidedInspectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create a project and open inspection in one step (Idempotency-Key required)",
+        "tags": [
+          "guided"
         ]
       }
     },
@@ -8166,6 +8559,58 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/predictions/{prediction_id}/mask": {
+      "get": {
+        "operationId": "get_prediction_mask_api_v1_orgs__org_id__predictions__prediction_id__mask_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prediction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prediction Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a prediction's segmentation mask PNG",
+        "tags": [
+          "model-runs"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/predictions/{prediction_id}/reviews": {
       "get": {
         "operationId": "list_prediction_reviews_api_v1_orgs__org_id__predictions__prediction_id__reviews_get",
@@ -8307,7 +8752,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Accept, correct or reject a prediction",
+        "summary": "Accept, correct, mark uncertain or reject a prediction",
         "tags": [
           "reviews"
         ]

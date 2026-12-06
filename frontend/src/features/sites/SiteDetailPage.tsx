@@ -1,9 +1,8 @@
 import { Link, useParams } from "react-router";
 
 import { Badge } from "../../components/Badge";
-import { label } from "../../lib/lifecycle";
+import { useI18n } from "../../i18n/I18nProvider";
 import { can } from "../../lib/permissions";
-import { dateTime } from "../common/format";
 import { Breadcrumbs, Facts, Loaded, PageHeader, Section } from "../common/ui";
 import { useLoads } from "../loads/queries";
 import { LoadsTable } from "../loads/LoadsPage";
@@ -15,15 +14,16 @@ import { useSite } from "./queries";
 
 function SiteProjects({ siteId }: { siteId: string }) {
   const { orgId, membership } = useOrg();
+  const { t } = useI18n();
   const projects = useProjects(orgId, { siteId });
   const canWrite = can(membership.role, "project.write");
   return (
     <Section
-      title="Pre-demolition projects"
-      note="Projects at this site; buildings and surveys sit under them."
+      title={t("sites.preDemolitionProjectsTitle")}
+      note={t("sites.preDemolitionProjectsNote")}
     >
       {canWrite ? (
-        <Link to={`../projects?site_id=${siteId}`}>Manage projects at this site</Link>
+        <Link to={`../projects?site_id=${siteId}`}>{t("sites.manageProjectsLink")}</Link>
       ) : null}
       <ProjectsTable query={projects} />
     </Section>
@@ -32,10 +32,11 @@ function SiteProjects({ siteId }: { siteId: string }) {
 
 function SiteLoads({ siteId }: { siteId: string }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const loads = useLoads(orgId, { siteId });
   return (
-    <Section title="Incoming loads" note="Loads received at this site (post-demolition).">
-      <Link to={`../loads?site_id=${siteId}`}>All loads at this site</Link>
+    <Section title={t("sites.incomingLoadsTitle")} note={t("sites.incomingLoadsNote")}>
+      <Link to={`../loads?site_id=${siteId}`}>{t("sites.allLoadsLink")}</Link>
       <LoadsTable query={loads} />
     </Section>
   );
@@ -43,6 +44,7 @@ function SiteLoads({ siteId }: { siteId: string }) {
 
 export function SiteDetailPage() {
   const { orgId } = useOrg();
+  const { t, localizeSiteKind, formatDateTime } = useI18n();
   const { siteId = "" } = useParams();
   const site = useSite(orgId, siteId);
   return (
@@ -50,16 +52,20 @@ export function SiteDetailPage() {
       {(s) => (
         <>
           <Breadcrumbs
-            items={[{ label: "Sites", to: `/orgs/${orgId}/sites` }, { label: s.name }]}
+            items={[{ label: t("sites.title"), to: `/orgs/${orgId}/sites` }, { label: s.name }]}
           />
-          <PageHeader title={s.name} eyebrow="Site" badges={<Badge>{label(s.kind)}</Badge>} />
+          <PageHeader
+            title={s.name}
+            eyebrow={t("sites.eyebrowSingle")}
+            badges={<Badge>{localizeSiteKind(s.kind)}</Badge>}
+          />
           <Facts
             rows={[
-              ["Address", s.address],
-              ["Latitude", s.latitude],
-              ["Longitude", s.longitude],
-              ["Created", dateTime(s.created_at)],
-              ["Archived", s.archived_at ? dateTime(s.archived_at) : null],
+              [t("sites.addressLabel"), s.address],
+              [t("sites.latitudeLabel"), s.latitude],
+              [t("sites.longitudeLabel"), s.longitude],
+              [t("sites.createdLabel"), formatDateTime(s.created_at)],
+              [t("sites.archivedLabel"), s.archived_at ? formatDateTime(s.archived_at) : null],
             ]}
           />
           {s.kind !== "recovery_facility" ? <SiteProjects siteId={s.id} /> : null}

@@ -5,6 +5,7 @@ import { setUnauthorizedHandler } from "../api/client";
 import { describeError, isApiError } from "../api/problem";
 import { ToastProvider, useToast } from "../components/Toasts";
 import { expiredKey, meKey } from "../features/auth/queries";
+import { I18nProvider, tStandalone } from "../i18n/I18nProvider";
 
 type Notify = (message: string) => void;
 
@@ -44,7 +45,7 @@ function SessionWatcher({ client }: { client: QueryClient }) {
       // routes see the signed-out state and the login page says why.
       client.setQueryData(expiredKey, true);
       client.setQueryData(meKey, null);
-      toast.push("info", "Your session ended. Sign in again.");
+      toast.push("info", tStandalone("nav.sessionEndedToast"));
     });
     return () => setUnauthorizedHandler(null);
   }, [client, toast]);
@@ -66,8 +67,10 @@ function Inner({ children, retryDelay }: { children: ReactNode; retryDelay?: num
 
 export function Providers({ children, retryDelay }: { children: ReactNode; retryDelay?: number }) {
   return (
-    <ToastProvider>
-      <Inner {...(retryDelay === undefined ? {} : { retryDelay })}>{children}</Inner>
-    </ToastProvider>
+    <I18nProvider>
+      <ToastProvider>
+        <Inner {...(retryDelay === undefined ? {} : { retryDelay })}>{children}</Inner>
+      </ToastProvider>
+    </I18nProvider>
   );
 }

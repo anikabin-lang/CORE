@@ -1,13 +1,17 @@
 import { TextField } from "../../components/TextField";
+import { useI18n } from "../../i18n/I18nProvider";
 
 import type { Box } from "./geometry";
 import styles from "./review.module.css";
 
-const FIELDS: { key: keyof Box; label: string }[] = [
-  { key: "x", label: "Left (x)" },
-  { key: "y", label: "Top (y)" },
-  { key: "w", label: "Width (w)" },
-  { key: "h", label: "Height (h)" },
+const FIELD_KEYS: {
+  key: keyof Box;
+  labelKey: "review.boxLeft" | "review.boxTop" | "review.boxWidth" | "review.boxHeight";
+}[] = [
+  { key: "x", labelKey: "review.boxLeft" },
+  { key: "y", labelKey: "review.boxTop" },
+  { key: "w", labelKey: "review.boxWidth" },
+  { key: "h", labelKey: "review.boxHeight" },
 ];
 
 /** A box typed as numbers: the keyboard alternative to drawing on the photograph. */
@@ -20,14 +24,15 @@ export function BoxFields({
   box: Box;
   onChange: (box: Box) => void;
 }) {
+  const { t } = useI18n();
   return (
     <fieldset className={styles.fieldset}>
       <legend>{legend}</legend>
       <div className={styles.boxGrid}>
-        {FIELDS.map((f) => (
+        {FIELD_KEYS.map((f) => (
           <TextField
             key={f.key}
-            label={f.label}
+            label={t(f.labelKey)}
             type="number"
             inputMode="decimal"
             min={0}

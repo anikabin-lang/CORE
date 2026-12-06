@@ -29,10 +29,10 @@ from app.core import idempotency
 from app.core.audit import record_audit
 from app.core.config import Settings
 from app.core.db import Database
-from app.core.errors import Conflict, NotFound, ValidationFailed
+from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
 from app.core.logging import get_logger
 from app.core.pagination import Page, page
-from app.core.storage import ObjectStorage
+from app.core.storage import ObjectMissing, ObjectStorage
 from app.core.tenancy import TenantContext, tenant_session
 from app.modules.identity.permissions import Permission, authorize
 from app.modules.inference import catalog, state
@@ -81,6 +81,9 @@ class NoEligibleMedia(ValidationFailed):
 
 def _invalid(field: str, message: str) -> ValidationFailed:
     return ValidationFailed(errors=[{"field": field, "message": message}])
+
+
+_MAX_MASK_BYTES = 16 * 1024 * 1024
 
 
 class ModelRunService:
@@ -411,6 +414,26 @@ class ModelRunService:
             raise NotFound("Prediction not found.")
         return self.prediction_out(row)
 
+    async def prediction_mask(self, ctx: TenantContext, prediction_id: uuid.UUID) -> bytes:
+        """Retrieve a prediction's stored PNG mask via tenant-scoped RLS and storage."""
+        authorize(ctx, Permission.ORG_READ)
+        async with tenant_session(self.db, ctx) as s:
+            row = await repo.get_prediction(s, ctx.org_id, prediction_id)
+        if row is None:
+            raise NotFound("Prediction not found.")
+        payload: dict[str, Any] = row["payload"] or {}
+        mask = payload.get("mask")
+        key = mask.get("key") if isinstance(mask, dict) else None
+        if not key or self.storage is None:
+            raise NotFound("Mask not found.")
+        try:
+            data = await self.storage.get_bytes(str(key), _MAX_MASK_BYTES)
+        except ObjectMissing:
+            raise NotFound("Mask not found.") from None
+        if len(data) > _MAX_MASK_BYTES:
+            raise AppError("Stored mask exceeds size limit.")
+        return data
+
     async def _run(
         self, s: AsyncSession, ctx: TenantContext, run_id: uuid.UUID, *, repair: bool = False
     ) -> RowMapping:
@@ -459,6 +482,8 @@ class ModelRunService:
                     format="png",
                     width=mask["width"],
                     height=mask["height"],
+                    pixel_count=mask.get("pixel_count"),
+                    extent=mask.get("extent"),
                     url=self.storage.presign_get(
                         mask["key"], self.settings.media_download_url_ttl_s
                     )

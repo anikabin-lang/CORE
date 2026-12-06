@@ -2,11 +2,14 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react
 import { Link } from "react-router";
 
 import { BrandMark } from "../../app/BrandMark";
+import { useOutsideWorkspace } from "../../app/appearance";
 import { Blueprint } from "../../components/cinematic/Blueprint";
 import {
   HalftoneWordmarkFooter,
   type FooterColumn,
 } from "../../components/ui/HalftoneWordmarkFooter";
+import { useI18n, type TranslationKey } from "../../i18n/I18nProvider";
+import { LanguageToggle } from "../../i18n/LanguageToggle";
 
 import {
   CATEGORIES,
@@ -20,64 +23,17 @@ import {
 import styles from "./OverviewPage.module.css";
 import type { CoreScene, FrameInfo } from "./scene/createScene";
 import { useMediaQuery } from "./useMediaQuery";
-import { useOutsideWorkspace } from "../../app/appearance";
 
 type Status = "loading" | "ready" | "unsupported";
 
-interface Copy {
-  headline: string;
-  lede: string;
-}
-
-const COPY: Record<(typeof CHAPTERS)[number]["id"], Copy> = {
-  arrival: {
-    headline: "Every city is a stock of materials.",
-    lede: "CORE is a construction-material intelligence platform: it records what buildings are made of, and what becomes of that material when they come down.",
+const STREAM_KEYS: Record<string, { label: TranslationKey; stream: TranslationKey }> = {
+  concrete: {
+    label: "overview.streams.concrete.label",
+    stream: "overview.streams.concrete.stream",
   },
-  site: {
-    headline: "It starts on a working site.",
-    lede: "Sites, projects and buildings are recorded first, so every later photograph, survey and load belongs to a real place and a real structure.",
-  },
-  building: {
-    headline: "A building, surveyed before it comes down.",
-    lede: "Pre-demolition surveys record slabs, steel, glazing and timber while they are still in place: what is there, where, and in what condition.",
-  },
-  demolition: {
-    headline: "Then the whole structure is brought down.",
-    lede: "Facade first, then the frame. A demolition turns an orderly building into one mixed volume of material, and that is where value is usually lost.",
-  },
-  debris: {
-    headline: "What was a building is now a mountain.",
-    lede: "Concrete, steel, timber, glass and fixings, all in one pile. Without a record, it leaves the site as waste.",
-  },
-  scanning: {
-    headline: "The debris is photographed and examined.",
-    lede: "Computer vision examines each photograph, outlines the regions it can see and proposes a material for each one.",
-  },
-  identification: {
-    headline: "Proposals, checked by people.",
-    lede: "Nothing is final until a reviewer accepts, corrects or rejects it. The model\u2019s proposal and the human decision are kept apart, so either can be traced.",
-  },
-  recovery: {
-    headline: "Recovered by stream, recorded at source.",
-    lede: "Reviewed material is separated: concrete for aggregate, steel for reuse, timber stacked, glazing set aside. Each stream keeps its link to the evidence.",
-  },
-  workspace: {
-    headline: "From the building to the record.",
-    lede: "Surveys, inspections, incoming loads, reviews and inventory, in one organisation-scoped workspace.",
-  },
-};
-
-const PIPELINE = ["Photographs captured", "Regions segmented", "Material proposed", "Human review"];
-const KIND_LABEL: Record<string, string> = {
-  slab: "Slab fragment",
-  beam: "I-section beam",
-  rubble: "Broken concrete",
-  frame: "Facade frame",
-  rebar: "Reinforcing bar",
-  formwork: "Plywood formwork",
-  glass: "Curtain-wall pane",
-  column: "Steel column",
+  steel: { label: "overview.streams.steel.label", stream: "overview.streams.steel.stream" },
+  timber: { label: "overview.streams.timber.label", stream: "overview.streams.timber.stream" },
+  glazing: { label: "overview.streams.glazing.label", stream: "overview.streams.glazing.stream" },
 };
 
 /** Where each chapter's text sits: 0 bottom-left, 1 top-right, 2 middle-left, 3 bottom-left (CTA). */
@@ -94,25 +50,29 @@ const LAYOUT: Record<(typeof CHAPTERS)[number]["id"], number> = {
 };
 
 /** The footer's link columns: real destinations only, the rest is plain text. */
-function footerColumns(signedIn: boolean, registrationEnabled: boolean): FooterColumn[] {
+function footerColumns(
+  t: (k: TranslationKey) => string,
+  signedIn: boolean,
+  registrationEnabled: boolean,
+): FooterColumn[] {
   return [
     {
-      title: "Workspace",
+      title: t("overview.footerWorkspace"),
       links: [
         ...(registrationEnabled && !signedIn
-          ? [{ label: "Create account", href: "/register" }]
+          ? [{ label: t("auth.createAccountLink"), href: "/register" }]
           : []),
-        { label: "Open the workspace", href: signedIn ? "/dashboard" : "/" },
-        { label: "Sign in", href: "/login" },
+        { label: t("overview.openWorkspace"), href: signedIn ? "/dashboard" : "/" },
+        { label: t("auth.signInLink"), href: "/login" },
       ],
     },
     {
       // the workspace's own sections, opened in the visitor's organisation (see OrgRedirect)
-      title: "Platform",
+      title: t("overview.footerPlatform"),
       links: [
-        { label: "Surveys and inspections", href: "/?to=projects" },
-        { label: "Material review", href: "/?to=inspections" },
-        { label: "Recovered inventory", href: "/?to=inventory" },
+        { label: t("overview.footerSurveys"), href: "/?to=projects" },
+        { label: t("overview.footerReview"), href: "/?to=inspections" },
+        { label: t("overview.footerInventory"), href: "/?to=inventory" },
       ],
     },
   ];
@@ -152,6 +112,7 @@ export function OverviewPage({
   registrationEnabled = true,
 }: OverviewPageProps = {}) {
   useOutsideWorkspace();
+  const { t } = useI18n();
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const lite = useMediaQuery("(max-width: 760px), (pointer: coarse)");
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -361,45 +322,56 @@ export function OverviewPage({
     glide(target);
   };
 
+  const activeChapter = CHAPTERS[active];
+  const pipelineSteps = [
+    t("overview.pipeline.captured"),
+    t("overview.pipeline.segmented"),
+    t("overview.pipeline.proposed"),
+    t("overview.pipeline.reviewed"),
+  ];
+
   return (
     <div className={styles.page} ref={pageRef}>
       <a href="#after" className={styles.skip}>
-        Skip the story
+        {t("overview.skipStory")}
       </a>
       <header className={styles.header}>
-        <Link to="/overview" className={styles.brand} aria-label="CORE home">
+        <Link to="/overview" className={styles.brand} aria-label={t("common.coreHome")}>
           <BrandMark size={26} />
           <span>CORE</span>
         </Link>
         <div className={styles.chapterNow} aria-hidden="true">
-          <span className={styles.chapterIndex}>{CHAPTERS[active]?.index}</span>
-          <span className={styles.chapterTitle}>{CHAPTERS[active]?.title}</span>
+          <span className={styles.chapterIndex}>{activeChapter?.index}</span>
+          <span className={styles.chapterTitle}>
+            {activeChapter ? t(`overview.chapters.${activeChapter.id}.title`) : ""}
+          </span>
           <span className={styles.track}>
             <span ref={barRef} className={styles.trackFill} />
           </span>
         </div>
-        <nav className={styles.actions} aria-label="Account">
+        <nav className={styles.actions} aria-label={t("nav.account")}>
+          <LanguageToggle tone="dark" />
           {signedIn ? (
             <>
               <Link to="/logout" className={styles.linkQuiet}>
-                Sign out
+                {t("nav.signOut")}
               </Link>
               <Link to="/dashboard" className={styles.linkSolid}>
-                Open workspace
+                {t("overview.openWorkspaceShort")}
               </Link>
             </>
           ) : (
             <>
               <Link to="/login" className={styles.linkQuiet}>
-                Sign in
+                {t("auth.signInLink")}
               </Link>
               {registrationEnabled ? (
                 <Link to="/register" className={styles.linkSolid}>
-                  Create account
+                  {t("auth.createAccountLink")}
                 </Link>
               ) : (
                 <Link to="/login" className={styles.linkSolid}>
-                  Open workspace
+                  {t("overview.openWorkspaceShort")}
                 </Link>
               )}
             </>
@@ -412,7 +384,7 @@ export function OverviewPage({
           ref={canvasRef}
           className={styles.canvas}
           role="img"
-          aria-label="Illustrative 3D sequence: the camera comes down from above a city to a construction site, where a tower is demolished into a mountain of debris that is then scanned and separated into recovered materials."
+          aria-label={t("overview.canvasAria")}
         />
         {status === "unsupported" ? <Blueprint className={styles.poster} /> : null}
         <div className={styles.shade} />
@@ -436,6 +408,14 @@ export function OverviewPage({
         <div className={styles.labels} aria-hidden="true">
           {anchorKinds.map(([cat, kind], i) => {
             const c = CATEGORIES[cat];
+            const streamKey = c ? STREAM_KEYS[c.id as keyof typeof STREAM_KEYS] : undefined;
+            const kindTranslation =
+              kind in
+              { slab: 1, beam: 1, rubble: 1, frame: 1, rebar: 1, formwork: 1, glass: 1, column: 1 }
+                ? t(
+                    `overview.kinds.${kind as "slab" | "beam" | "rubble" | "frame" | "rebar" | "formwork" | "glass" | "column"}`,
+                  )
+                : kind;
             return (
               <div
                 key={i}
@@ -446,27 +426,30 @@ export function OverviewPage({
                 }}
               >
                 <span className={styles.region}>
-                  Region {String(i + 1).padStart(2, "0")}
-                  <b className={styles.material}>{c?.label}</b>
+                  {t("overview.regionPrefix", { num: String(i + 1).padStart(2, "0") })}
+                  <b className={styles.material}>{streamKey ? t(streamKey.label) : c?.label}</b>
                 </span>
-                <span className={styles.detail}>{KIND_LABEL[kind] ?? kind}</span>
-                <span className={styles.state}>Proposed · awaiting review</span>
+                <span className={styles.detail}>{kindTranslation}</span>
+                <span className={styles.state}>{t("overview.awaitingReview")}</span>
               </div>
             );
           })}
-          {CATEGORIES.map((c, i) => (
-            <div
-              key={c.id}
-              className={styles.zone}
-              style={{ "--tint": c.colour } as CSSProperties}
-              ref={(n) => {
-                zoneRefs.current[i] = n;
-              }}
-            >
-              <span className={styles.material}>{c.label}</span>
-              <span className={styles.detail}>{c.stream}</span>
-            </div>
-          ))}
+          {CATEGORIES.map((c, i) => {
+            const sk = STREAM_KEYS[c.id];
+            return (
+              <div
+                key={c.id}
+                className={styles.zone}
+                style={{ "--tint": c.colour } as CSSProperties}
+                ref={(n) => {
+                  zoneRefs.current[i] = n;
+                }}
+              >
+                <span className={styles.material}>{sk ? t(sk.label) : c.label}</span>
+                <span className={styles.detail}>{sk ? t(sk.stream) : c.stream}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -477,10 +460,10 @@ export function OverviewPage({
           CHAPTERS[active]?.id !== "scanning" && CHAPTERS[active]?.id !== "identification"
         }
       >
-        <p className={styles.hudTitle}>Illustrative demonstration</p>
-        <p className={styles.hudNote}>Staged geometry, not model output.</p>
+        <p className={styles.hudTitle}>{t("overview.hudTitle")}</p>
+        <p className={styles.hudNote}>{t("overview.hudNote")}</p>
         <ol className={styles.pipeline}>
-          {PIPELINE.map((step, i) => (
+          {pipelineSteps.map((step, i) => (
             <li key={step} data-state={i < stage ? "done" : i === stage ? "active" : "next"}>
               <span>{String(i + 1).padStart(2, "0")}</span>
               {step}
@@ -489,12 +472,12 @@ export function OverviewPage({
         </ol>
       </div>
 
-      <ol className={styles.rail} aria-label="Chapters">
+      <ol className={styles.rail} aria-label={t("overview.chaptersAria")}>
         {CHAPTERS.map((c, i) => (
           <li key={c.id} aria-current={active === i ? "step" : undefined}>
             <button type="button" onClick={() => jump(i)}>
               <span className={styles.railIndex}>{c.index}</span>
-              <span className={styles.railLabel}>{c.title}</span>
+              <span className={styles.railLabel}>{t(`overview.chapters.${c.id}.title`)}</span>
             </button>
           </li>
         ))}
@@ -503,68 +486,76 @@ export function OverviewPage({
       <main>
         <div className={styles.journey} ref={journeyRef} style={{ height: `${JOURNEY_VH}svh` }}>
           <div className={styles.copyLayer}>
-            {CHAPTERS.map((c, i) => (
-              <section
-                key={c.id}
-                className={`${styles.block} ${styles[`block${LAYOUT[c.id]}`] ?? ""}`}
-                ref={(n) => {
-                  blockRefs.current[i] = n;
-                }}
-                data-shown={i === 0}
-                aria-labelledby={`chapter-${c.id}`}
-              >
-                <p className={styles.eyebrow}>
-                  <span>{c.index}</span> {c.title}
-                </p>
-                {i === 0 ? (
-                  <h1 id={`chapter-${c.id}`} className={styles.headline}>
-                    <Words text={COPY[c.id].headline} />
-                  </h1>
-                ) : (
-                  <h2 id={`chapter-${c.id}`} className={styles.headline}>
-                    <Words text={COPY[c.id].headline} />
-                  </h2>
-                )}
-                <p className={styles.lede}>{COPY[c.id].lede}</p>
-                {c.id === "recovery" ? (
-                  <ul className={styles.keyMobile} aria-label="Recovery streams">
-                    {CATEGORIES.map((k) => (
-                      <li key={k.id} style={{ "--tint": k.colour } as CSSProperties}>
-                        <b>{k.label}</b> {k.stream}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                {c.id === "workspace" ? (
-                  <div className={styles.ctaRow}>
-                    {signedIn ? (
-                      <Link to="/dashboard" className={styles.linkSolid}>
-                        Open the workspace
-                      </Link>
-                    ) : registrationEnabled ? (
-                      <>
-                        <Link to="/register" className={styles.linkSolid}>
-                          Create account
+            {CHAPTERS.map((c, i) => {
+              const headline = t(`overview.chapters.${c.id}.headline`);
+              const lede = t(`overview.chapters.${c.id}.lede`);
+              const title = t(`overview.chapters.${c.id}.title`);
+              return (
+                <section
+                  key={c.id}
+                  className={`${styles.block} ${styles[`block${LAYOUT[c.id]}`] ?? ""}`}
+                  ref={(n) => {
+                    blockRefs.current[i] = n;
+                  }}
+                  data-shown={i === 0}
+                  aria-labelledby={`chapter-${c.id}`}
+                >
+                  <p className={styles.eyebrow}>
+                    <span>{c.index}</span> {title}
+                  </p>
+                  {i === 0 ? (
+                    <h1 id={`chapter-${c.id}`} className={styles.headline}>
+                      <Words text={headline} />
+                    </h1>
+                  ) : (
+                    <h2 id={`chapter-${c.id}`} className={styles.headline}>
+                      <Words text={headline} />
+                    </h2>
+                  )}
+                  <p className={styles.lede}>{lede}</p>
+                  {c.id === "recovery" ? (
+                    <ul className={styles.keyMobile} aria-label={t("overview.recoveryStreamsAria")}>
+                      {CATEGORIES.map((k) => {
+                        const sk = STREAM_KEYS[k.id];
+                        return (
+                          <li key={k.id} style={{ "--tint": k.colour } as CSSProperties}>
+                            <b>{sk ? t(sk.label) : k.label}</b> {sk ? t(sk.stream) : k.stream}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
+                  {c.id === "workspace" ? (
+                    <div className={styles.ctaRow}>
+                      {signedIn ? (
+                        <Link to="/dashboard" className={styles.linkSolid}>
+                          {t("overview.openWorkspace")}
                         </Link>
-                        <Link to="/login" className={styles.linkQuiet}>
-                          Sign in
+                      ) : registrationEnabled ? (
+                        <>
+                          <Link to="/register" className={styles.linkSolid}>
+                            {t("auth.createAccountLink")}
+                          </Link>
+                          <Link to="/login" className={styles.linkQuiet}>
+                            {t("auth.signInLink")}
+                          </Link>
+                          <Link to="/" className={styles.linkQuiet}>
+                            {t("overview.openWorkspace")}
+                          </Link>
+                        </>
+                      ) : (
+                        <Link to="/" className={styles.linkSolid}>
+                          {t("overview.openWorkspace")}
                         </Link>
-                        <Link to="/" className={styles.linkQuiet}>
-                          Open the workspace
-                        </Link>
-                      </>
-                    ) : (
-                      <Link to="/" className={styles.linkSolid}>
-                        Open the workspace
-                      </Link>
-                    )}
-                    <a href="#after" className={styles.linkQuiet}>
-                      How CORE works
-                    </a>
-                  </div>
-                ) : null}
-              </section>
-            ))}
+                      )}
+                      <a href="#after" className={styles.linkQuiet}>
+                        {t("overview.howCoreWorks")}
+                      </a>
+                    </div>
+                  ) : null}
+                </section>
+              );
+            })}
           </div>
         </div>
 
@@ -572,8 +563,8 @@ export function OverviewPage({
           <HalftoneWordmarkFooter
             wordmark="CORE"
             label="CORE"
-            meta="Construction Material Intelligence and Recovery."
-            columns={footerColumns(signedIn, registrationEnabled)}
+            meta={t("overview.meta")}
+            columns={footerColumns(t, signedIn, registrationEnabled)}
             palette={{ background: "#0e1012", ink: "#f2efe8", warm: "#d99a2b" }}
             monoFamily='"CORE Mono", ui-monospace, "SF Mono", Menlo, monospace'
             fit={0.94}

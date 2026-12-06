@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ErrorState, LoadingState } from "../../components/States";
+import { useI18n } from "../../i18n/I18nProvider";
 
 import styles from "./DashboardPage.module.css";
 import { DASHBOARD_LIMIT } from "./queries";
@@ -33,6 +34,7 @@ export function DashboardPanel<T>({
   rowKey: (row: T) => string;
   renderRow: (row: T) => ReactNode;
 }) {
+  const { t } = useI18n();
   let body: ReactNode;
   if (query.isPending) body = <LoadingState />;
   else if (query.isError || !query.data) {
@@ -51,7 +53,9 @@ export function DashboardPanel<T>({
           ))}
         </ul>
         <p className={styles.count}>
-          {more ? `Showing the ${DASHBOARD_LIMIT} most recent` : `Showing all ${items.length}`}
+          {more
+            ? t("dashboard.panelShowingRecent", { count: DASHBOARD_LIMIT })
+            : t("dashboard.panelShowingAll", { count: items.length })}
         </p>
       </>
     );

@@ -5,7 +5,7 @@ import type { Building, Project, Survey } from "../../api/types";
 import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { EmptyState, ErrorState, LoadingState } from "../../components/States";
-import { date } from "../common/format";
+import { useI18n } from "../../i18n/I18nProvider";
 import { PageHeader, Section } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
 import { useBuildings, useProjects } from "../projects/queries";
@@ -36,7 +36,10 @@ function Level<T extends { id: string }>({
   empty: string;
   row: (item: T) => ReactNode;
 }) {
-  if (query.isPending) return <LoadingState label={`Loading ${label.toLowerCase()}…`} />;
+  const { t } = useI18n();
+  if (query.isPending) {
+    return <LoadingState label={t("inventory.loadingLabel", { label: label.toLowerCase() })} />;
+  }
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   if (items.length === 0) return <p className={styles.notice}>{empty}</p>;
@@ -53,7 +56,7 @@ function Level<T extends { id: string }>({
           busy={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
         >
-          Load more
+          {t("common.loadMore")}
         </Button>
       ) : null}
     </>
@@ -74,6 +77,7 @@ function Expandable({
   noun: string;
   children: () => ReactNode;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -84,10 +88,14 @@ function Expandable({
           type="button"
           className={styles.disclosure}
           aria-expanded={open}
-          aria-label={`${open ? "Hide" : "Show"} ${noun} of ${name}`}
+          aria-label={t("inventory.toggleNounAria", {
+            action: open ? t("inventory.actionHide") : t("inventory.actionShow"),
+            noun,
+            name,
+          })}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? `Hide ${noun}` : `Show ${noun}`}
+          {open ? t("inventory.hideNoun", { noun }) : t("inventory.showNoun", { noun })}
         </button>
       </div>
       {open ? <div className={styles.treeChildren}>{children()}</div> : null}
@@ -95,20 +103,24 @@ function Expandable({
   );
 }
 
-function surveyName(s: Survey): string {
-  const who = s.surveyor_name ? `by ${s.surveyor_name}` : "no surveyor named";
-  const when = s.started_on ? `, started ${date(s.started_on)}` : "";
-  return `Survey ${who}${when}`;
-}
-
 function BuildingSurveys({ building }: { building: Building }) {
   const { orgId } = useOrg();
+  const { t, formatDate } = useI18n();
   const surveys = useSurveys(orgId, building.id);
+  const surveyName = (s: Survey) => {
+    const who = s.surveyor_name
+      ? t("inventory.surveyByNamed", { name: s.surveyor_name })
+      : t("inventory.surveyByNone");
+    const when = s.started_on
+      ? t("inventory.surveyStartedSuffix", { date: formatDate(s.started_on) })
+      : "";
+    return t("inventory.surveyRowTitle", { who, when });
+  };
   return (
     <Level
       query={surveys}
-      label={`Surveys of ${building.name}`}
-      empty="No pre-demolition surveys for this building yet."
+      label={t("inventory.surveysOf", { name: building.name })}
+      empty={t("inventory.noSurveysBuilding")}
       row={(s) => (
         <div className={styles.treeRow}>
           <span>{surveyName(s)}</span>
@@ -116,9 +128,9 @@ function BuildingSurveys({ building }: { building: Building }) {
           <Link
             className={styles.tapLink}
             to={`/orgs/${orgId}/surveys/${s.id}#inventory`}
-            aria-label={`Open inventory of ${surveyName(s)}`}
+            aria-label={t("inventory.openInventoryAria", { name: surveyName(s) })}
           >
-            Open inventory
+            {t("inventory.openInventoryBtn")}
           </Link>
         </div>
       )}
@@ -128,18 +140,19 @@ function BuildingSurveys({ building }: { building: Building }) {
 
 function ProjectBuildings({ project }: { project: Project }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const buildings = useBuildings(orgId, project.id);
   return (
     <Level
       query={buildings}
-      label={`Buildings of ${project.name}`}
-      empty="No buildings recorded in this project yet."
+      label={t("inventory.buildingsOf", { name: project.name })}
+      empty={t("inventory.noBuildingsProject")}
       row={(b) => (
         <Expandable
           name={b.name}
           title={<Link to={`/orgs/${orgId}/buildings/${b.id}`}>{b.name}</Link>}
           meta={null}
-          noun="surveys"
+          noun={t("inventory.surveysNoun")}
         >
           {() => <BuildingSurveys building={b} />}
         </Expandable>
@@ -155,44 +168,42 @@ function ProjectBuildings({ project }: { project: Project }) {
  */
 export function InventoryPage() {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const projects = useProjects(orgId, {});
   return (
     <>
       <PageHeader
-        eyebrow="Component inventory"
-        title="Inventory"
-        description="Reusable and recoverable components are recorded per pre-demolition survey, from reviewed detections or by hand. Open a survey to see and record its inventory."
+        eyebrow={t("inventory.hubEyebrow")}
+        title={t("inventory.title")}
+        description={t("inventory.hubDescription")}
       />
-      <ol className={styles.hubSteps} aria-label="Where inventory is recorded">
-        <li>Choose a demolition project.</li>
-        <li>Open one of its buildings.</li>
-        <li>Pick the building&apos;s pre-demolition survey.</li>
-        <li>Record, confirm or withdraw items in the survey&apos;s inventory.</li>
+      <ol className={styles.hubSteps} aria-label={t("inventory.hubStepsAria")}>
+        <li>{t("inventory.hubStep1")}</li>
+        <li>{t("inventory.hubStep2")}</li>
+        <li>{t("inventory.hubStep3")}</li>
+        <li>{t("inventory.hubStep4")}</li>
       </ol>
-      <Section
-        title="Projects"
-        note="Organisation-wide inventory totals are not available yet: the API lists inventory one survey at a time, so no totals are shown here."
-      >
+      <Section title={t("projects.title")} note={t("inventory.hubProjectsNote")}>
         {projects.isPending || projects.isError ? (
-          <Level query={projects} label="Projects" empty="" row={() => null} />
+          <Level query={projects} label={t("projects.title")} empty="" row={() => null} />
         ) : projects.data.pages.every((p) => p.items.length === 0) ? (
           <EmptyState
-            title="No projects yet"
-            action={<Link to={`/orgs/${orgId}/projects`}>Go to projects</Link>}
+            title={t("inventory.noProjectsYet")}
+            action={<Link to={`/orgs/${orgId}/projects`}>{t("inventory.goToProjects")}</Link>}
           >
-            Inventory is recorded in a pre-demolition survey of a building in a project.
+            {t("inventory.noProjectsDesc")}
           </EmptyState>
         ) : (
           <Level
             query={projects}
-            label="Projects"
+            label={t("projects.title")}
             empty=""
             row={(p) => (
               <Expandable
                 name={p.name}
                 title={<Link to={`/orgs/${orgId}/projects/${p.id}`}>{p.name}</Link>}
                 meta={<StatusBadge status={p.status} />}
-                noun="buildings"
+                noun={t("inventory.buildingsNoun")}
               >
                 {() => <ProjectBuildings project={p} />}
               </Expandable>

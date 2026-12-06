@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { Blueprint } from "../components/cinematic/Blueprint";
+import { useI18n } from "../i18n/I18nProvider";
+import { LanguageToggle } from "../i18n/LanguageToggle";
 
 import { BrandMark } from "./BrandMark";
 import styles from "./StatusScreen.module.css";
@@ -18,13 +20,17 @@ export function StatusScreen({
   children: ReactNode;
   actions: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div className={styles.page}>
       <header className={styles.bar}>
-        <Link to="/" aria-label="CORE home">
+        <Link to="/" aria-label={t("common.coreHome")}>
           <BrandMark />
           CORE
         </Link>
+        <div style={{ marginLeft: "auto" }}>
+          <LanguageToggle tone="dark" />
+        </div>
       </header>
       <main className={styles.body}>
         <div>

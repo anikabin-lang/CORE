@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
 
-import { useToast } from "../../components/Toasts";
 import { describeError } from "../../api/problem";
+import { useToast } from "../../components/Toasts";
+import { useI18n } from "../../i18n/I18nProvider";
 import { FormCard, FormError } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
 
@@ -17,6 +18,7 @@ type Kind = "photo" | "detection";
  */
 export function AddEvidenceForm({ item, onDone }: { item: Item; onDone: () => void }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const toast = useToast();
   const add = useAddEvidence(orgId, item.id);
   const [kind, setKind] = useState<Kind>("photo");
@@ -38,7 +40,9 @@ export function AddEvidenceForm({ item, onDone }: { item: Item; onDone: () => vo
     const ref = kind === "photo" ? (photo ? { media_asset_id: photo } : null) : detection;
     if (!ref) {
       setError(
-        kind === "photo" ? "Choose a photograph first." : "Choose a reviewed detection first.",
+        kind === "photo"
+          ? t("inventory.choosePhotoFirstErr")
+          : t("inventory.chooseDetectionFirstErr"),
       );
       return;
     }
@@ -46,7 +50,7 @@ export function AddEvidenceForm({ item, onDone }: { item: Item; onDone: () => vo
       { ...ref, role },
       {
         onSuccess: () => {
-          toast.push("info", "Evidence added.");
+          toast.push("info", t("inventory.evidenceAddedToast"));
           onDone();
         },
         onError: (err) => setError(describeError(err)),
@@ -56,14 +60,14 @@ export function AddEvidenceForm({ item, onDone }: { item: Item; onDone: () => vo
 
   return (
     <FormCard
-      title="Add evidence"
+      title={t("inventory.addEvidenceTitle")}
       onSubmit={submit}
-      submit="Add evidence"
+      submit={t("inventory.addEvidenceSubmit")}
       busy={add.isPending}
       onCancel={onDone}
     >
       <fieldset className={styles.tabs}>
-        <legend>Evidence</legend>
+        <legend>{t("inventory.evidenceLegend")}</legend>
         <label>
           <input
             type="radio"
@@ -71,7 +75,7 @@ export function AddEvidenceForm({ item, onDone }: { item: Item; onDone: () => vo
             checked={kind === "photo"}
             onChange={() => setKind("photo")}
           />
-          A photograph
+          {t("inventory.aPhotographOpt")}
         </label>
         <label>
           <input
@@ -80,7 +84,7 @@ export function AddEvidenceForm({ item, onDone }: { item: Item; onDone: () => vo
             checked={kind === "detection"}
             onChange={() => setKind("detection")}
           />
-          A reviewed detection
+          {t("inventory.aReviewedDetectionOpt")}
         </label>
       </fieldset>
       {kind === "photo" ? (
@@ -92,11 +96,7 @@ export function AddEvidenceForm({ item, onDone }: { item: Item; onDone: () => vo
         />
       ) : (
         <>
-          <p className={styles.notice}>
-            Only reviewed detections of the same category are offered. The detection must be of the
-            same component, with an accepted or corrected current review. A detection can support
-            only one active item.
-          </p>
+          <p className={styles.notice}>{t("inventory.sameCategoryNotice")}</p>
           <DetectionPicker
             surveyId={item.survey_id}
             category={item.category}
@@ -106,7 +106,7 @@ export function AddEvidenceForm({ item, onDone }: { item: Item; onDone: () => vo
         </>
       )}
       <fieldset className={styles.tabs}>
-        <legend>Role</legend>
+        <legend>{t("inventory.roleLegend")}</legend>
         <label>
           <input
             type="radio"
@@ -114,7 +114,7 @@ export function AddEvidenceForm({ item, onDone }: { item: Item; onDone: () => vo
             checked={role === "supporting"}
             onChange={() => setRole("supporting")}
           />
-          Supporting
+          {t("inventory.supportingRoleOpt")}
         </label>
         <label>
           <input
@@ -124,7 +124,8 @@ export function AddEvidenceForm({ item, onDone }: { item: Item; onDone: () => vo
             disabled={hasPrimary}
             onChange={() => setRole("primary")}
           />
-          Primary{hasPrimary ? " (already set)" : ""}
+          {t("inventory.primaryRoleOpt")}
+          {hasPrimary ? t("inventory.alreadySetSuffix") : ""}
         </label>
       </fieldset>
       <FormError message={error} />

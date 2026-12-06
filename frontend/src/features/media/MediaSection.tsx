@@ -1,9 +1,10 @@
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { Media } from "../../api/types";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
-import { dateTime } from "../common/format";
+import { useI18n } from "../../i18n/I18nProvider";
+import { formatTimestampMs } from "../common/format";
 import { PagedTable, Section } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
 
@@ -13,34 +14,14 @@ import { shownState, useMediaList, type Shown } from "./queries";
 import { acceptedFor, useUploads } from "./useUploads";
 import type { Phase, Target, Transport } from "./uploader";
 
-const SHOWN: Record<Shown, string> = {
-  pending: "Pending upload",
-  processing: "Processing",
-  ready: "Ready",
-  failed: "Failed",
-  expired: "Expired",
-  cancelled: "Cancelled",
-};
-
-const PHASE: Record<Phase, string> = {
-  queued: "Waiting",
-  hashing: "Checking file",
-  requesting: "Preparing",
-  uploading: "Uploading",
-  completing: "Verifying",
-  processing: "Processing",
-  ready: "Ready",
-  failed: "Failed",
-  expired: "Expired",
-  cancelled: "Cancelled",
-};
-
-const kb = (n: number) =>
+const formatSize = (n: number) =>
   n >= 1024 * 1024
     ? `${(n / 1024 / 1024).toFixed(1)} MB`
     : `${Math.max(1, Math.round(n / 1024))} KB`;
 
-/** Media of an inspection (images) or a load (documents), with a direct-to-storage uploader. */
+const formatDur = (sec: number) => formatTimestampMs(sec * 1000) ?? "00:00";
+
+/** Media of an inspection (photos & videos) or a load (documents), with direct-to-storage uploader. */
 export function MediaSection({
   target,
   canUpload,
@@ -58,12 +39,13 @@ export function MediaSection({
   title: string;
   transport?: Transport;
   pollMs?: number;
-  /** Show the media as a gallery of photographs; ready ones open with this callback. */
+  /** Show the media as a gallery; ready photos and processed videos open with this callback. */
   onOpen?: (media: Media) => void;
-  /** The photograph open in a viewer, marked in the gallery. */
+  /** The asset open in the workbench, marked in the gallery. */
   selectedId?: string | null;
 }) {
   const { orgId } = useOrg();
+  const { t, formatDateTime, formatNumber } = useI18n();
   const media = useMediaList(orgId, target);
   const uploads = useUploads({
     orgId,
@@ -73,31 +55,88 @@ export function MediaSection({
   });
   const input = useRef<HTMLInputElement>(null);
   const inputId = useId();
-  const accept = acceptedFor(target).join(",") + ",.heic";
+  const [dragging, setDragging] = useState(false);
+  const isInspection = "inspectionId" in target;
+  const accept =
+    acceptedFor(target).join(",") +
+    (isInspection ? ",.jpg,.jpeg,.png,.webp,.heic,.mp4,.mov" : ",.jpg,.jpeg,.png,.webp,.heic,.pdf");
   const uploading = canUpload && !closedReason;
+
+  const shownLabels: Record<Shown, string> = {
+    pending: t("media.shownStates.pending"),
+    processing: t("media.shownStates.processing"),
+    ready: t("media.shownStates.ready"),
+    failed: t("media.shownStates.failed"),
+    expired: t("media.shownStates.expired"),
+    cancelled: t("media.shownStates.cancelled"),
+  };
+
+  const phaseLabels: Record<Phase, string> = {
+    queued: t("media.phases.queued"),
+    hashing: t("media.phases.hashing"),
+    requesting: t("media.phases.requesting"),
+    uploading: t("media.phases.uploading"),
+    completing: t("media.phases.completing"),
+    processing: t("media.phases.processing"),
+    ready: t("media.phases.ready"),
+    failed: t("media.phases.failed"),
+    expired: t("media.phases.expired"),
+    cancelled: t("media.phases.cancelled"),
+  };
 
   return (
     <Section title={title}>
       {uploading ? (
-        <div className={styles.picker}>
-          <label htmlFor={inputId} className="visually-hidden">
-            Choose files to upload
-          </label>
-          <input
-            ref={input}
-            id={inputId}
-            type="file"
-            multiple
-            accept={accept}
-            className="visually-hidden"
-            onChange={(e) => {
-              uploads.add(Array.from(e.target.files ?? []));
-              e.target.value = ""; // the same file can be chosen again
-            }}
-          />
-          <Button onClick={() => input.current?.click()}>
-            {"inspectionId" in target ? "Add photos" : "Add documents"}
-          </Button>
+        <div
+          className={`${styles.dropzone} ${dragging ? styles.dropzoneActive : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!dragging) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            const dropped = Array.from(e.dataTransfer?.files ?? []);
+            if (dropped.length > 0) uploads.add(dropped);
+          }}
+        >
+          <div className={styles.picker}>
+            <label htmlFor={inputId} className="visually-hidden">
+              {t("media.chooseFilesLabel")}
+            </label>
+            <input
+              ref={input}
+              id={inputId}
+              type="file"
+              multiple
+              accept={accept}
+              className="visually-hidden"
+              onChange={(e) => {
+                uploads.add(Array.from(e.target.files ?? []));
+                e.target.value = "";
+              }}
+            />
+            <Button onClick={() => input.current?.click()}>
+              {isInspection ? t("media.addMediaButton") : t("media.addDocumentsButton")}
+            </Button>
+          </div>
+          {isInspection ? (
+            <div className={styles.dropDetails}>
+              <p className={styles.dropHint}>{t("media.dropHintInspection")}</p>
+              <ul className={styles.formatList} aria-label={t("media.acceptedFormatsLabel")}>
+                <li>
+                  <strong>{t("media.formatPhotosLabel")}</strong> {t("media.formatPhotosValue")}
+                </li>
+                <li>
+                  <strong>{t("media.formatVideosLabel")}</strong> {t("media.formatVideosValue")}
+                </li>
+              </ul>
+              <p className={styles.dropAiNote}>{t("media.dropAiNote")}</p>
+            </div>
+          ) : (
+            <p className={styles.dropHint}>{t("media.dropHintLoad")}</p>
+          )}
         </div>
       ) : null}
       {canUpload && closedReason ? <p>{closedReason}</p> : null}
@@ -109,20 +148,51 @@ export function MediaSection({
         </ul>
       ) : null}
       {uploads.items.length > 0 ? (
-        <ul className={styles.items} aria-label="Uploads in this session">
+        <ul className={styles.items} aria-label={t("media.sessionUploadsLabel")}>
           {uploads.items.map((item) => (
             <li key={item.id} className={styles.item}>
               <div className={styles.itemHead}>
                 <strong>{item.name}</strong>
-                <Badge>{PHASE[item.phase]}</Badge>
-                <span className={styles.size}>{kb(item.size)}</span>
+                {item.kind === "video" ? <Badge tone="info">{t("media.videoBadge")}</Badge> : null}
+                <Badge>
+                  {item.phase === "processing" && item.kind === "video"
+                    ? t("media.phases.processingVideo")
+                    : phaseLabels[item.phase]}
+                </Badge>
+                <span className={styles.size}>
+                  {formatSize(item.size)}
+                  {item.durationSec !== undefined ? ` · ${formatDur(item.durationSec)}` : ""}
+                </span>
               </div>
+              {item.kind === "video" && item.previewUrl ? (
+                <video
+                  src={item.previewUrl}
+                  controls
+                  muted
+                  playsInline
+                  preload="metadata"
+                  className={styles.videoPreview}
+                  aria-label={t("media.videoPreviewAria", { name: item.name })}
+                />
+              ) : null}
               {item.phase === "uploading" || item.phase === "completing" ? (
                 <progress
                   max={item.size}
                   value={Math.min(item.loaded, item.size)}
-                  aria-label={`Upload progress for ${item.name}`}
+                  aria-label={t("media.progressAria", { name: item.name })}
                 />
+              ) : null}
+              {item.phase === "processing" && item.kind === "video" ? (
+                <p className={styles.videoStatus}>{t("media.extractingHint")}</p>
+              ) : null}
+              {item.phase === "ready" && item.kind === "video" && item.frameCount !== undefined ? (
+                <p className={styles.videoStatus}>
+                  {item.frameCount === 1
+                    ? t("media.extractedReadyHint", { count: formatNumber(1) })
+                    : t("media.extractedReadyHintPlural", {
+                        count: formatNumber(item.frameCount),
+                      })}
+                </p>
               ) : null}
               {item.error ? (
                 <p role="alert" className={styles.itemError}>
@@ -132,17 +202,17 @@ export function MediaSection({
               <div className={styles.itemActions}>
                 {["queued", "hashing", "requesting", "uploading"].includes(item.phase) ? (
                   <Button variant="secondary" onClick={() => void uploads.cancel(item.id)}>
-                    Cancel {item.name}
+                    {t("media.cancelItem", { name: item.name })}
                   </Button>
                 ) : null}
                 {item.phase === "failed" && item.retriable ? (
                   <Button variant="secondary" onClick={() => uploads.retry(item.id)}>
-                    Retry {item.name}
+                    {t("media.retryItem", { name: item.name })}
                   </Button>
                 ) : null}
                 {["failed", "expired", "cancelled", "ready"].includes(item.phase) ? (
                   <Button variant="secondary" onClick={() => uploads.dismiss(item.id)}>
-                    Dismiss {item.name}
+                    {t("media.dismissItem", { name: item.name })}
                   </Button>
                 ) : null}
               </div>
@@ -153,8 +223,8 @@ export function MediaSection({
       {onOpen ? (
         <MediaGallery
           query={media}
-          label={title}
-          stateText={SHOWN}
+          label={isInspection ? t("media.galleryAriaLabel") : title}
+          stateText={shownLabels}
           selectedId={selectedId}
           onOpen={onOpen}
         />
@@ -163,10 +233,10 @@ export function MediaSection({
           query={media}
           caption={title}
           rowKey={(m: Media) => m.id}
-          empty={{ title: "Nothing attached yet" }}
+          empty={{ title: t("media.nothingAttached") }}
           columns={[
             {
-              header: "File",
+              header: t("media.fileCol"),
               cell: (m: Media) => (
                 <span className={styles.file}>
                   {m.thumbnail_url ? (
@@ -176,10 +246,13 @@ export function MediaSection({
                 </span>
               ),
             },
-            { header: "Type", cell: (m: Media) => m.content_type },
-            { header: "Size", cell: (m: Media) => kb(m.byte_size) },
-            { header: "State", cell: (m: Media) => <Badge>{SHOWN[shownState(m)]}</Badge> },
-            { header: "Added", cell: (m: Media) => dateTime(m.created_at) },
+            { header: t("media.typeCol"), cell: (m: Media) => m.content_type },
+            { header: t("media.sizeCol"), cell: (m: Media) => formatSize(m.byte_size) },
+            {
+              header: t("media.stateCol"),
+              cell: (m: Media) => <Badge>{shownLabels[shownState(m)]}</Badge>,
+            },
+            { header: t("media.addedCol"), cell: (m: Media) => formatDateTime(m.created_at) },
           ]}
         />
       )}

@@ -128,8 +128,8 @@ button.tab:hover {
   color: var(--cb-on-pill);
 }
 
-/* mid widths: the last tabs fold into More */
-@media (min-width: 64rem) and (max-width: 74.99rem) {
+/* desktop and mid widths: secondary tabs fold into More to keep primary tasks clear */
+@media (min-width: 64rem) {
   .extra {
     display: none;
   }

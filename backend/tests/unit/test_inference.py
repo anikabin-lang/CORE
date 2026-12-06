@@ -36,7 +36,13 @@ from app.modules.inference.contract import (
     request_fingerprint,
 )
 from app.modules.inference.mock import MockInferenceClient
-from app.modules.inference.normalise import InputRef, InvalidResult, mask_png, normalise
+from app.modules.inference.normalise import (
+    InputRef,
+    InvalidResult,
+    mask_png,
+    mask_telemetry,
+    normalise,
+)
 from app.modules.inference.state import terminal_status
 from app.modules.reviews.schemas import (
     AddedDetectionCreate,
@@ -248,6 +254,24 @@ def test_mask_png_has_the_rendition_size() -> None:
     assert image.mode == "L"
 
 
+def test_mask_telemetry_counts_foreground_pixels_and_extent_from_png() -> None:
+    img = Image.new("L", (10, 8), 0)
+    for y in range(2, 5):
+        for x in range(3, 7):
+            img.putpixel((x, y), 255)
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    pixel_count, extent = mask_telemetry(buf.getvalue())
+    assert pixel_count == 12
+    assert extent == {"x": 0.3, "y": 0.25, "w": 0.4, "h": 0.375}
+
+    empty_buf = io.BytesIO()
+    Image.new("L", (10, 8), 0).save(empty_buf, "PNG")
+    empty_count, empty_extent = mask_telemetry(empty_buf.getvalue())
+    assert empty_count == 0
+    assert empty_extent is None
+
+
 async def _result(label_ok: bool = True) -> tuple[Any, list[InputRef], Any]:
     spec = catalog.for_inspection("incoming_load")
     data = [_jpeg(9)]
@@ -356,10 +380,13 @@ def test_fixtures_are_labelled_mock_and_consistent() -> None:
 
 def test_review_schemas() -> None:
     PredictionReviewCreate(decision="accepted")
+    PredictionReviewCreate(decision="uncertain")
+    PredictionReviewCreate(decision="uncertain", comment="occluded by dust")
     PredictionReviewCreate(decision="corrected", corrected_label="brick")
     for bad in (
         {"decision": "corrected"},
         {"decision": "accepted", "corrected_label": "brick"},
+        {"decision": "uncertain", "corrected_label": "brick"},
         {"decision": "rejected", "corrected_geometry": {"bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}},
         {"decision": "added"},
     ):

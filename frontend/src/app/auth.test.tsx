@@ -117,9 +117,9 @@ describe("session expiry", () => {
     const { router } = renderApp(backend, "/");
     await screen.findByRole("heading", { name: "Alpha" });
     backend.expireSession();
-    // Going back to the dashboard refetches its (stale) data and gets 401.
+    // Going back to Home refetches its (stale) data and gets 401.
     await userEvent.click(screen.getByRole("link", { name: "Inventory" }));
-    await userEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+    await userEvent.click(screen.getByRole("link", { name: "Home" }));
     expect(await screen.findByRole("heading", { name: "Sign in to CORE" })).toBeInTheDocument();
     expect(screen.getByText("Your session ended. Sign in again to continue.")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/login");

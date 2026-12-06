@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 
+import { useI18n } from "../../i18n/I18nProvider";
+
 import styles from "./DashboardCharts.module.css";
 
 /* The dashboard's figures, drawn in plain SVG and HTML. Every one of them is fed real counts
@@ -12,6 +14,7 @@ const still = () =>
 
 /** A number that counts up to its value. Screen readers get the final value at once. */
 export function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
+  const { locale } = useI18n();
   const [shown, setShown] = useState(0);
   const from = useRef(0);
   const reduce = still();
@@ -30,11 +33,11 @@ export function CountUp({ value, suffix = "" }: { value: number; suffix?: string
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [value, reduce]);
-  const final = `${value.toLocaleString("en-GB")}${suffix}`;
+  const final = `${value.toLocaleString(locale)}${suffix}`;
   return (
     <>
       <span aria-hidden="true">
-        {reduce ? final : `${Math.round(shown).toLocaleString("en-GB")}${suffix}`}
+        {reduce ? final : `${Math.round(shown).toLocaleString(locale)}${suffix}`}
       </span>
       <span className="visually-hidden">{final}</span>
     </>
@@ -130,6 +133,7 @@ const ARC = "M30 125 A90 90 0 0 1 210 125";
 
 /** A half-circle meter for a rate between 0 and 1; null shows an empty meter and a dash. */
 export function Gauge({ rate, label }: { rate: number | null; label: string }) {
+  const { t } = useI18n();
   const id = useId().replace(/:/g, "");
   const [on, setOn] = useState(still());
   useEffect(() => {
@@ -189,7 +193,7 @@ export function Gauge({ rate, label }: { rate: number | null; label: string }) {
       </svg>
       <div className={styles.gaugeValue} aria-hidden="true">
         <b>{rate === null ? "—" : <CountUp value={Math.round(v * 100)} suffix="%" />}</b>
-        <small>of decided loads accepted</small>
+        <small>{t("dashboard.acceptanceGaugeSmall")}</small>
       </div>
     </div>
   );
@@ -202,7 +206,8 @@ export interface Week {
   partial: boolean;
 }
 
-const short = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const shortDate = (d: Date, locale: string) =>
+  d.toLocaleDateString(locale, { day: "numeric", month: "short" });
 
 /** Nice round axis top for small counts. */
 function axisTop(max: number) {
@@ -214,6 +219,7 @@ function axisTop(max: number) {
 
 /** Columns per week with a lens that travels to the week being read. */
 export function WeeklyColumns({ weeks }: { weeks: Week[] }) {
+  const { t, locale } = useI18n();
   const last = weeks.length - 1;
   const [pinned, setPinned] = useState(last);
   const [shown, setShown] = useState(last);
@@ -238,15 +244,23 @@ export function WeeklyColumns({ weeks }: { weeks: Week[] }) {
     setShown(n);
     cols.current[n]?.focus();
   };
-  const text = (w: Week) =>
-    `Week of ${short(w.start)}: ${w.count} ${w.count === 1 ? "load" : "loads"}${w.partial ? ", possibly more (older loads not read)" : ""}`;
+  const text = (w: Week) => {
+    const base =
+      w.count === 1
+        ? t("dashboard.weekAriaLabelSingle", { date: shortDate(w.start, locale) })
+        : t("dashboard.weekAriaLabel", {
+            date: shortDate(w.start, locale),
+            count: w.count.toLocaleString(locale),
+          });
+    return `${base}${w.partial ? t("dashboard.weekAriaPartial") : ""}`;
+  };
   return (
     <div className={styles.weekly}>
       <div className={styles.plot}>
         <div className={styles.grid} aria-hidden="true">
           {[4, 3, 2, 1, 0].map((k) => (
             <div key={k}>
-              <span>{((top * k) / 4).toLocaleString("en-GB")}</span>
+              <span>{((top * k) / 4).toLocaleString(locale)}</span>
             </div>
           ))}
         </div>
@@ -257,15 +271,17 @@ export function WeeklyColumns({ weeks }: { weeks: Week[] }) {
             aria-hidden="true"
           >
             <span>
-              avg {avg < 10 ? avg.toFixed(1) : Math.round(avg)}
-              {weeks.some((w) => w.partial) ? "+" : ""} a week
+              {t("dashboard.weeklyAvg", {
+                avg: avg < 10 ? avg.toFixed(1) : String(Math.round(avg)),
+                plus: weeks.some((w) => w.partial) ? "+" : "",
+              })}
             </span>
           </div>
         ) : null}
         <div
           className={styles.columns}
           role="group"
-          aria-label="Loads received per week. Use the arrow keys to read each week."
+          aria-label={t("dashboard.weeklyGroupAria")}
           onPointerLeave={() => setShown(pinned)}
           style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
         >
@@ -301,7 +317,7 @@ export function WeeklyColumns({ weeks }: { weeks: Week[] }) {
                 />
               </span>
               <span className={styles.tickLabel} aria-hidden="true">
-                {i % 2 === last % 2 ? short(w.start) : ""}
+                {i % 2 === last % 2 ? shortDate(w.start, locale) : ""}
               </span>
             </button>
           ))}
@@ -317,11 +333,13 @@ export function WeeklyColumns({ weeks }: { weeks: Week[] }) {
                 } as CSSProperties
               }
             >
-              <b>Week of {short(cur.start)}</b>
+              <b>{t("dashboard.weekOf", { date: shortDate(cur.start, locale) })}</b>
               <span>
-                {cur.count} {cur.count === 1 ? "load" : "loads"} received
+                {cur.count === 1
+                  ? t("dashboard.weekTooltipCountSingle")
+                  : t("dashboard.weekTooltipCount", { count: cur.count.toLocaleString(locale) })}
               </span>
-              {cur.partial ? <em>Older loads not read: may be more</em> : null}
+              {cur.partial ? <em>{t("dashboard.weekPartialNote")}</em> : null}
             </div>
           ) : null}
         </div>
@@ -333,11 +351,20 @@ export function WeeklyColumns({ weeks }: { weeks: Week[] }) {
   );
 }
 
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const PARTS = ["00–06", "06–12", "12–18", "18–24"];
 
 /** Day of week by quarter of the day; darker amber is busier. `cells[part][day]`. */
 export function Heatmap({ cells }: { cells: number[][] }) {
+  const { t, locale } = useI18n();
+  const days = [
+    t("dashboard.daysShort.mon"),
+    t("dashboard.daysShort.tue"),
+    t("dashboard.daysShort.wed"),
+    t("dashboard.daysShort.thu"),
+    t("dashboard.daysShort.fri"),
+    t("dashboard.daysShort.sat"),
+    t("dashboard.daysShort.sun"),
+  ];
   const max = Math.max(0, ...cells.flat());
   const level = (v: number) => (v <= 0 || max === 0 ? 0 : Math.max(1, Math.ceil((v / max) * 4)));
   const [hot, setHot] = useState<[number, number] | null>(null);
@@ -349,8 +376,14 @@ export function Heatmap({ cells }: { cells: number[][] }) {
   );
   const b = best as [number, number, number] | null;
   const summary = b
-    ? `Busiest: ${DAYS[b[1]]} ${PARTS[b[0]]}, ${b[2]} ${b[2] === 1 ? "load" : "loads"}.`
-    : "No loads received in these weeks.";
+    ? b[2] === 1
+      ? t("dashboard.heatmapBusiestSingle", { day: days[b[1]] ?? "", part: PARTS[b[0]] ?? "" })
+      : t("dashboard.heatmapBusiest", {
+          day: days[b[1]] ?? "",
+          part: PARTS[b[0]] ?? "",
+          count: b[2].toLocaleString(locale),
+        })
+    : t("dashboard.heatmapNone");
   const h = hot ? (cells[hot[0]]?.[hot[1]] ?? 0) : null;
   return (
     <div className={styles.heat}>
@@ -361,8 +394,8 @@ export function Heatmap({ cells }: { cells: number[][] }) {
         onPointerLeave={() => setHot(null)}
       >
         <span />
-        {DAYS.map((d) => (
-          <span key={d} className={styles.axis}>
+        {days.map((d, i) => (
+          <span key={i} className={styles.axis}>
             {d}
           </span>
         ))}
@@ -384,7 +417,16 @@ export function Heatmap({ cells }: { cells: number[][] }) {
       <div className={styles.heatFoot} aria-hidden="true">
         <span>
           {hot && h !== null
-            ? `${DAYS[hot[1]]} ${PARTS[hot[0]]} · ${h} ${h === 1 ? "load" : "loads"}`
+            ? h === 1
+              ? t("dashboard.heatmapTooltipSingle", {
+                  day: days[hot[1]] ?? "",
+                  part: PARTS[hot[0]] ?? "",
+                })
+              : t("dashboard.heatmapTooltip", {
+                  day: days[hot[1]] ?? "",
+                  part: PARTS[hot[0]] ?? "",
+                  count: h.toLocaleString(locale),
+                })
             : summary}
         </span>
         <span className={styles.scale}>
@@ -419,6 +461,7 @@ export function Donut({
   exact: boolean;
   total: string;
 }) {
+  const { t } = useI18n();
   const total = parts.reduce((s, p) => s + p.value, 0);
   const [focus, setFocus] = useState(-1);
   const big = parts.reduce((bi, p, j) => (p.value > (parts[bi]?.value ?? 0) ? j : bi), 0);
@@ -436,7 +479,9 @@ export function Donut({
       <div className={styles.donutSide}>
         <p className={styles.donutTotal}>
           {totalText}
-          <small>{total === 1 ? "load" : "loads"} in all</small>
+          <small>
+            {total === 1 ? t("dashboard.donutLoadSingle") : t("dashboard.donutLoadsAll")}
+          </small>
         </p>
         <ul className={styles.legend}>
           {parts.map((x, i) => (
@@ -501,7 +546,7 @@ export function Donut({
           ) : (
             <>
               <b>{total === 0 ? "0" : "—"}</b>
-              <small>{total === 0 ? "no loads yet" : "200+ in a group"}</small>
+              <small>{total === 0 ? t("dashboard.donutNoLoads") : t("dashboard.donutMany")}</small>
             </>
           )}
         </div>

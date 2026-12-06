@@ -1,25 +1,24 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useLocation } from "react-router";
 import { z } from "zod";
 
-import { isApiError } from "../../api/problem";
+import { describeError, isApiError } from "../../api/problem";
+import { BrandMark } from "../../app/BrandMark";
+import { useOutsideWorkspace } from "../../app/appearance";
 import { Button } from "../../components/Button";
 import { LoadingState } from "../../components/States";
 import { TextField } from "../../components/TextField";
-import { BrandMark } from "../../app/BrandMark";
 import { Blueprint } from "../../components/cinematic/Blueprint";
+import { useI18n } from "../../i18n/I18nProvider";
+import { LanguageToggle } from "../../i18n/LanguageToggle";
 
 import styles from "./LoginPage.module.css";
 import { expiredKey, useAuthOptions, useLogin, useMe } from "./queries";
-import { useOutsideWorkspace } from "../../app/appearance";
 
-const schema = z.object({
-  email: z.string().min(1, "Enter your email address").email("Enter a valid email address"),
-  password: z.string().min(1, "Enter your password"),
-});
-type Values = z.infer<typeof schema>;
+type Values = { email: string; password: string };
 
 /** Only same-origin paths: never follow a redirect to another site. */
 function safeNext(from: unknown): string {
@@ -31,6 +30,15 @@ function safeNext(from: unknown): string {
 
 export function LoginPage() {
   useOutsideWorkspace();
+  const { t } = useI18n();
+  const schema = useMemo(
+    () =>
+      z.object({
+        email: z.string().min(1, t("auth.emailRequired")).email(t("auth.emailInvalid")),
+        password: z.string().min(1, t("auth.passwordRequired")),
+      }),
+    [t],
+  );
   const me = useMe();
   const options = useAuthOptions();
   const location = useLocation();
@@ -45,7 +53,7 @@ export function LoginPage() {
   if (me.isPending) {
     return (
       <main className={styles.formPanel} aria-busy="true">
-        <LoadingState label="Checking your session…" />
+        <LoadingState label={t("auth.checkingSession")} />
       </main>
     );
   }
@@ -53,25 +61,33 @@ export function LoginPage() {
 
   const serverError = login.error
     ? isApiError(login.error) && login.error.status < 500
-      ? login.error.message
-      : "Sign in failed. Try again in a moment."
+      ? describeError(login.error)
+      : t("auth.signInFailed")
     : null;
 
   return (
     <main className={styles.page}>
-      <section className={styles.brandPanel} aria-label="About CORE">
-        <Link to="/overview" className={styles.mark} aria-label="CORE overview">
-          <BrandMark size={30} />
-          CORE
-        </Link>
+      <section className={styles.brandPanel} aria-label={t("auth.aboutCore")}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+          }}
+        >
+          <Link to="/overview" className={styles.mark} aria-label={t("auth.coreOverviewLink")}>
+            <BrandMark size={30} />
+            CORE
+          </Link>
+          <LanguageToggle tone="dark" />
+        </div>
         <Blueprint className={styles.drawing} />
         <div>
-          <p className={styles.statement}>
-            Every building is a stock of materials. CORE records what comes down and where it goes.
-          </p>
+          <p className={styles.statement}>{t("auth.loginStatement")}</p>
           <p>
             <Link to="/overview" className={styles.story}>
-              See how it works →
+              {t("auth.seeHowItWorks")}
             </Link>
           </p>
         </div>
@@ -83,11 +99,11 @@ export function LoginPage() {
           onSubmit={(e) => void handleSubmit((v) => login.mutate(v))(e)}
           noValidate
         >
-          <p className={styles.eyebrow}>Workspace access</p>
-          <h1 id="login-heading">Sign in to CORE</h1>
+          <p className={styles.eyebrow}>{t("auth.workspaceAccess")}</p>
+          <h1 id="login-heading">{t("auth.signInHeading")}</h1>
           {expired ? (
             <p role="status" className={styles.notice}>
-              Your session ended. Sign in again to continue.
+              {t("auth.sessionEndedNotice")}
             </p>
           ) : null}
           {serverError ? (
@@ -96,31 +112,29 @@ export function LoginPage() {
             </p>
           ) : null}
           <TextField
-            label="Email"
+            label={t("auth.emailLabel")}
             type="email"
             autoComplete="username"
             error={formState.errors.email?.message}
             {...register("email")}
           />
           <TextField
-            label="Password"
+            label={t("auth.passwordLabel")}
             type="password"
             autoComplete="current-password"
             error={formState.errors.password?.message}
             {...register("password")}
           />
           <Button type="submit" busy={login.isPending}>
-            Sign in
+            {t("auth.signInButton")}
           </Button>
           {registrationEnabled ? (
             <p className={styles.help}>
-              New organisation? <Link to="/register">Create account</Link>. Joining an existing
-              organisation? Open the invitation link you were sent.
+              {t("auth.newOrgLead")} <Link to="/register">{t("auth.createAccountLink")}</Link>.{" "}
+              {t("auth.joiningExistingShort")}
             </p>
           ) : (
-            <p className={styles.help}>
-              New to an organisation? Open the invitation link you were sent.
-            </p>
+            <p className={styles.help}>{t("auth.newToOrgHint")}</p>
           )}
         </form>
       </section>

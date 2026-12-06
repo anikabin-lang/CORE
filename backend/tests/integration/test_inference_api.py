@@ -69,8 +69,15 @@ async def test_create_run_and_read_results(
     region = next(p for p in preds if p["type"] == "region")
     assert region["label"]
     assert region["mask"]["format"] == "png"
+    assert isinstance(region["mask"]["pixel_count"], int)
+    assert region["mask"]["pixel_count"] > 0
+    assert region["mask"]["extent"] is not None
     with urllib.request.urlopen(region["mask"]["url"], timeout=10) as response:  # noqa: S310, ASYNC210
         assert response.read(8) == b"\x89PNG\r\n\x1a\n"
+    mask_resp = media_api.get(f"{base(a.org.id)}/predictions/{region['id']}/mask")
+    assert mask_resp.status_code == 200
+    assert mask_resp.headers["content-type"].startswith("image/png")
+    assert mask_resp.content[:8] == b"\x89PNG\r\n\x1a\n"
     one = media_api.get(f"{base(a.org.id)}/predictions/{region['id']}")
     assert one.status_code == 200
     assert one.json()["id"] == region["id"]
@@ -162,6 +169,7 @@ async def test_cross_tenant_access_is_not_found(
     assert media_api.get(f"{own}/model-runs/{run['id']}").status_code == 404
     assert media_api.get(f"{own}/model-runs/{run['id']}/predictions").status_code == 404
     assert media_api.get(f"{own}/predictions/{preds[0]['id']}").status_code == 404
+    assert media_api.get(f"{own}/predictions/{preds[0]['id']}/mask").status_code == 404
     assert media_api.post(f"{own}/model-runs/{run['id']}/cancel").status_code == 404
     assert (
         media_api.post(
@@ -179,6 +187,10 @@ async def test_cross_tenant_access_is_not_found(
     )
     # and a's path is closed to b outright
     assert media_api.get(f"{base(a.org.id)}/model-runs/{run['id']}").status_code in (403, 404)
+    assert media_api.get(f"{base(a.org.id)}/predictions/{preds[0]['id']}/mask").status_code in (
+        403,
+        404,
+    )
     assert media_api.get(f"{own}/model-runs").json()["items"] == []
 
 
@@ -277,6 +289,14 @@ async def test_reviews_keep_history_and_the_latest_is_current(
     empty = media_api.post(f"{url}/predictions/{pid}/reviews", json={"decision": "corrected"})
     assert empty.status_code == 422
 
+    uncertain = media_api.post(
+        f"{url}/predictions/{pid}/reviews",
+        json={"decision": "uncertain", "comment": "obscured by dust"},
+    )
+    assert uncertain.status_code == 201, uncertain.text
+    assert uncertain.json()["decision"] == "uncertain"
+    assert media_api.get(f"{url}/predictions/{pid}").json()["review_status"] == "uncertain"
+
     rejected = media_api.post(
         f"{url}/predictions/{pid}/reviews", json={"decision": "rejected", "comment": "not there"}
     )
@@ -289,8 +309,8 @@ async def test_reviews_keep_history_and_the_latest_is_current(
     assert current["polygons"] == region["polygons"]
 
     history = media_api.get(f"{url}/predictions/{pid}/reviews").json()["items"]
-    assert len(history) == 4
-    assert {h["decision"] for h in history} == {"accepted", "corrected", "rejected"}
+    assert len(history) == 5
+    assert {h["decision"] for h in history} == {"accepted", "corrected", "uncertain", "rejected"}
     assert media_api.get(f"{url}/model-runs/{run['id']}/predictions?limit=100").status_code == 200
 
     # A composition is reviewed with components.

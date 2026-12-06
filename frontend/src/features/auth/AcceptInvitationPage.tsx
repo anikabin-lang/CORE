@@ -1,37 +1,26 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate } from "react-router";
 import { z } from "zod";
 
 import { describeError, isApiError } from "../../api/problem";
 import type { Me } from "../../api/types";
+import { useOutsideWorkspace } from "../../app/appearance";
 import { Button } from "../../components/Button";
 import { LoadingState } from "../../components/States";
 import { TextField } from "../../components/TextField";
+import { useI18n } from "../../i18n/I18nProvider";
+import { LanguageToggle } from "../../i18n/LanguageToggle";
 import { applyServerError, FormError } from "../common/ui";
 
 import styles from "./AcceptInvitationPage.module.css";
 import { useAcceptInvitation, useLogout, useMe } from "./queries";
-import { useOutsideWorkspace } from "../../app/appearance";
 
 const PASSWORD_MIN = 12;
 const PASSWORD_MAX = 1024;
 
-const schema = z
-  .object({
-    display_name: z.string().max(200, "At most 200 characters"),
-    password: z
-      .string()
-      .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`)
-      .max(PASSWORD_MAX, `At most ${PASSWORD_MAX} characters`),
-    confirm: z.string(),
-  })
-  .refine((v) => v.password === v.confirm, {
-    path: ["confirm"],
-    message: "The passwords do not match",
-  });
-type Values = z.infer<typeof schema>;
+type Values = { display_name: string; password: string; confirm: string };
 
 /**
  * The e-mailed link is ``/invitations/accept#token=…``: in the fragment, so the token never
@@ -52,10 +41,21 @@ function joinedOrgPath(before: Me | null | undefined, after: Me): string {
 }
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
+  const { t } = useI18n();
   return (
     <main className={styles.page}>
       <div className={styles.panel}>
-        <p className={styles.eyebrow}>CORE · Invitation</p>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+          }}
+        >
+          <p className={styles.eyebrow}>{t("auth.invEyebrow")}</p>
+          <LanguageToggle tone="dark" />
+        </div>
         <h1 className={styles.title}>{title}</h1>
         {children}
       </div>
@@ -64,9 +64,10 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function SignInLink() {
+  const { t } = useI18n();
   return (
     <Link className={styles.link} to="/login">
-      Go to sign in
+      {t("auth.invGoToSignIn")}
     </Link>
   );
 }
@@ -90,6 +91,24 @@ function NewAccountForm({
   before: Me | null | undefined;
   onOutcome: (outcome: Outcome) => void;
 }) {
+  const { t } = useI18n();
+  const schema = useMemo(
+    () =>
+      z
+        .object({
+          display_name: z.string().max(200, t("auth.invMaxChars", { max: 200 })),
+          password: z
+            .string()
+            .min(PASSWORD_MIN, t("auth.invMinPassword", { min: PASSWORD_MIN }))
+            .max(PASSWORD_MAX, t("auth.invMaxChars", { max: PASSWORD_MAX })),
+          confirm: z.string(),
+        })
+        .refine((v) => v.password === v.confirm, {
+          path: ["confirm"],
+          message: t("auth.invPasswordsMismatch"),
+        }),
+    [t],
+  );
   const navigate = useNavigate();
   const accept = useAcceptInvitation();
   const [formError, setFormError] = useState<string | null>(null);
@@ -116,40 +135,38 @@ function NewAccountForm({
   });
 
   return (
-    <Panel title="Join your team on CORE">
-      <p className={styles.lead}>
-        Choose a password to finish setting up your account. You will be signed in straight away.
-      </p>
+    <Panel title={t("auth.invJoinTitle")}>
+      <p className={styles.lead}>{t("auth.invJoinLead")}</p>
       <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
         <TextField
-          label="Your name (optional)"
+          label={t("auth.invYourNameOptional")}
           autoComplete="name"
           error={err.display_name?.message}
           {...register("display_name")}
         />
         <TextField
-          label="Password"
+          label={t("auth.passwordLabel")}
           type="password"
           autoComplete="new-password"
           error={err.password?.message}
           {...register("password")}
         />
         <TextField
-          label="Repeat password"
+          label={t("auth.invRepeatPassword")}
           type="password"
           autoComplete="new-password"
           error={err.confirm?.message}
           {...register("confirm")}
         />
-        <p className={styles.hint}>At least {PASSWORD_MIN} characters.</p>
+        <p className={styles.hint}>{t("auth.passwordHint")}</p>
         <FormError message={formError} />
         <Button type="submit" busy={accept.isPending}>
-          Accept invitation
+          {t("auth.invAcceptButton")}
         </Button>
       </form>
       <p className={styles.hint}>
-        Already have a CORE account? <Link to="/login">Sign in</Link> first, then open the link in
-        your e-mail again.
+        {t("auth.invAlreadyAccountPrefix")} <Link to="/login">{t("auth.signInLink")}</Link>{" "}
+        {t("auth.invAlreadyAccountSuffix")}
       </p>
     </Panel>
   );
@@ -165,6 +182,7 @@ function SignedInAccept({
   me: Me;
   onOutcome: (outcome: Outcome) => void;
 }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const accept = useAcceptInvitation();
   const logout = useLogout();
@@ -181,20 +199,20 @@ function SignedInAccept({
   };
 
   return (
-    <Panel title="Accept your invitation">
+    <Panel title={t("auth.invSignedInTitle")}>
       <p className={styles.lead}>
-        You are signed in as <strong>{me.user.display_name}</strong> ({me.user.email}). The
-        invitation must be for this address.
+        {t("auth.invSignedInAsPrefix")} <strong>{me.user.display_name}</strong> ({me.user.email}) —{" "}
+        {t("auth.invSignedInAddressNote")}
       </p>
       {accept.error && !outcomeOf(accept.error) ? (
         <FormError message={describeError(accept.error)} />
       ) : null}
       <div className={styles.actions}>
         <Button busy={accept.isPending} onClick={() => void submit()}>
-          Accept invitation
+          {t("auth.invAcceptButton")}
         </Button>
         <Button variant="secondary" busy={logout.isPending} onClick={() => logout.mutate()}>
-          Use another account
+          {t("auth.invUseAnotherAccount")}
         </Button>
       </div>
     </Panel>
@@ -202,11 +220,11 @@ function SignedInAccept({
 }
 
 function InvalidInvitation() {
+  const { t } = useI18n();
   return (
-    <Panel title="This invitation cannot be used">
+    <Panel title={t("auth.invInvalidTitle")}>
       <p className={styles.lead} role="alert">
-        The link is invalid, has expired, was revoked or has already been used. Ask an administrator
-        of the organisation to send you a new invitation.
+        {t("auth.invInvalidBody")}
       </p>
       <SignInLink />
     </Panel>
@@ -214,16 +232,16 @@ function InvalidInvitation() {
 }
 
 function RequiresSignIn({ signedIn }: { signedIn: boolean }) {
+  const { t } = useI18n();
   const logout = useLogout();
   return (
-    <Panel title="Sign in to accept">
+    <Panel title={t("auth.invNotSignedInTitle")}>
       <p className={styles.lead} role="alert">
-        This address already has a CORE account. Sign in as that account, then open the invitation
-        link in your e-mail again.
+        {t("auth.invNotSignedInBody")}
       </p>
       {signedIn ? (
         <Button busy={logout.isPending} onClick={() => logout.mutate()}>
-          Sign out to switch account
+          {t("auth.invSignOutSwitch")}
         </Button>
       ) : (
         <SignInLink />
@@ -235,6 +253,7 @@ function RequiresSignIn({ signedIn }: { signedIn: boolean }) {
 /** Public page behind the e-mailed invitation link. */
 export function AcceptInvitationPage() {
   useOutsideWorkspace();
+  const { t } = useI18n();
   const location = useLocation();
   const me = useMe();
   const token = invitationToken(location.hash, location.search);
@@ -248,8 +267,8 @@ export function AcceptInvitationPage() {
   }
   if (me.isPending) {
     return (
-      <Panel title="Accept your invitation">
-        <LoadingState label="Checking your session…" />
+      <Panel title={t("auth.invSignedInTitle")}>
+        <LoadingState label={t("auth.checkingSession")} />
       </Panel>
     );
   }

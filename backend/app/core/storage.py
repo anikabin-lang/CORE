@@ -24,6 +24,7 @@ import functools
 import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import anyio
@@ -262,6 +263,28 @@ class ObjectStorage:
             return StoredObject(size, digest.digest(), head, response.get("ContentType"))
 
         return await self._run(_measure)
+
+    async def download_to_file(self, key: str, dest: Path, max_bytes: int) -> tuple[int, bytes]:
+        """Stream an object in chunks to ``dest`` while computing its SHA-256."""
+
+        def _download() -> tuple[int, bytes]:
+            response = self.api.get_object(Bucket=self.bucket, Key=key)
+            body = response["Body"]
+            digest = hashlib.sha256()
+            size = 0
+            try:
+                with dest.open("wb") as out:
+                    for chunk in body.iter_chunks(_CHUNK):
+                        size += len(chunk)
+                        if size > max_bytes:
+                            return max_bytes + 1, b""
+                        digest.update(chunk)
+                        out.write(chunk)
+            finally:
+                body.close()
+            return size, digest.digest()
+
+        return await self._run(_download)
 
     async def get_bytes(self, key: str, max_bytes: int) -> bytes:
         def _get() -> bytes:

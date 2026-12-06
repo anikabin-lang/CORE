@@ -24,6 +24,7 @@ _DOCUMENTS = {"application/pdf": "pdf"}
 # Content types the rendition job processes (images, including photographed
 # documents). Everything else is stored as is: processing "not_applicable".
 RENDERABLE = frozenset({*_IMAGES, *_HEIC})
+VIDEO_TYPES = frozenset(_VIDEOS)
 
 
 @dataclass(frozen=True, slots=True)

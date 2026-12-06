@@ -177,6 +177,12 @@ class Settings(BaseSettings):
     media_thumbnail_max_px: int = Field(default=512, ge=32, le=4096)
     media_jpeg_quality: int = Field(default=85, ge=50, le=95)
     media_max_image_pixels: int = Field(default=100_000_000, ge=1_000_000)
+    # Video processing limits (UX-4).
+    media_video_max_duration_s: int = Field(default=300, ge=1, le=3600)
+    media_video_frame_interval_s: float = Field(default=2.0, gt=0, le=60)
+    media_video_max_frames: int = Field(default=24, ge=1, le=120)
+    ffmpeg_bin: str = "ffmpeg"
+    ffprobe_bin: str = "ffprobe"
 
     # Inference (D-027, D-046). "mock" (labelled, the default) or "http": the
     # inference service at INFERENCE_URL, which fetches media through URLs

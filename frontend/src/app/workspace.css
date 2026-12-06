@@ -343,8 +343,9 @@
   --shadow-2: var(--cb-shadow-pop);
   --radius: 14px;
   --font-sans:
-    "CORE Sans", "Urbanist", "Avenir Next", "Avenir", "Segoe UI", "Helvetica Neue", ui-sans-serif,
-    system-ui, -apple-system, sans-serif;
+    "CORE Sans", "Urbanist", "Noto Sans Devanagari", "Kohinoor Devanagari", "Devanagari Sangam MN",
+    "Nirmala UI", "Avenir Next", "Avenir", "Segoe UI", "Helvetica Neue", ui-sans-serif, system-ui,
+    -apple-system, sans-serif;
   /* Corbel has one family: labels, figures and headings are all the sans */
   --font-display: var(--font-sans);
   --font-mono: var(--font-sans);
@@ -362,6 +363,13 @@
   font-size: clamp(1.75rem, 2.4vw, 2.375rem);
   line-height: 1.04;
   letter-spacing: -0.025em;
+}
+:root[data-ws][lang="hi"] h1 {
+  line-height: 1.28;
+  letter-spacing: 0;
+}
+:root[lang="hi"] {
+  line-height: 1.55;
 }
 :root[data-ws] h2 {
   font-size: 0.94rem;

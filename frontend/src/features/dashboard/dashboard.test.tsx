@@ -63,10 +63,32 @@ const panel = (name: string) => screen.findByRole("region", { name });
 afterEach(() => server.events.removeAllListeners());
 
 describe("dashboard", () => {
-  it("names the organisation and the user's role", async () => {
+  it("names the organisation, the user's role, and the primary inspection workflows", async () => {
     boot("reviewer");
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha" })).toBeInTheDocument();
     expect(screen.getByText("Reviewer")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "What would you like to inspect today?" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Start Before-demolition inspection/ }),
+    ).toHaveAttribute("href", `${A}/start?type=before_demolition`);
+    expect(screen.getByRole("link", { name: /Start After-demolition inspection/ })).toHaveAttribute(
+      "href",
+      `${A}/start?type=after_demolition`,
+    );
+  });
+
+  it("shows a three-step onboarding guide only when the organisation has no records yet", async () => {
+    boot("org_admin");
+    expect(
+      await screen.findByRole("heading", { name: "Getting started in three steps" }),
+    ).toBeVisible();
+    expect(screen.getByText("No open inspections are awaiting review.")).toBeVisible();
+    expect(screen.getByText("No active projects yet. Create one above to begin.")).toBeVisible();
+    expect(screen.getByText("No inspections have been created yet.")).toBeVisible();
+    expect(screen.getByText("No reviewed loads are waiting for a decision.")).toBeVisible();
+    expect(screen.getByText("No AI analyses yet")).toBeVisible();
   });
 
   it("lists only records in the state each panel asks for, from the real endpoints", async () => {
@@ -94,46 +116,41 @@ describe("dashboard", () => {
     );
     expect(within(decision).queryByText("L-INSPECTING")).not.toBeInTheDocument();
 
-    const inspecting = await panel("Loads under inspection");
-    expect(await within(inspecting).findByRole("link", { name: "L-INSPECTING" })).toBeVisible();
-
-    const open = await panel("Open inspections");
+    const open = await panel("Inspections awaiting review");
     expect(await within(open).findByText(/Bay 3/)).toBeInTheDocument();
     expect(within(open).queryByText(/Bay 9/)).not.toBeInTheDocument();
 
-    const projects = await panel("Active projects");
+    const recent = await panel("Recent inspections");
+    expect(await within(recent).findByText(/Bay 3/)).toBeInTheDocument();
+    expect(await within(recent).findByText(/Bay 9/)).toBeInTheDocument();
+
+    const projects = await panel("Continue recent projects");
     expect(await within(projects).findByRole("link", { name: "Block A" })).toBeInTheDocument();
 
+    expect(
+      screen.queryByRole("heading", { name: "Getting started in three steps" }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("L-ACCEPTED")).not.toBeInTheDocument();
-    // a short list says it is complete; it never claims a total of everything
     expect(within(decision).getByText("Showing all 1")).toBeInTheDocument();
     expect(ops.calls).toContain(`GET /api/v1/orgs/${ORG_A}/loads`);
   });
 
-  it("asks for the first page only, filtered, and says when there are more", async () => {
+  it("asks for the first page only, filtered, and loads analytics charts immediately", async () => {
     const urls: string[] = [];
     server.events.on("request:start", ({ request }) => urls.push(request.url));
     boot("viewer", (o) => {
       for (let i = 0; i < 7; i++) inspection(o, "open", `Zone ${i}`);
     });
-    const open = await panel("Open inspections");
+    const open = await panel("Inspections awaiting review");
     await within(open).findByText("Showing the 5 most recent");
     expect(within(open).getAllByRole("listitem")).toHaveLength(5);
     expect(urls.some((u) => u.includes("/inspections?") && u.includes("status=open"))).toBe(true);
     expect(urls.some((u) => u.includes("/loads?") && u.includes("status=reviewed"))).toBe(true);
-    // one page per figure, at most 200 rows: counts are never walked to a total
+    expect(urls.some((u) => u.includes("origin_kind="))).toBe(true);
+    expect(urls.some((u) => u.includes("status=accepted"))).toBe(true);
     expect(
-      urls.filter((u) => u.includes("/inspections?")).every((u) => u.includes("limit=200")),
-    ).toBe(true);
-  });
-
-  it("shows an empty state in every panel when there is nothing to do", async () => {
-    boot("org_admin");
-    expect(await screen.findByText("No reviewed loads are waiting for a decision.")).toBeVisible();
-    expect(await screen.findByText("No inspections are open.")).toBeVisible();
-    expect(await screen.findByText("No loads are being inspected.")).toBeVisible();
-    expect(await screen.findByText("No projects are active.")).toBeVisible();
-    expect(await screen.findByText("No model runs yet")).toBeVisible();
+      screen.queryByRole("button", { name: /facility overview & charts/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps a failing panel's error inside that panel", async () => {
@@ -150,7 +167,7 @@ describe("dashboard", () => {
     );
     const decision = await panel("Loads awaiting a decision");
     expect(await within(decision).findByRole("alert")).toHaveTextContent("Loads are unavailable.");
-    const open = await panel("Open inspections");
+    const open = await panel("Inspections awaiting review");
     expect(await within(open).findByText(/Bay 3/)).toBeInTheDocument();
     expect(within(open).queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -161,7 +178,7 @@ describe("dashboard", () => {
     const ops = new OpsBackend(backend);
     server.use(...ops.handlers());
     renderApp(backend, A);
-    const table = await screen.findByRole("table", { name: "Recent model runs" });
+    const table = await screen.findByRole("table", { name: "Recent AI analyses" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(within(rows[0]!).getByText("MOCK DATA")).toBeInTheDocument();
     expect(within(rows[1]!).queryByText("MOCK DATA")).not.toBeInTheDocument();
@@ -190,7 +207,7 @@ describe("dashboard figures", () => {
     expect(
       await within(open).findByText("200+", { selector: ".visually-hidden" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/stopped at the first 200/)).toBeInTheDocument();
+    expect(screen.getByText(/stops at 200/)).toBeInTheDocument();
   });
 
   it("shows the acceptance rate only from exact counts", async () => {
@@ -245,7 +262,7 @@ describe("the app shell's dashboard error test, with list handlers registered fi
     backend.failRuns = false;
     backend.runs = [modelRun("live")];
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("table", { name: "Recent model runs" })).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Recent AI analyses" })).toBeInTheDocument();
   });
 });
 
@@ -259,16 +276,18 @@ describe("quick actions", () => {
 
   it("offers only what the role may do", async () => {
     boot("operator");
-    await waitFor(async () => expect(await actions()).toEqual([`${A}/loads`, `${A}/inspections`]));
+    await waitFor(async () =>
+      expect(await actions()).toEqual([`${A}/inspections?status=open`, `${A}/loads`]),
+    );
   });
 
   it("offers everything to an organisation admin", async () => {
     boot("org_admin");
     expect(await actions()).toEqual([
-      `${A}/loads`,
-      `${A}/inspections`,
-      `${A}/sites`,
+      `${A}/inspections?status=open`,
       `${A}/projects`,
+      `${A}/loads`,
+      `${A}/sites`,
       `${A}/members`,
     ]);
   });

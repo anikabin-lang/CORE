@@ -1,3 +1,5 @@
+import { describeErrorFor } from "../i18n/I18nProvider";
+
 /** RFC 9457 problem document, as the backend sends it (application/problem+json). */
 export interface ProblemFieldError {
   field: string;
@@ -34,12 +36,7 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
-/** A message that is safe and useful to show a person. */
+/** A message that is safe and useful to show a person, localised to the active UI language. */
 export function describeError(error: unknown): string {
-  if (isApiError(error)) {
-    if (error.status === 403) return "You do not have permission to do that.";
-    return error.message;
-  }
-  if (error instanceof TypeError) return "The server could not be reached. Check your connection.";
-  return "Something went wrong.";
+  return describeErrorFor(error);
 }

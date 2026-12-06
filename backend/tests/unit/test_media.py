@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 import uuid
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,8 +13,16 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.modules.media.policy import MediaPolicy, original_key, rendition_prefix
+from app.modules.media.renditions import Options as RenditionOptions
 from app.modules.media.schemas import MediaComplete, UploadFile, UploadIntentCreate
 from app.modules.media.sniff import sniff
+from app.modules.media.video import (
+    VideoProcessingError,
+    VideoToolUnavailable,
+    compute_timestamps_ms,
+    extract_frames,
+    probe_video,
+)
 
 MIB = 1024 * 1024
 
@@ -117,3 +128,76 @@ def test_storage_is_configured_only_with_every_s3_setting() -> None:
     )
     assert full.storage_configured
     assert "s" not in repr(full.s3_secret_access_key)
+
+
+def test_video_timestamps_schedule() -> None:
+    assert compute_timestamps_ms(0) == []
+    assert compute_timestamps_ms(1200) == [0]
+    assert compute_timestamps_ms(4500) == [0, 2000, 4000]
+    # 5 minutes = 300s is capped at 24 evenly spaced frames
+    long_schedule = compute_timestamps_ms(300_000)
+    assert len(long_schedule) == 24
+    assert long_schedule[0] == 0
+    assert long_schedule[-1] < 300_000
+
+
+def _make_test_mp4(dest: Path, duration_s: float = 4.5) -> None:
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("ffmpeg not installed in test environment")
+    subprocess.run(  # noqa: S603
+        [
+            ffmpeg,
+            "-nostdin",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"testsrc=size=320x240:rate=10:duration={duration_s}",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:v",
+            "libx264",
+            "-y",
+            str(dest),
+        ],
+        check=True,
+    )
+
+
+def test_probe_and_extract_video_frames(tmp_path: Path) -> None:
+    clip = tmp_path / "clip.mp4"
+    _make_test_mp4(clip, duration_s=4.5)
+
+    probe = probe_video(clip, max_duration_s=300)
+    assert probe.width == 320
+    assert probe.height == 240
+    assert 4300 <= probe.duration_ms <= 4700
+
+    with pytest.raises(VideoProcessingError, match="video_too_long"):
+        probe_video(clip, max_duration_s=4)
+
+    bad = tmp_path / "corrupt.mp4"
+    bad.write_bytes(b"not a real video container")
+    with pytest.raises(VideoProcessingError, match="video_unreadable"):
+        probe_video(bad)
+
+    with pytest.raises(VideoToolUnavailable):
+        probe_video(clip, ffprobe_bin="nonexistent-ffprobe-binary-xyz")
+
+    opts = RenditionOptions(
+        preview_max_px=1280,
+        thumbnail_max_px=256,
+        jpeg_quality=85,
+        max_pixels=50_000_000,
+    )
+    frames = extract_frames(clip, probe, tmp_path / "work", options=opts)
+    assert [f.frame_index for f in frames] == [0, 1, 2]
+    assert [f.timestamp_ms for f in frames] == [0, 2000, 4000]
+    for frame in frames:
+        assert frame.rendered.preview.data[:3] == b"\xff\xd8\xff"
+        assert frame.rendered.thumbnail.data[:3] == b"\xff\xd8\xff"
+        assert frame.rendered.captured_at is None
+        assert frame.rendered.gps is None

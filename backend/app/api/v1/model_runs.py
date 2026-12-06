@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request, status
+from fastapi import APIRouter, Depends, Header, Request, Response, status
 
 from app.api.deps import Db, RequestId, get_settings, require
 from app.core.config import Settings
@@ -147,3 +147,20 @@ async def retry_model_run(
 @router.get("/predictions/{prediction_id}", summary="Get one prediction and its current review")
 async def get_prediction(prediction_id: uuid.UUID, ctx: CanRead, svc: Runs) -> PredictionOut:
     return await svc.prediction(ctx, prediction_id)
+
+
+@router.get(
+    "/predictions/{prediction_id}/mask",
+    summary="Download a prediction's segmentation mask PNG",
+    responses={200: {"content": {"image/png": {}}}},
+)
+async def get_prediction_mask(prediction_id: uuid.UUID, ctx: CanRead, svc: Runs) -> Response:
+    png = await svc.prediction_mask(ctx, prediction_id)
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={
+            "Cache-Control": "private, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

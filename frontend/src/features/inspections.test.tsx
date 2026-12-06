@@ -97,7 +97,7 @@ describe("inspection detail", () => {
       "href",
       `${A}/loads/${load.id}`,
     );
-    const gallery = await screen.findByRole("list", { name: "Photographs" });
+    const gallery = await screen.findByRole("list", { name: "Inspection photos and videos" });
     const row = (name: string) => within(gallery).getByText(name).closest("li") as HTMLElement;
     expect(within(row("pile.jpg")).getByText("Ready")).toBeInTheDocument();
     expect(within(row("queued.jpg")).getByText("Processing")).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe("inspection detail", () => {
     boot("viewer");
     await screen.findByRole("heading", { name: "Inspection" });
     expect(screen.queryByRole("button", { name: "Complete inspection" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add photos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add photos/ })).not.toBeInTheDocument();
   });
 
   it("completes an inspection, after which it is final and takes no media", async () => {
@@ -118,7 +118,7 @@ describe("inspection detail", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Complete inspection" }));
     expect(await screen.findByText("completed", { selector: "span" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Complete inspection" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add photos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add photos/ })).not.toBeInTheDocument();
     expect(screen.getByText("A completed inspection accepts no new media.")).toBeInTheDocument();
   });
 

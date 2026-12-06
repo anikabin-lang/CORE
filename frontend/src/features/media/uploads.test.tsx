@@ -13,6 +13,7 @@ import { OrgContext } from "../organizations/OrgContext";
 import { MediaSection } from "./MediaSection";
 import {
   createXhrTransport,
+  incrementalSha256Hex,
   xhrTransport,
   type PutRequest,
   type Target,
@@ -287,7 +288,7 @@ describe("upload", () => {
     await userEvent.upload(
       input,
       [
-        file("clip.mp4", 6, "video/mp4"),
+        file("archive.zip", 6, "application/zip"),
         file("note.pdf", 6, "application/pdf"),
         file("empty.jpg", 0),
       ],
@@ -295,10 +296,116 @@ describe("upload", () => {
     );
     const alert = await screen.findByRole("alert");
     expect(
-      within(alert).getByText(/clip.mp4: this file type cannot be attached here/),
+      within(alert).getByText(/archive.zip: this file type cannot be attached here/),
     ).toBeInTheDocument();
     expect(within(alert).getByText(/note.pdf/)).toBeInTheDocument(); // documents go on loads, not inspections
     expect(within(alert).getByText(/empty.jpg: the file is empty/)).toBeInTheDocument();
+    expect(intents(ops)).toHaveLength(0);
+  });
+
+  it("uploads an MP4 video through multipart/single flow and computes streaming SHA-256 across chunks", async () => {
+    // Streaming SHA-256 across chunk boundaries must match Node's native digest.
+    const big = bytesOf(500_000);
+    const streamDigest = await incrementalSha256Hex(new Blob([big]), undefined, 64 * 1024);
+    expect(streamDigest).toBe(sha(big));
+
+    const storage = fakeStorage();
+    const { ops } = boot(openInspection, storage.transport);
+    ops.completeResult = (m) => {
+      Object.assign(m, {
+        status: "uploaded",
+        verified_at: "2026-12-03T09:00:00Z",
+        processing_status: "queued",
+      });
+      setTimeout(
+        () =>
+          Object.assign(m, {
+            processing_status: "succeeded",
+            duration_ms: 4500,
+            frame_count: 3,
+          }),
+        30,
+      );
+      return m;
+    };
+
+    const clip = file("walkthrough.mp4", 10, "video/mp4");
+    await choose(clip);
+
+    expect(
+      await screen.findByText("Ready", { selector: "li *" }, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/3 extracted frames ready for AI analysis/)).toBeInTheDocument();
+    expect(media(ops)[0]).toMatchObject({ kind: "video", content_type: "video/mp4" });
+  });
+
+  it("exposes photo/video accept attributes and handles mixed JPEG + MOV multi-file uploads", async () => {
+    const storage = fakeStorage();
+    const { ops } = boot(openInspection, storage.transport);
+
+    const input = screen.getByLabelText<HTMLInputElement>("Choose files to upload");
+    expect(input).toHaveAttribute("multiple");
+    const acceptAttr = input.getAttribute("accept") ?? "";
+    for (const token of [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "video/mp4",
+      "video/quicktime",
+      ".mp4",
+      ".mov",
+    ]) {
+      expect(acceptAttr).toContain(token);
+    }
+    expect(screen.getByRole("button", { name: "Add photos or videos" })).toBeInTheDocument();
+    expect(screen.getByText(/JPEG, PNG, WebP, HEIC/)).toBeInTheDocument();
+    expect(screen.getByText(/MP4, MOV/)).toBeInTheDocument();
+
+    ops.completeResult = (m) => {
+      Object.assign(m, {
+        status: "uploaded",
+        verified_at: "2026-12-03T09:00:00Z",
+        processing_status: m["kind"] === "video" ? "queued" : "succeeded",
+      });
+      if (m["kind"] === "video") {
+        setTimeout(
+          () =>
+            Object.assign(m, {
+              processing_status: "succeeded",
+              duration_ms: 4000,
+              frame_count: 2,
+            }),
+          30,
+        );
+      }
+      return m;
+    };
+
+    await userEvent.upload(input, [
+      file("site.jpg", 6, "image/jpeg"),
+      new File([bytesOf(10)], "walk.MOV", { type: "" }),
+    ]);
+
+    expect(
+      await screen.findByText(/2 extracted frames ready for AI analysis/, {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(media(ops)).toHaveLength(2);
+    expect(media(ops).map((m) => m["content_type"])).toEqual(["image/jpeg", "video/quicktime"]);
+  });
+
+  it("rejects videos over 500 MB before creating upload intents", async () => {
+    const storage = fakeStorage();
+    const { ops } = boot(openInspection, storage.transport);
+    const huge = {
+      name: "huge.mov",
+      type: "video/quicktime",
+      size: 500 * 1024 * 1024 + 1,
+    } as unknown as File;
+    const input = screen.getByLabelText("Choose files to upload");
+    await userEvent.upload(input, huge, { applyAccept: false });
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText(/huge\.mov: larger than 500 MB/)).toBeInTheDocument();
     expect(intents(ops)).toHaveLength(0);
   });
 

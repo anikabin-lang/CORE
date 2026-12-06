@@ -2,10 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router";
 
 import { useOrg } from "../features/organizations/OrgContext";
+import { useI18n } from "../i18n/I18nProvider";
 
 /** Switching moves to the same section of another organisation and drops the old one's cache. */
 export function OrgSwitcher() {
   const { orgId, me } = useOrg();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const client = useQueryClient();
@@ -20,7 +22,7 @@ export function OrgSwitcher() {
 
   return (
     <label>
-      <span className="visually-hidden">Organisation</span>
+      <span className="visually-hidden">{t("nav.organisationSelect")}</span>
       <select
         value={orgId}
         onChange={(e) => change(e.target.value)}

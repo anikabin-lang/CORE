@@ -378,6 +378,147 @@ export class OpsBackend {
         const rec = this.addRecord(org(params), String(params["id"]), body);
         return HttpResponse.json(rec, { status: 201 });
       }),
+      // guided inspections (UX-2)
+      http.post(`${O}/guided-inspections`, async ({ request, params }) => {
+        const orgId = org(params);
+        const denied = this.gate(request, orgId, "inspection");
+        if (denied) return denied;
+        const body = (await request.json()) as {
+          workflow_type: "before_demolition" | "after_demolition";
+          project_id?: string | null;
+          project_name?: string | null;
+          location?: string | null;
+          building_name?: string | null;
+          load_reference?: string | null;
+          vehicle_registration?: string | null;
+          level?: string | null;
+          zone_or_room?: string | null;
+          weighbridge?: Record<string, unknown> | null;
+        };
+        if (!body.project_id) {
+          const deniedProj = this.gate(request, orgId, "project");
+          if (deniedProj) return deniedProj;
+        }
+        let project = body.project_id ? this.find(orgId, "projects", body.project_id) : undefined;
+        let siteId = project ? String(project["site_id"]) : "";
+        if (!project) {
+          const site = this.add(orgId, "sites", {
+            name: body.location ?? "Site",
+            kind:
+              body.workflow_type === "before_demolition" ? "demolition_site" : "recovery_facility",
+            address: body.location ?? null,
+            latitude: null,
+            longitude: null,
+            archived_at: null,
+          });
+          siteId = site.id;
+          project = this.add(orgId, "projects", {
+            site_id: siteId,
+            name: body.project_name ?? "Project",
+            reference: null,
+            status: "active",
+            start_date: null,
+            end_date: null,
+            description: null,
+          });
+        }
+        if (body.workflow_type === "before_demolition") {
+          const building = this.add(orgId, "buildings", {
+            project_id: project.id,
+            site_id: siteId,
+            name: body.building_name ?? project["name"],
+            address_or_reference: body.location ?? null,
+            use_type: null,
+            storeys: null,
+            year_built: null,
+            gross_floor_area_m2: null,
+            notes: null,
+            archived_at: null,
+          });
+          const survey = this.add(orgId, "surveys", {
+            building_id: building.id,
+            project_id: project.id,
+            site_id: siteId,
+            status: "in_progress",
+            surveyor_user_id: null,
+            surveyor_name: null,
+            started_on: null,
+            completed_on: null,
+            summary: null,
+          });
+          const inspection = this.add(orgId, "inspections", {
+            context: "pre_demolition",
+            survey_id: survey.id,
+            load_id: null,
+            level: body.level ?? null,
+            zone_or_room: body.zone_or_room ?? null,
+            location_note: null,
+            status: "open",
+            completed_at: null,
+            voided_at: null,
+            void_reason: null,
+            created_by: null,
+          });
+          return HttpResponse.json(
+            {
+              inspection_id: inspection.id,
+              workflow_type: body.workflow_type,
+              context: "pre_demolition",
+              site_id: siteId,
+              project_id: project.id,
+              building_id: building.id,
+              survey_id: survey.id,
+              load_id: null,
+              weighbridge_id: null,
+              inspection: this.inspectionOut(inspection),
+            },
+            { status: 201 },
+          );
+        }
+        const loadRec = this.add(orgId, "loads", {
+          site_id: siteId,
+          reference: body.load_reference ?? `LOAD-${this.seq}`,
+          received_at: now,
+          status: "inspecting",
+          notes: null,
+          origin: this.originOut({
+            kind: "own_project",
+            project_id: project.id,
+            site_address: body.location ?? null,
+            vehicle_registration: body.vehicle_registration ?? null,
+            declared_source_activity: "demolition",
+          }),
+        });
+        const wb = body.weighbridge ? this.addRecord(orgId, loadRec.id, body.weighbridge) : null;
+        const inspection = this.add(orgId, "inspections", {
+          context: "incoming_load",
+          survey_id: null,
+          load_id: loadRec.id,
+          level: body.level ?? null,
+          zone_or_room: body.zone_or_room ?? null,
+          location_note: null,
+          status: "open",
+          completed_at: null,
+          voided_at: null,
+          void_reason: null,
+          created_by: null,
+        });
+        return HttpResponse.json(
+          {
+            inspection_id: inspection.id,
+            workflow_type: body.workflow_type,
+            context: "incoming_load",
+            site_id: siteId,
+            project_id: project.id,
+            building_id: null,
+            survey_id: null,
+            load_id: loadRec.id,
+            weighbridge_id: wb?.id ?? null,
+            inspection: this.inspectionOut(inspection),
+          },
+          { status: 201 },
+        );
+      }),
       // inspections
       http.get(
         `${O}/inspections`,
@@ -503,7 +644,11 @@ export class OpsBackend {
               this.add(o, "media", {
                 inspection_id: body.inspection_id ?? null,
                 load_id: body.load_id ?? null,
-                kind: body.load_id ? "document" : "image",
+                kind: body.load_id
+                  ? "document"
+                  : f.content_type.startsWith("video/")
+                    ? "video"
+                    : "image",
                 original_filename: f.filename ?? null,
                 content_type: f.content_type,
                 byte_size: f.byte_size,
@@ -513,6 +658,11 @@ export class OpsBackend {
                 upload_expires_at: "2026-12-04T09:00:00Z",
                 verified_at: null,
                 processing_status: null,
+                duration_ms: null,
+                parent_media_id: null,
+                frame_index: null,
+                frame_timestamp_ms: null,
+                frame_count: null,
                 thumbnail_url: null,
                 preview_url: null,
                 download_url: null,

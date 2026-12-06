@@ -43,18 +43,20 @@ test("a photograph is segmented by the real model and shown", async ({ page, req
   const open = page.getByRole("button", { name: "Open debris-1.jpg" });
   await expect(open).toBeVisible({ timeout: 60_000 });
 
-  await page.getByRole("button", { name: "Start model run" }).click();
-  await expect(page.getByText("1 of 1 succeeded")).toBeVisible({ timeout: 120_000 });
-  await expect(page.getByText("Research baseline").first()).toBeVisible();
+  await page.getByRole("button", { name: "Start AI analysis" }).click();
+  // The workbench opens automatically once inference finishes; no hunting in technical tables.
+  await expect(page.getByText("Estimated visible-area percentage")).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(page.getByText("Live AI").first()).toBeVisible();
   await expect(page.getByText("MOCK DATA")).toHaveCount(0);
-
-  await open.click();
-  await expect(page.getByText("Estimated visible-area percentage")).toBeVisible();
   await expect(page.getByText("core-seg-e2-seed123-repro v1.0").first()).toBeVisible();
   const masks = page.locator("[data-label]");
   await expect(masks.first()).toBeAttached();
   await shot(page, "live-model-overlay", true);
-  await page.getByLabel("Show overlays on the photograph").uncheck();
+  await page.getByRole("button", { name: "Original" }).click();
   await expect(masks).toHaveCount(0);
+  await page.getByRole("button", { name: "AI Highlights" }).click();
+  await expect(masks.first()).toBeAttached();
   w.expectClean();
 });

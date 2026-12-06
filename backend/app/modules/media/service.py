@@ -53,7 +53,7 @@ from app.modules.jobs import service as jobs
 from app.modules.jobs.kinds import JobKind
 from app.modules.loads import repository as loads_repo
 from app.modules.media import repository as repo
-from app.modules.media.policy import RENDERABLE, MediaPolicy, original_key
+from app.modules.media.policy import RENDERABLE, VIDEO_TYPES, MediaPolicy, original_key
 from app.modules.media.schemas import (
     MediaComplete,
     MediaOut,
@@ -460,13 +460,22 @@ class MediaService:
             )
             return
         renderable = row["content_type"] in RENDERABLE
-        processing = "queued" if renderable else "not_applicable"
+        video_processable = row["kind"] == "video" and row["content_type"] in VIDEO_TYPES
+        processing = "queued" if (renderable or video_processable) else "not_applicable"
         await repo.mark_uploaded(s, ctx.org_id, media_id, verdict.sha256, processing)
         if renderable:
             await jobs.enqueue(
                 s,
                 ctx.org_id,
                 JobKind.MEDIA_RENDITION,
+                media_asset_id=media_id,
+                max_attempts=self.settings.job_max_attempts,
+            )
+        elif video_processable:
+            await jobs.enqueue(
+                s,
+                ctx.org_id,
+                JobKind.VIDEO_FRAMES,
                 media_asset_id=media_id,
                 max_attempts=self.settings.job_max_attempts,
             )

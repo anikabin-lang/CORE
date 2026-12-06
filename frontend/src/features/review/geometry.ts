@@ -1,3 +1,4 @@
+import { tStandalone } from "../../i18n/I18nProvider";
 import type { Prediction, Review } from "./queries";
 
 /**
@@ -13,22 +14,76 @@ export interface Box {
 }
 export type Polygon = [number, number][];
 
-/** What a person should understand about one shape: who produced it and who checked it. */
-export type OverlayState = "unreviewed" | "accepted" | "corrected" | "rejected" | "added";
+export interface ExtentBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
-export const STATE_TEXT: Record<OverlayState, string> = {
-  unreviewed: "AI prediction, not reviewed",
-  accepted: "AI prediction, accepted by a reviewer",
-  corrected: "AI prediction, corrected by a reviewer",
-  rejected: "AI prediction, rejected by a reviewer",
-  added: "Added by a reviewer, not by the model",
-};
+/** What a person should understand about one shape: who produced it and who checked it. */
+export type OverlayState =
+  "unreviewed" | "accepted" | "corrected" | "uncertain" | "rejected" | "added";
+
+export function stateText(state: OverlayState, t: typeof tStandalone = tStandalone): string {
+  switch (state) {
+    case "accepted":
+      return t("review.aiPredictionConfirmed").replace(/\.$/, "");
+    case "corrected":
+      return t("review.aiPredictionCorrected").replace(/\.$/, "");
+    case "uncertain":
+      return t("review.aiPredictionUncertain").replace(/\.$/, "");
+    case "rejected":
+      return t("review.aiPredictionRejected").replace(/\.$/, "");
+    case "added":
+      return t("review.addedByReviewerState");
+    default:
+      return t("review.aiPredictionUnreviewed").replace(/\.$/, "");
+  }
+}
+
+export function shortStatusLabel(state: OverlayState, t: typeof tStandalone = tStandalone): string {
+  switch (state) {
+    case "accepted":
+      return t("review.confirmedShort");
+    case "corrected":
+      return t("review.correctedShort");
+    case "uncertain":
+      return t("review.uncertainShort");
+    case "rejected":
+      return t("review.rejectedShort");
+    case "added":
+      return t("review.addedShort");
+    default:
+      return t("review.needsReview");
+  }
+}
 
 /** The server's label rule (``reviews/schemas.py``), checked before sending. */
 export const LABEL_PATTERN = /^[a-z][a-z0-9_.-]{0,99}$/;
 
 export const humanLabel = (code: string | null | undefined) =>
   code ? code.replaceAll("_", " ") : "—";
+
+/** Plain-language spatial description of a class mask's normalised extent (never an object box). */
+export function describeMaskExtent(
+  extent: ExtentBox | null | undefined,
+  t: typeof tStandalone = tStandalone,
+): string | null {
+  if (!extent || extent.w <= 0 || extent.h <= 0) return null;
+  const cx = extent.x + extent.w / 2;
+  const cy = extent.y + extent.h / 2;
+  const vKey = cy < 0.36 ? "top" : cy > 0.64 ? "bottom" : "middle";
+  const hKey = cx < 0.36 ? "left" : cx > 0.64 ? "right" : "centre";
+  const spanW = Math.round(extent.w * 100);
+  const spanH = Math.round(extent.h * 100);
+  if (spanW >= 65 && spanH >= 65) {
+    return t("review.extentBroad", { w: spanW, h: spanH });
+  }
+  const vertical = t(`review.positions.${vKey}`);
+  const horizontal = t(`review.positions.${hKey}`);
+  return t("review.extentCoverage", { vertical, horizontal, w: spanW, h: spanH });
+}
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
@@ -119,13 +174,13 @@ export function clampBox(b: Box): Box {
 }
 
 /** A box is valid for the API when it has an area and lies inside the image. */
-export function boxError(b: Box): string | null {
+export function boxError(b: Box, t: typeof tStandalone = tStandalone): string | null {
   const vals = [b.x, b.y, b.w, b.h];
   if (vals.some((v) => !Number.isFinite(v) || v < 0 || v > 1)) {
-    return "Each value must be between 0 and 1.";
+    return t("review.boxValueRangeErr");
   }
-  if (b.w <= 0 || b.h <= 0) return "The box needs a width and a height above 0.";
-  if (b.x + b.w > 1.000001 || b.y + b.h > 1.000001) return "The box must lie inside the image.";
+  if (b.w <= 0 || b.h <= 0) return t("review.boxSizePosErr");
+  if (b.x + b.w > 1.000001 || b.y + b.h > 1.000001) return t("review.boxInsideImgErr");
   return null;
 }
 
@@ -136,4 +191,5 @@ export const rectanglePolygon = (b: Box): Polygon => [
   [b.x, b.y + b.h],
 ];
 
-export const percent = (n: number) => `${Math.round(n * 1000) / 10}%`;
+export const percent = (n: number | null | undefined) =>
+  n === null || n === undefined ? "—" : `${Math.round(n * 1000) / 10}%`;

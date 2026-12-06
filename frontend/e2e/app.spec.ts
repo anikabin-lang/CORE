@@ -202,12 +202,20 @@ test.describe("workspace", () => {
         links.add(href.split("#")[0]!);
       }
     }
-    // the tabs lead to the same pages
-    for (const name of ["Sites", "Projects", "Incoming loads", "Inspections", "Inventory"]) {
-      await page
-        .getByRole("navigation", { name: /navigation/ })
-        .getByRole("link", { name })
-        .click();
+    // the primary tabs and More menu items lead to the same pages
+    const nav = page.getByRole("navigation", { name: /navigation/ });
+    for (const name of ["Projects", "Inspections"]) {
+      await nav.getByRole("link", { name }).click();
+      await expectPageReady(page);
+    }
+    for (const name of ["Incoming loads", "Sites", "Inventory"]) {
+      const more = nav.getByRole("button", { name: /More/ });
+      if (await more.isVisible()) {
+        await more.click();
+        await nav.getByRole("list", { name: "More pages" }).getByRole("link", { name }).click();
+      } else {
+        await nav.getByRole("link", { name }).click();
+      }
       await expectPageReady(page);
     }
     for (const href of links) {

@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { Badge } from "../../components/Badge";
+import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/TextField";
+import { useI18n } from "../../i18n/I18nProvider";
 import { can } from "../../lib/permissions";
-import { dateTime } from "../common/format";
 import {
   ActionError,
   Breadcrumbs,
@@ -28,6 +28,7 @@ import { useInspection, useSetInspectionStatus } from "./queries";
 /** Breadcrumbs back to the survey or the load the inspection belongs to. */
 function useSourceCrumbs(surveyId: string | null, loadId: string | null): Crumb[] {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const survey = useSurvey(orgId, surveyId ?? "");
   const project = useProject(orgId, survey.data?.project_id ?? "");
   const building = useBuilding(orgId, survey.data?.building_id ?? "");
@@ -35,48 +36,49 @@ function useSourceCrumbs(surveyId: string | null, loadId: string | null): Crumb[
   const base = `/orgs/${orgId}`;
   if (surveyId) {
     return [
-      { label: "Projects", to: `${base}/projects` },
+      { label: t("projects.title"), to: `${base}/projects` },
       {
-        label: project.data?.name ?? "Project",
+        label: project.data?.name ?? t("projects.projectCol"),
         ...(survey.data ? { to: `${base}/projects/${survey.data.project_id}` } : {}),
       },
       {
-        label: building.data?.name ?? "Building",
+        label: building.data?.name ?? t("projects.buildingCol"),
         ...(survey.data ? { to: `${base}/buildings/${survey.data.building_id}` } : {}),
       },
-      { label: "Survey", to: `${base}/surveys/${surveyId}` },
+      { label: t("inspections.surveyLink"), to: `${base}/surveys/${surveyId}` },
     ];
   }
   return [
-    { label: "Incoming loads", to: `${base}/loads` },
-    { label: load.data?.reference ?? "Load", to: `${base}/loads/${loadId ?? ""}` },
+    { label: t("loads.title"), to: `${base}/loads` },
+    {
+      label: load.data?.reference ?? t("inspections.loadFallback"),
+      to: `${base}/loads/${loadId ?? ""}`,
+    },
   ];
 }
 
 function Lifecycle({ inspectionId }: { inspectionId: string }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const set = useSetInspectionStatus(orgId, inspectionId);
   const [voiding, setVoiding] = useState(false);
   const [reason, setReason] = useState("");
   return (
-    <Section
-      title="Status"
-      note="A completed or void inspection is final and accepts no new media."
-    >
+    <Section title={t("inspections.lifecycleTitle")} note={t("inspections.lifecycleNote")}>
       <div className={styles.row}>
         <Button busy={set.isPending} onClick={() => set.mutate({ status: "completed" })}>
-          Complete inspection
+          {t("inspections.completeButton")}
         </Button>
         {!voiding ? (
           <Button variant="danger" onClick={() => setVoiding(true)}>
-            Void inspection
+            {t("inspections.voidButton")}
           </Button>
         ) : null}
       </div>
       {voiding ? (
         <form
           className={styles.card}
-          aria-label="Void inspection"
+          aria-label={t("inspections.voidFormLabel")}
           onSubmit={(e) => {
             e.preventDefault();
             set.mutate({
@@ -86,17 +88,17 @@ function Lifecycle({ inspectionId }: { inspectionId: string }) {
           }}
         >
           <TextField
-            label="Reason (optional)"
+            label={t("inspections.reasonOptionalLabel")}
             value={reason}
             maxLength={1000}
             onChange={(e) => setReason(e.target.value)}
           />
           <div className={styles.row}>
             <Button type="submit" variant="danger" busy={set.isPending}>
-              Confirm void
+              {t("inspections.voidConfirmButton")}
             </Button>
             <Button variant="secondary" onClick={() => setVoiding(false)}>
-              Keep open
+              {t("common.keepOpen")}
             </Button>
           </div>
         </form>
@@ -108,6 +110,7 @@ function Lifecycle({ inspectionId }: { inspectionId: string }) {
 
 export function InspectionDetailPage() {
   const { orgId, membership } = useOrg();
+  const { t, localizeStatus, formatDateTime } = useI18n();
   const { inspectionId = "" } = useParams();
   const inspection = useInspection(orgId, inspectionId);
   const crumbs = useSourceCrumbs(
@@ -125,42 +128,55 @@ export function InspectionDetailPage() {
             items={[
               ...(i.survey_id || i.load_id
                 ? crumbs
-                : [{ label: "Inspections", to: `/orgs/${orgId}/inspections` }]),
-              { label: "Inspection" },
+                : [{ label: t("inspections.title"), to: `/orgs/${orgId}/inspections` }]),
+              { label: t("inspections.singleTitle") },
             ]}
           />
-          <PageHeader title="Inspection" badges={<Badge>{i.status}</Badge>} />
+          <PageHeader
+            title={t("inspections.singleTitle")}
+            badges={<StatusBadge status={i.status} />}
+          />
           <Facts
             rows={[
-              ["Workflow", i.context === "pre_demolition" ? "Pre-demolition" : "Incoming load"],
               [
-                "Source",
+                t("inspections.workflowLabel"),
+                i.context === "pre_demolition"
+                  ? t("inspections.workflowBefore")
+                  : t("inspections.workflowAfter"),
+              ],
+              [
+                t("inspections.sourceLabel"),
                 i.survey_id ? (
                   <Link key="s" to={`/orgs/${orgId}/surveys/${i.survey_id}`}>
-                    Survey
+                    {t("inspections.surveyLink")}
                   </Link>
                 ) : (
                   <Link key="l" to={`/orgs/${orgId}/loads/${i.load_id ?? ""}`}>
-                    Incoming load
+                    {t("inspections.loadLink")}
                   </Link>
                 ),
               ],
-              ["Level", i.level],
-              ["Zone or room", i.zone_or_room],
-              ["Location note", i.location_note],
-              ["Created", dateTime(i.created_at)],
-              ["Completed", i.completed_at ? dateTime(i.completed_at) : null],
-              ["Voided", i.voided_at ? dateTime(i.voided_at) : null],
-              ["Void reason", i.void_reason],
+              [t("inspections.levelLabel"), i.level],
+              [t("inspections.zoneLabel"), i.zone_or_room],
+              [t("inspections.locationNoteLabel"), i.location_note],
+              [t("inspections.createdLabel"), formatDateTime(i.created_at)],
+              [
+                t("inspections.completedLabel"),
+                i.completed_at ? formatDateTime(i.completed_at) : null,
+              ],
+              [t("inspections.voidedLabel"), i.voided_at ? formatDateTime(i.voided_at) : null],
+              [t("inspections.voidReasonLabel"), i.void_reason],
             ]}
           />
           {canWrite && i.status === "open" ? <Lifecycle inspectionId={i.id} /> : null}
           <MediaSection
-            title="Photographs"
+            title={t("media.sectionTitle")}
             target={{ inspectionId: i.id }}
             canUpload={canWrite}
             closedReason={
-              i.status === "open" ? null : `A ${i.status} inspection accepts no new media.`
+              i.status === "open"
+                ? null
+                : t("inspections.closedMediaReason", { status: localizeStatus(i.status) })
             }
             onOpen={(m) => setOpenMediaId(m.id)}
             selectedId={openMediaId}

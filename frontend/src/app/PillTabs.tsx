@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown } from "lucide-react";
 
+import { useI18n } from "../i18n/I18nProvider";
+
 import styles from "./PillTabs.module.css";
 
 export interface Tab {
@@ -13,8 +15,8 @@ export interface Tab {
   state: "page" | "related" | null;
 }
 
-/** Tabs from index FOLD onward move into a More menu on mid-width screens (CSS decides when). */
-const FOLD = 5;
+/** Primary tabs stay visible; secondary records move into More on desktop screens (CSS decides when). */
+const FOLD = 3;
 
 /**
  * Corbel's ink tabs: one dark pill sits behind the current tab and, on a move, its two edges
@@ -23,6 +25,7 @@ const FOLD = 5;
  * turns light exactly where the pill's edge passes it.
  */
 export function PillTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
+  const { t } = useI18n();
   const track = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -119,7 +122,7 @@ export function PillTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
       {extra.length > 0 ? (
         copy ? (
           <span className={`${styles.tab} ${styles.moreTab}`}>
-            More <ChevronDown size={14} strokeWidth={2.4} aria-hidden="true" />
+            {t("common.more")} <ChevronDown size={14} strokeWidth={2.4} aria-hidden="true" />
           </span>
         ) : (
           <span className={styles.moreWrap}>
@@ -131,9 +134,11 @@ export function PillTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
               aria-haspopup="true"
               onClick={() => setMore((o) => !o)}
             >
-              More
+              {t("common.more")}
               {folded ? (
-                <span className="visually-hidden">, showing {tabs[current]!.label}</span>
+                <span className="visually-hidden">
+                  {t("nav.showingTab", { tab: tabs[current]!.label })}
+                </span>
               ) : null}
               <ChevronDown
                 size={14}
@@ -143,7 +148,7 @@ export function PillTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
               />
             </button>
             {more ? (
-              <ul className={styles.menu} aria-label="More pages">
+              <ul className={styles.menu} aria-label={t("nav.morePagesAria")}>
                 {extra.map((t) => (
                   <li key={t.id}>
                     <Link

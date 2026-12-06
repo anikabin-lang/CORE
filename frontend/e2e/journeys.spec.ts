@@ -25,9 +25,10 @@ async function photographAndRun(page: Page) {
       timeout: 60_000,
     });
   }
-  await page.getByRole("button", { name: "Start model run" }).click();
-  await expect(page.getByText(/^succeeded$/i).first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("3 of 3 succeeded")).toBeVisible();
+  await page.getByRole("button", { name: "Start AI analysis" }).click();
+  await expect(page.getByRole("region", { name: "Photograph viewer" })).toBeVisible({
+    timeout: 60_000,
+  });
   // Simulated output is always marked.
   await expect(page.getByText("MOCK DATA").first()).toBeVisible();
   await shot(page, `journey-model-run-${new URL(page.url()).pathname.split("/").pop()}`, true);
@@ -38,17 +39,17 @@ async function acceptAPrediction(page: Page) {
   const thumbs = page.locator("button:has(img)");
   for (let i = 0; i < (await thumbs.count()); i++) {
     await thumbs.nth(i).click();
-    const accept = page.getByRole("button", { name: /^Accept/ });
+    const confirmBtn = page.getByRole("button", { name: /^Confirm$/ });
     // isVisible() does not wait: wait for the predictions to load, or move on
-    const found = await accept
+    const found = await confirmBtn
       .first()
       .waitFor({ state: "visible", timeout: 5_000 })
       .then(() => true)
       .catch(() => false);
     if (found) {
-      await accept.first().click();
+      await confirmBtn.first().click();
       await expect(
-        page.locator("text=/accepted by a reviewer/i >> visible=true").first(),
+        page.locator("text=/confirmed by a reviewer/i >> visible=true").first(),
       ).toBeVisible();
       return;
     }

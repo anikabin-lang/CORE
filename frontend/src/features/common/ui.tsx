@@ -7,6 +7,7 @@ import { describeError, isApiError } from "../../api/problem";
 import { Button } from "../../components/Button";
 import { DataTable, type Column } from "../../components/DataTable";
 import { EmptyState, ErrorState, LoadingState } from "../../components/States";
+import { useI18n } from "../../i18n/I18nProvider";
 
 import styles from "./common.module.css";
 
@@ -16,8 +17,9 @@ export interface Crumb {
 }
 
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
+  const { t } = useI18n();
   return (
-    <nav aria-label="Breadcrumb" className={styles.crumbs}>
+    <nav aria-label={t("common.breadcrumb")} className={styles.crumbs}>
       <ol>
         {items.map((item, i) => (
           <li key={`${i}-${item.label}`}>
@@ -166,6 +168,7 @@ export function FormCard({
   busy: boolean;
   onCancel?: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <form className={styles.card} onSubmit={onSubmit} aria-label={title} noValidate>
       <h2>{title}</h2>
@@ -176,7 +179,7 @@ export function FormCard({
         </Button>
         {onCancel ? (
           <Button variant="secondary" onClick={onCancel}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         ) : null}
       </div>
@@ -203,6 +206,7 @@ export function PagedTable<T>({
   rowKey: (row: T) => string;
   empty: { title: string; text?: string };
 }) {
+  const { t } = useI18n();
   if (query.isPending) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const rows = query.data.pages.flatMap((p) => p.items);
@@ -217,7 +221,7 @@ export function PagedTable<T>({
             busy={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}
           >
-            Load more
+            {t("common.loadMore")}
           </Button>
         </div>
       ) : null}

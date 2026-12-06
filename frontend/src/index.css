@@ -74,9 +74,11 @@
 
   /* type */
   --font-sans:
-    "Inter var", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
-  --font-display: "CORE Display", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    "Inter var", "Inter", "Noto Sans Devanagari", "Kohinoor Devanagari", "Devanagari Sangam MN",
+    "Nirmala UI", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display:
+    "CORE Display", "Noto Sans Devanagari", "Kohinoor Devanagari", "Devanagari Sangam MN",
+    "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-mono: "CORE Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --text-xs: 0.72rem;
   --text-sm: 0.84rem;

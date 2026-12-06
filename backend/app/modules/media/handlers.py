@@ -31,7 +31,10 @@ therefore never changes an asset.
 from __future__ import annotations
 
 import hashlib
+import tempfile
 import uuid
+from pathlib import Path
+from typing import Any
 
 import anyio
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,7 +49,7 @@ from app.modules.jobs import service as jobs
 from app.modules.jobs.errors import RetryableJobError
 from app.modules.jobs.service import Apply, Claim, Fence
 from app.modules.media import repository as repo
-from app.modules.media.policy import RENDERABLE, rendition_prefix
+from app.modules.media.policy import RENDERABLE, VIDEO_TYPES, original_key, rendition_prefix
 from app.modules.media.renditions import (
     RENDITION_VERSION,
     Options,
@@ -55,6 +58,12 @@ from app.modules.media.renditions import (
     render,
 )
 from app.modules.media.service import remove_upload_objects
+from app.modules.media.video import (
+    VideoProcessingError,
+    VideoToolUnavailable,
+    extract_frames,
+    probe_video,
+)
 
 log = get_logger("app.media")
 
@@ -194,6 +203,173 @@ class RenditionHandler:
         media_id = _asset(c)
         if code is not None:
             log.warning("media.rendition_failed", media_id=str(media_id), error_code=code)
+
+        async def apply(s: AsyncSession) -> None:
+            if await repo.record_processing(s, c.org_id, media_id, status, code):
+                await record_audit(
+                    s,
+                    c.ctx,
+                    action="media.processed",
+                    entity_type="media_asset",
+                    entity_id=media_id,
+                    changes={"processing_status": status, "error_code": code},
+                    request_id=None,
+                )
+
+        return apply
+
+
+class VideoFramesHandler:
+    """Extract representative frames from uploaded videos via FFmpeg/FFprobe (UX-4)."""
+
+    def __init__(self, db: Database, storage: ObjectStorage, settings: Settings) -> None:
+        self.db = db
+        self.storage = storage
+        self.settings = settings
+        self.options = Options.from_settings(settings)
+
+    async def run(self, c: Claim) -> Apply | None:
+        media_id = _asset(c)
+        async with tenant_session(self.db, c.ctx) as s:
+            row = await repo.state(s, c.org_id, media_id)
+        if row is None or row["status"] != "uploaded" or row["processing_status"] != "queued":
+            return None
+        if row["kind"] != "video" or row["content_type"] not in VIDEO_TYPES:
+            return self._outcome(c, "not_applicable", None)
+        if row["inspection_id"] is None:
+            return self._outcome(c, "failed", "video_missing_inspection")
+
+        ext = "mov" if row["content_type"] == "video/quicktime" else "mp4"
+        with tempfile.TemporaryDirectory(prefix="core-video-") as tmp:
+            tmp_dir = Path(tmp)
+            src_path = tmp_dir / f"source.{ext}"
+            try:
+                size, digest = await self.storage.download_to_file(
+                    row["storage_key"], src_path, row["byte_size"]
+                )
+            except ObjectMissing:
+                return self._outcome(c, "failed", "original_missing")
+            except StorageError as exc:
+                raise _storage_error(exc) from None
+
+            if size != row["byte_size"] or digest != bytes(row["sha256"]):
+                return self._outcome(c, "failed", "original_integrity_mismatch")
+
+            try:
+                probe = await anyio.to_thread.run_sync(
+                    lambda: probe_video(
+                        src_path,
+                        ffprobe_bin=self.settings.ffprobe_bin,
+                        max_duration_s=self.settings.media_video_max_duration_s,
+                    )
+                )
+                extracted = await anyio.to_thread.run_sync(
+                    lambda: extract_frames(
+                        src_path,
+                        probe,
+                        tmp_dir,
+                        ffmpeg_bin=self.settings.ffmpeg_bin,
+                        interval_s=self.settings.media_video_frame_interval_s,
+                        max_frames=self.settings.media_video_max_frames,
+                        options=self.options,
+                    )
+                )
+            except VideoToolUnavailable as exc:
+                raise RetryableJobError("video_tools_unavailable", str(exc)[:100] or None) from None
+            except VideoProcessingError as failure:
+                return self._outcome(c, "failed", failure.code)
+
+        # Store parent video poster thumbnail (from frame 0) and child frame assets outside DB tx.
+        first_thumb = extracted[0].rendered.thumbnail
+        parent_thumb_key = rendition_prefix(c.org_id, media_id, c.execution_id) + "thumbnail.jpg"
+        try:
+            await self.storage.put_bytes(parent_thumb_key, first_thumb.data, "image/jpeg")
+        except StorageError as exc:
+            raise _storage_error(exc) from None
+
+        stem = Path(row["original_filename"] or "video").stem[:180] or "video"
+        frame_records: list[dict[str, Any]] = []
+        for frame in extracted:
+            frame_id = uuid.uuid7()
+            orig_key = original_key(c.org_id, frame_id, "jpg")
+            prefix = rendition_prefix(c.org_id, frame_id, c.execution_id)
+            preview_key = prefix + "preview.jpg"
+            thumb_key = prefix + "thumbnail.jpg"
+            preview = frame.rendered.preview
+            thumb = frame.rendered.thumbnail
+            try:
+                await self.storage.put_bytes(orig_key, preview.data, "image/jpeg")
+                await self.storage.put_bytes(preview_key, preview.data, "image/jpeg")
+                await self.storage.put_bytes(thumb_key, thumb.data, "image/jpeg")
+            except StorageError as exc:
+                raise _storage_error(exc) from None
+            total_s = frame.timestamp_ms // 1000
+            mins, secs = divmod(total_s, 60)
+            frame_name = f"{stem}_f{frame.frame_index + 1:02d}_{mins:02d}m{secs:02d}s.jpg"[:255]
+            frame_records.append(
+                {
+                    "id": frame_id,
+                    "inspection_id": row["inspection_id"],
+                    "storage_key": orig_key,
+                    "original_filename": frame_name,
+                    "byte_size": len(preview.data),
+                    "sha256": preview.sha256,
+                    "width": frame.rendered.width,
+                    "height": frame.rendered.height,
+                    "rendition_key": preview_key,
+                    "rendition_sha256": preview.sha256,
+                    "rendition_width": preview.width,
+                    "rendition_height": preview.height,
+                    "rendition_version": RENDITION_VERSION,
+                    "thumbnail_key": thumb_key,
+                    "thumbnail_sha256": thumb.sha256,
+                    "thumbnail_width": thumb.width,
+                    "thumbnail_height": thumb.height,
+                    "frame_index": frame.frame_index,
+                    "frame_timestamp_ms": frame.timestamp_ms,
+                    "uploaded_by": row["uploaded_by"],
+                }
+            )
+
+        parent_values = {
+            "width": probe.width,
+            "height": probe.height,
+            "duration_ms": probe.duration_ms,
+            "thumbnail_key": parent_thumb_key,
+            "thumbnail_sha256": first_thumb.sha256,
+            "thumbnail_width": first_thumb.width,
+            "thumbnail_height": first_thumb.height,
+        }
+
+        async def apply(s: AsyncSession) -> None:
+            if await repo.record_video_frames(s, c.org_id, media_id, parent_values, frame_records):
+                await record_audit(
+                    s,
+                    c.ctx,
+                    action="media.video_frames_extracted",
+                    entity_type="media_asset",
+                    entity_id=media_id,
+                    changes={
+                        "processing_status": "succeeded",
+                        "execution_id": str(c.execution_id),
+                        "duration_ms": probe.duration_ms,
+                        "frame_count": len(frame_records),
+                    },
+                    request_id=None,
+                )
+                log.info(
+                    "media.video_frames_succeeded",
+                    media_id=str(media_id),
+                    duration_ms=probe.duration_ms,
+                    frames=len(frame_records),
+                )
+
+        return apply
+
+    def _outcome(self, c: Claim, status: str, code: str | None) -> Apply:
+        media_id = _asset(c)
+        if code is not None:
+            log.warning("media.video_frames_failed", media_id=str(media_id), error_code=code)
 
         async def apply(s: AsyncSession) -> None:
             if await repo.record_processing(s, c.org_id, media_id, status, code):

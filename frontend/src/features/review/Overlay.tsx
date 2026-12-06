@@ -1,212 +1,473 @@
 import type { CSSProperties } from "react";
 
+import { useI18n } from "../../i18n/I18nProvider";
+import { useOrg } from "../organizations/OrgContext";
+
 import {
-  STATE_TEXT,
   addedShape,
   currentLabel,
   humanLabel,
   shapesOf,
+  shortStatusLabel,
+  stateOf,
   type Box,
+  type ExtentBox,
   type OverlayState,
   type Polygon,
 } from "./geometry";
+import { maskSourceUrl, type DecodedMask } from "./maskCache";
 import type { Prediction, Review } from "./queries";
 import styles from "./review.module.css";
-import { classOf } from "./taxonomy";
+import { classOf, type MaterialClass } from "./taxonomy";
 
-/** A numbered marker per shape, shared by the overlay and the prediction list. */
-export interface Marked<T> {
+export interface Marked {
   mark: string;
-  item: T;
+  item: Prediction;
 }
 
-const points = (polygon: Polygon) => polygon.map(([x, y]) => `${x},${y}`).join(" ");
+const ALL_STATES: OverlayState[] = [
+  "unreviewed",
+  "accepted",
+  "corrected",
+  "uncertain",
+  "rejected",
+  "added",
+];
+
+function anchor(box: Box | null, polygons: Polygon[] | null): [number, number] | null {
+  if (box) return [box.x, box.y];
+  const pt = polygons?.[0]?.[0];
+  return pt ?? null;
+}
 
 function Shape({
-  state,
   box,
   polygons,
-  variant = "current",
-  title,
+  variant,
+  faint,
+  label,
 }: {
-  state: OverlayState;
   box: Box | null;
   polygons: Polygon[] | null;
-  variant?: "current" | "original";
-  title: string;
+  variant: OverlayState;
+  faint?: boolean;
+  label: string;
 }) {
-  const cls = `${styles.shape} ${styles[`shape_${state}`]} ${variant === "original" ? styles.shapeOriginal : ""}`;
+  if (!box && !polygons) return null;
+  const className = `${styles.shape} ${styles[`shape_${variant}`]} ${faint ? styles.faint : ""}`;
   return (
-    <g className={cls} data-state={state} data-variant={variant}>
-      <title>{title}</title>
-      {polygons
-        ? polygons.map((p, i) => (
-            <g key={i}>
-              <polygon className={styles.halo} points={points(p)} />
-              <polygon className={styles.stroke} points={points(p)} />
-            </g>
-          ))
-        : box && (
-            <>
-              <rect className={styles.halo} x={box.x} y={box.y} width={box.w} height={box.h} />
-              <rect className={styles.stroke} x={box.x} y={box.y} width={box.w} height={box.h} />
-            </>
-          )}
+    <g
+      className={className}
+      data-state={variant}
+      data-variant={faint ? "original" : "current"}
+      aria-label={faint ? undefined : label}
+      aria-hidden={faint || undefined}
+    >
+      {polygons?.map((pts, i) => {
+        const points = pts.map(([x, y]) => `${x * 100},${y * 100}`).join(" ");
+        return (
+          <g key={i}>
+            <polygon points={points} className={styles.halo} />
+            <polygon points={points} className={styles.stroke} />
+          </g>
+        );
+      })}
+      {!polygons && box ? (
+        <g>
+          <rect
+            x={box.x * 100}
+            y={box.y * 100}
+            width={box.w * 100}
+            height={box.h * 100}
+            className={styles.halo}
+          />
+          <rect
+            x={box.x * 100}
+            y={box.y * 100}
+            width={box.w * 100}
+            height={box.h * 100}
+            className={styles.stroke}
+          />
+        </g>
+      ) : null}
     </g>
   );
 }
 
-/** Where a shape's number sits: its top-left corner. */
-function anchor(box: Box | null, polygons: Polygon[] | null): { x: number; y: number } | null {
-  if (box) return { x: box.x, y: box.y };
-  const first = polygons?.[0];
-  if (!first) return null;
-  return {
-    x: Math.min(...first.map((p) => p[0])),
-    y: Math.min(...first.map((p) => p[1])),
-  };
-}
-
 function Marker({
-  mark,
-  state,
   at,
+  text,
+  variant,
+  label,
 }: {
-  mark: string;
-  state: OverlayState;
-  at: { x: number; y: number };
+  at: [number, number];
+  text: string;
+  variant: OverlayState;
+  label: string;
 }) {
-  const style: CSSProperties = { left: `${at.x * 100}%`, top: `${at.y * 100}%` };
   return (
     <span
-      className={`${styles.marker} ${styles[`marker_${state}`]}`}
-      style={style}
-      aria-hidden="true"
+      className={`${styles.marker} ${styles[`marker_${variant}`]}`}
+      style={{ left: `${at[0] * 100}%`, top: `${at[1] * 100}%` }}
+      aria-label={label}
     >
-      {mark}
+      {text}
     </span>
   );
 }
 
-/**
- * Predictions and human-added detections drawn over the photograph, in the image's
- * own 0–1 frame. Colour and line style differ by state, and every shape also has a
- * number that the text list beside the image explains.
- */
+function effectiveMaskOpacity(
+  baseOpacity: number | undefined,
+  state: OverlayState,
+  isSelected: boolean,
+  hasSelection: boolean,
+): number | undefined {
+  if (!hasSelection && baseOpacity === undefined) {
+    return state === "rejected" ? 0.2 : undefined;
+  }
+  const base = baseOpacity ?? 0.45;
+  if (hasSelection) {
+    if (isSelected) return Math.min(0.88, Math.max(base + 0.25, 0.65));
+    return state === "rejected" ? 0.06 : Math.max(0.08, base * 0.22);
+  }
+  return state === "rejected" ? Math.min(0.18, base * 0.4) : base;
+}
+
+function maskStyle(url: string, cls: MaterialClass | undefined, opacity?: number): CSSProperties {
+  return {
+    maskImage: `url("${url}")`,
+    WebkitMaskImage: `url("${url}")`,
+    ...(cls ? { background: cls.colour } : {}),
+    ...(opacity !== undefined ? { opacity } : {}),
+  };
+}
+
+function asExtent(raw: unknown): ExtentBox | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (
+    typeof r["x"] === "number" &&
+    typeof r["y"] === "number" &&
+    typeof r["w"] === "number" &&
+    typeof r["h"] === "number"
+  ) {
+    return { x: r["x"], y: r["y"], w: r["w"], h: r["h"] };
+  }
+  return null;
+}
+
+/** Draw every prediction and added detection over the photograph in normalised coordinates. */
 export function Overlay({
   predictions,
   added,
   draft,
   maskOpacity,
+  selectedPredictionId = null,
+  decodedMasks,
+  showHighlights = true,
 }: {
-  predictions: Marked<Prediction>[];
-  added: Marked<Review>[];
+  predictions: Marked[];
+  added: Review[];
   draft: Box | null;
-  /** Opacity of class-coloured masks; masks of other taxonomies keep their review-state style. */
   maskOpacity?: number;
+  selectedPredictionId?: string | null;
+  decodedMasks?: Map<string, DecodedMask>;
+  showHighlights?: boolean;
 }) {
+  const { orgId } = useOrg();
+  const { t } = useI18n();
+  const hasSelection = selectedPredictionId !== null;
+  const shapes = predictions.map((m) => ({
+    ...m,
+    state: stateOf(m.item),
+    ...shapesOf(m.item),
+    label: currentLabel(m.item),
+  }));
+  const selectedPrediction = hasSelection
+    ? (predictions.find((m) => m.item.id === selectedPredictionId)?.item ?? null)
+    : null;
+  const selectedExtent: ExtentBox | null = selectedPrediction
+    ? (decodedMasks?.get(selectedPrediction.id)?.extent ??
+      asExtent(selectedPrediction.mask?.extent))
+    : null;
+  const showSelectedExtent =
+    showHighlights &&
+    selectedExtent !== null &&
+    selectedExtent.w > 0 &&
+    selectedExtent.h > 0 &&
+    selectedExtent.w * selectedExtent.h < 0.88 &&
+    !selectedPrediction?.polygons &&
+    !selectedPrediction?.bbox;
+
+  const addedShapes = added
+    .map((r, i) => ({
+      review: r,
+      mark: `+${i + 1}`,
+      ...addedShape(r),
+    }))
+    .filter((a) => a.box || a.polygons);
+
   return (
     <div className={styles.overlay}>
-      {predictions.map(({ item: p }) =>
-        p.type === "region" && !asPolygonsShown(p) && p.mask?.url ? (
-          <div
-            key={`mask-${p.id}`}
-            data-label={currentLabel(p)}
-            className={`${styles.mask} ${styles[`mask_${p.review_status}`]}`}
-            style={maskStyle(p, p.mask.url, maskOpacity)}
+      {showHighlights
+        ? shapes.map(({ item, state, label }) => {
+            const url = item.mask ? maskSourceUrl(orgId, item) : null;
+            if (!url) return null;
+            const isSelected = item.id === selectedPredictionId;
+            const opacity = effectiveMaskOpacity(maskOpacity, state, isSelected, hasSelection);
+            const cls = classOf(label, t);
+            return (
+              <div
+                key={`mask-${item.id}`}
+                data-label={label ?? undefined}
+                data-prediction-id={item.id}
+                data-selected={isSelected ? "true" : undefined}
+                data-dimmed={hasSelection && !isSelected ? "true" : undefined}
+                className={`${styles.mask} ${styles[`mask_${state}`]} ${isSelected ? styles.maskSelected : ""}`}
+                style={maskStyle(url, cls, opacity)}
+                aria-hidden="true"
+              />
+            );
+          })
+        : null}
+
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.svg}>
+        {showHighlights
+          ? shapes.map(({ item, state, box, polygons, correctedBox, correctedPolygons, label }) => {
+              const name = classOf(label, t)?.name ?? humanLabel(label);
+              const changed = Boolean(correctedBox || correctedPolygons);
+              return (
+                <g key={item.id}>
+                  <Shape
+                    box={box}
+                    polygons={polygons}
+                    variant={state}
+                    faint={changed}
+                    label={t("review.shapeStateSr", {
+                      name,
+                      state: shortStatusLabel(state, t),
+                    })}
+                  />
+                  {changed ? (
+                    <Shape
+                      box={correctedBox}
+                      polygons={correctedPolygons}
+                      variant="corrected"
+                      label={t("review.shapeCorrectedSr", { name })}
+                    />
+                  ) : null}
+                </g>
+              );
+            })
+          : null}
+
+        {showSelectedExtent && selectedExtent ? (
+          <rect
+            x={selectedExtent.x * 100}
+            y={selectedExtent.y * 100}
+            width={selectedExtent.w * 100}
+            height={selectedExtent.h * 100}
+            className={styles.extentOutline}
+            aria-label={t("review.selectedExtentAria")}
           />
-        ) : null,
-      )}
-      <svg viewBox="0 0 1 1" preserveAspectRatio="none" className={styles.svg} aria-hidden="true">
-        {predictions.map(({ mark, item: p }) => {
-          const s = shapesOf(p);
-          const label = humanLabel(currentLabel(p));
-          const correctedShape = s.correctedBox ?? s.correctedPolygons;
-          return (
-            <g key={p.id}>
-              {correctedShape ? (
-                <>
-                  <Shape
-                    state="corrected"
-                    variant="original"
-                    box={s.box}
-                    polygons={s.polygons}
-                    title={`${mark}: shape the model predicted`}
-                  />
-                  <Shape
-                    state="corrected"
-                    box={s.correctedBox}
-                    polygons={s.correctedPolygons}
-                    title={`${mark}: ${label}, ${STATE_TEXT.corrected}`}
-                  />
-                </>
-              ) : (
+        ) : null}
+
+        {showHighlights
+          ? addedShapes.map(({ review, box, polygons }) => {
+              const name =
+                classOf(review.corrected_label, t)?.name ?? humanLabel(review.corrected_label);
+              return (
                 <Shape
-                  state={p.review_status}
-                  box={s.box}
-                  polygons={s.polygons}
-                  title={`${mark}: ${label}, ${STATE_TEXT[p.review_status]}`}
+                  key={review.id}
+                  box={box}
+                  polygons={polygons}
+                  variant="added"
+                  label={t("review.shapeAddedSr", { name })}
                 />
-              )}
-            </g>
-          );
-        })}
-        {added.map(({ mark, item: r }) => {
-          const s = addedShape(r);
-          return (
-            <Shape
-              key={r.id}
-              state="added"
-              box={s.box}
-              polygons={s.polygons}
-              title={`${mark}: ${humanLabel(r.corrected_label)}, ${STATE_TEXT.added}`}
-            />
-          );
-        })}
+              );
+            })
+          : null}
         {draft ? (
-          <rect className={styles.draft} x={draft.x} y={draft.y} width={draft.w} height={draft.h} />
+          <rect
+            x={draft.x * 100}
+            y={draft.y * 100}
+            width={draft.w * 100}
+            height={draft.h * 100}
+            className={styles.draft}
+          />
         ) : null}
       </svg>
-      {predictions.map(({ mark, item: p }) => {
-        const s = shapesOf(p);
-        const at = anchor(s.correctedBox ?? s.box, s.correctedPolygons ?? s.polygons);
-        return at ? <Marker key={p.id} mark={mark} state={p.review_status} at={at} /> : null;
-      })}
-      {added.map(({ mark, item: r }) => {
-        const s = addedShape(r);
-        const at = anchor(s.box, s.polygons);
-        return at ? <Marker key={r.id} mark={mark} state="added" at={at} /> : null;
-      })}
+
+      {showHighlights
+        ? shapes.map(
+            ({ item, mark, state, box, polygons, correctedBox, correctedPolygons, label }) => {
+              const at = anchor(correctedBox ?? box, correctedPolygons ?? polygons);
+              const name = classOf(label, t)?.name ?? humanLabel(label);
+              return at ? (
+                <Marker
+                  key={`m-${item.id}`}
+                  at={at}
+                  text={mark}
+                  variant={state}
+                  label={t("review.detectionMarkerAria", { mark, name })}
+                />
+              ) : null;
+            },
+          )
+        : null}
+      {showHighlights
+        ? addedShapes.map(({ review, mark, box, polygons }) => {
+            const at = anchor(box, polygons);
+            const name =
+              classOf(review.corrected_label, t)?.name ?? humanLabel(review.corrected_label);
+            return at ? (
+              <Marker
+                key={`m-${review.id}`}
+                at={at}
+                text={mark}
+                variant="added"
+                label={t("review.addedMarkerAria", { mark, name })}
+              />
+            ) : null;
+          })
+        : null}
     </div>
   );
 }
 
-const asPolygonsShown = (p: Prediction) => Boolean(shapesOf(p).polygons);
-
-/** A class of the real model is painted in its own colour (the corrected one, if a reviewer relabelled it). */
-function maskStyle(p: Prediction, url: string, opacity: number | undefined): CSSProperties {
-  const style: CSSProperties = { maskImage: `url("${url}")`, WebkitMaskImage: `url("${url}")` };
-  const cls = classOf(p, currentLabel(p));
-  if (!cls || p.review_status === "rejected") return style;
-  return { ...style, background: cls.colour, opacity: opacity ?? 0.5 };
-}
-
-/** The key to the overlay, in words; the colours only repeat what it says. */
+/** Static state-line legend for box/polygon detections without class masks. */
 export function OverlayLegend() {
-  const states: OverlayState[] = ["unreviewed", "accepted", "corrected", "rejected", "added"];
+  const { t } = useI18n();
   return (
-    <ul className={styles.legend} aria-label="Overlay key">
-      {states.map((s) => (
-        <li key={s}>
-          <svg viewBox="0 0 24 12" className={styles.legendSwatch} aria-hidden="true">
-            <g className={`${styles.shape} ${styles[`shape_${s}`]}`}>
-              <line className={styles.halo} x1="1" y1="6" x2="23" y2="6" />
-              <line className={styles.stroke} x1="1" y1="6" x2="23" y2="6" />
+    <ul className={styles.legend} aria-label={t("review.overlayKeyAria")}>
+      {ALL_STATES.map((state) => (
+        <li key={state}>
+          <svg width="32" height="14" viewBox="0 0 32 14" aria-hidden="true">
+            <g className={`${styles.shape} ${styles[`shape_${state}`]}`}>
+              <rect x="2" y="2" width="28" height="10" className={styles.stroke} />
             </g>
           </svg>
-          {STATE_TEXT[s]}
+          <span className={styles[`marker_${state}`]} />
+          <span>
+            {state === "unreviewed" ? t("review.notReviewedDashed") : shortStatusLabel(state, t)}
+          </span>
         </li>
       ))}
     </ul>
+  );
+}
+
+function areaPercentFor(p: Prediction, decoded: DecodedMask | undefined): number | null {
+  if (decoded && decoded.totalImagePixels > 0) {
+    return (decoded.visiblePixelCount / decoded.totalImagePixels) * 100;
+  }
+  if (p.mask && p.mask.pixel_count != null && p.mask.width > 0 && p.mask.height > 0) {
+    return (p.mask.pixel_count / (p.mask.width * p.mask.height)) * 100;
+  }
+  if (p.area_fraction !== null && p.area_fraction !== undefined) {
+    return p.area_fraction * 100;
+  }
+  return null;
+}
+
+/**
+ * Interactive material legend placed directly with the photograph. Clicking any
+ * category isolates/highlights its segmentation mask and focuses its detail card.
+ */
+export function MaterialLegend({
+  predictions,
+  decodedMasks,
+  selectedPredictionId,
+  onSelect,
+}: {
+  predictions: Prediction[];
+  decodedMasks: Map<string, DecodedMask>;
+  selectedPredictionId: string | null;
+  onSelect: (predictionId: string | null) => void;
+}) {
+  const { t } = useI18n();
+  const regions = predictions.filter((p) => p.type === "region");
+  if (regions.length === 0) return null;
+
+  const sorted = [...regions].sort((a, b) => {
+    const aCont = currentLabel(a) === "container" ? 1 : 0;
+    const bCont = currentLabel(b) === "container" ? 1 : 0;
+    if (aCont !== bCont) return aCont - bCont;
+    const aPct = areaPercentFor(a, decodedMasks.get(a.id)) ?? 0;
+    const bPct = areaPercentFor(b, decodedMasks.get(b.id)) ?? 0;
+    return bPct - aPct;
+  });
+
+  const materials = sorted.filter((p) => {
+    const label = currentLabel(p);
+    const cls = classOf(label, t);
+    return cls ? cls.material : label !== "container";
+  });
+  const nonMaterials = sorted.filter((p) => {
+    const label = currentLabel(p);
+    const cls = classOf(label, t);
+    return cls ? !cls.material : label === "container";
+  });
+
+  const renderChip = (p: Prediction, isContainer: boolean) => {
+    const label = currentLabel(p);
+    const cls = classOf(label, t);
+    const isSelected = p.id === selectedPredictionId;
+    const pct = areaPercentFor(p, decodedMasks.get(p.id));
+    const statusLabel = shortStatusLabel(stateOf(p), t);
+    return (
+      <button
+        key={p.id}
+        type="button"
+        aria-pressed={isSelected}
+        className={`${styles.legendButton} ${isSelected ? styles.legendButtonSelected : ""}`}
+        onClick={() => onSelect(isSelected ? null : p.id)}
+      >
+        <span
+          className={styles.swatch}
+          style={{ backgroundColor: cls?.colour ?? "var(--concrete-500)" }}
+          aria-hidden="true"
+        />
+        <span className={styles.legendText}>
+          <strong>{cls?.name ?? humanLabel(label)}</strong>
+          {isContainer ? (
+            <span className={styles.legendSubtag}>{t("review.nonMaterialContainer")}</span>
+          ) : null}
+        </span>
+        {pct !== null ? <span className={styles.legendPct}>{pct.toFixed(1)}%</span> : null}
+        <span className={styles.legendStatus}>{statusLabel}</span>
+      </button>
+    );
+  };
+
+  return (
+    <div className={styles.materialLegendWrap} aria-label={t("review.materialLegendAria")}>
+      <div className={styles.legendHeader}>
+        <span className={styles.mono}>{t("review.materialLegendHint")}</span>
+        {selectedPredictionId ? (
+          <button type="button" className={styles.clearLink} onClick={() => onSelect(null)}>
+            {t("review.showAllChips")}
+          </button>
+        ) : null}
+      </div>
+      {materials.length > 0 ? (
+        <div
+          className={styles.legendGrid}
+          role="group"
+          aria-label={t("review.detectedMaterialsAria")}
+        >
+          {materials.map((p) => renderChip(p, false))}
+        </div>
+      ) : null}
+      {nonMaterials.length > 0 ? (
+        <div
+          className={styles.legendNonMaterial}
+          role="group"
+          aria-label={t("review.nonMaterialClassesAria")}
+        >
+          {nonMaterials.map((p) => renderChip(p, true))}
+        </div>
+      ) : null}
+    </div>
   );
 }

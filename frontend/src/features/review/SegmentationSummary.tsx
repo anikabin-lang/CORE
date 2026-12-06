@@ -1,117 +1,236 @@
+import { useId } from "react";
+
 import { Badge } from "../../components/Badge";
-import { dateTime } from "../common/format";
+import { SourceBadge } from "../../components/MockBadge";
+import { useI18n } from "../../i18n/I18nProvider";
 
 import { asFractions, currentLabel, percent } from "./geometry";
+import type { DecodedMask } from "./maskCache";
 import type { Prediction } from "./queries";
 import styles from "./review.module.css";
-import { classOf, LIMITATIONS, type MaterialClass } from "./taxonomy";
+import { classOf, isSegmentationTaxonomy, type MaterialClass } from "./taxonomy";
 
 interface Row {
-  cls: MaterialClass;
-  /** Share of the whole photograph. */
-  area: number;
+  code: string;
+  cls: MaterialClass | undefined;
+  prediction: Prediction | undefined;
+  materialShare: number | null;
+  photoShare: number | null;
+  pixelCount: number | null;
+  totalPixels: number | null;
+}
+
+function exactRegionStats(
+  p: Prediction | undefined,
+  decoded: DecodedMask | undefined,
+): { photoShare: number | null; pixelCount: number | null; totalPixels: number | null } {
+  if (decoded && decoded.totalImagePixels > 0) {
+    return {
+      photoShare: decoded.visiblePixelCount / decoded.totalImagePixels,
+      pixelCount: decoded.visiblePixelCount,
+      totalPixels: decoded.totalImagePixels,
+    };
+  }
+  if (p?.mask && p.mask.width > 0 && p.mask.height > 0 && p.mask.pixel_count != null) {
+    const total = p.mask.width * p.mask.height;
+    return {
+      photoShare: p.mask.pixel_count / total,
+      pixelCount: p.mask.pixel_count,
+      totalPixels: total,
+    };
+  }
+  return {
+    photoShare: p?.area_fraction ?? null,
+    pixelCount: null,
+    totalPixels:
+      p?.mask && p.mask.width > 0 && p.mask.height > 0 ? p.mask.width * p.mask.height : null,
+  };
+}
+
+function summaryRows(
+  predictions: Prediction[],
+  decodedMasks?: Map<string, DecodedMask>,
+): { rows: Row[]; totalMaterial: number | null } {
+  const composition = predictions.find((p) => p.type === "composition");
+  const fractions = new Map(
+    asFractions(composition?.composition?.["components"]).map((c) => [c.label, c.fraction]),
+  );
+  const byLabel = new Map<string, Prediction>();
+  for (const p of predictions) {
+    if (p.type !== "region") continue;
+    const label = currentLabel(p);
+    if (label) byLabel.set(label, p);
+  }
+  const seen = new Set<string>([...fractions.keys(), ...byLabel.keys()]);
+  const rows: Row[] = [...seen].map((code) => {
+    const pred = byLabel.get(code);
+    const stats = exactRegionStats(pred, pred ? decodedMasks?.get(pred.id) : undefined);
+    return {
+      code,
+      cls: classOf(code),
+      prediction: pred,
+      materialShare: fractions.get(code) ?? null,
+      photoShare: stats.photoShare,
+      pixelCount: stats.pixelCount,
+      totalPixels: stats.totalPixels,
+    };
+  });
+  rows.sort((a, b) => {
+    const aMat = a.cls?.material ?? a.code !== "container";
+    const bMat = b.cls?.material ?? b.code !== "container";
+    if (aMat !== bMat) return aMat ? -1 : 1;
+    return (b.photoShare ?? 0) - (a.photoShare ?? 0);
+  });
+
+  const materialRows = rows.filter((r) => r.cls?.material ?? r.code !== "container");
+  const hasPhotoShares = materialRows.some((r) => r.photoShare !== null);
+  const totalMaterial = hasPhotoShares
+    ? materialRows.reduce((s, r) => s + (r.photoShare ?? 0), 0)
+    : null;
+  return { rows, totalMaterial };
+}
+
+function modelLabel(predictions: Prediction[]): string {
+  const sample = predictions[0];
+  return sample ? `${sample.model.name} ${sample.model.version}` : "";
 }
 
 /**
- * The real model's result for one photograph: the colour key, the estimated visible-area
- * percentages, the model and time of the analysis, and what the model cannot do.
- * Nothing here is a weight, a volume or a confidence. Shows nothing for other models.
+ * Visible-area composition and pixel breakdown for the segmentation model.
+ * Keeps material shares strictly distinct from physical weight, volume, or reuse certification.
  */
 export function SegmentationSummary({
   predictions,
   opacity,
   onOpacity,
+  showOpacityControl = true,
+  decodedMasks,
+  selectedPredictionId = null,
+  onSelectPrediction,
 }: {
   predictions: Prediction[];
   opacity: number;
   onOpacity: (value: number) => void;
+  showOpacityControl?: boolean;
+  decodedMasks?: Map<string, DecodedMask>;
+  selectedPredictionId?: string | null;
+  onSelectPrediction?: (predictionId: string | null) => void;
 }) {
-  const rows: Row[] = predictions.flatMap((p) => {
-    // The model's own labels: corrections are shown on the cards, not folded into these figures.
-    const cls = p.type === "region" ? classOf(p, p.label) : null;
-    return cls ? [{ cls, area: p.area_fraction ?? 0 }] : [];
-  });
-  const first = predictions.find((p) => p.type === "region" && classOf(p, p.label));
-  if (!first) return null;
+  const { t, formatNumber, localizeStatus } = useI18n();
+  const opacityId = useId();
+  const sample = predictions[0];
+  if (!sample || !isSegmentationTaxonomy(sample.taxonomy.id, sample.taxonomy.version)) {
+    return null;
+  }
 
-  const composition = predictions.find((p) => p.type === "composition");
-  const shares = new Map(
-    asFractions(composition?.composition?.["components"]).map((c) => [c.label, c.fraction]),
+  const { rows, totalMaterial } = summaryRows(predictions, decodedMasks);
+  const localizedRows = rows.map((r) => ({ ...r, cls: classOf(r.code, t) }));
+  const materialBars = localizedRows.filter(
+    (r) => (r.cls?.material ?? r.code !== "container") && (r.materialShare ?? 0) > 0,
   );
-  rows.sort((a, b) => b.area - a.area);
-  const materials = rows.filter((r) => r.cls.material);
-  const others = rows.filter((r) => !r.cls.material);
-  const materialArea = materials.reduce((sum, r) => sum + r.area, 0);
-  const corrected = predictions.some((p) => currentLabel(p) !== p.label);
+  const isMock = sample.source === "mock";
 
   return (
-    <section className={styles.summary} aria-labelledby="segmentation-heading">
-      <h4 id="segmentation-heading" className={styles.subhead}>
-        Material segmentation <Badge tone="warning">Research baseline</Badge>
-      </h4>
-      <label className={styles.opacity}>
-        Overlay opacity
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={Math.round(opacity * 100)}
-          onChange={(e) => onOpacity(Number(e.target.value) / 100)}
-        />
-        <span className={styles.mono}>{Math.round(opacity * 100)}%</span>
-      </label>
+    <section className={styles.summary} aria-label={t("review.materialSummaryAria")}>
+      <div className={styles.runNote}>
+        {isMock ? (
+          <SourceBadge source="mock" />
+        ) : (
+          <Badge tone="success">{localizeStatus("live")}</Badge>
+        )}
+        <span className={styles.mono}>{modelLabel(predictions)}</span>
+      </div>
+
+      {showOpacityControl ? (
+        <label htmlFor={opacityId} className={styles.opacity}>
+          <span>{t("review.overlayOpacityLabel", { pct: Math.round(opacity * 100) })}</span>
+          <input
+            id={opacityId}
+            type="range"
+            min={10}
+            max={90}
+            value={Math.round(opacity * 100)}
+            onChange={(e) => onOpacity(Number(e.target.value) / 100)}
+          />
+        </label>
+      ) : null}
+
+      {materialBars.length > 0 ? (
+        <div className={styles.compBarWrap} aria-label={t("review.compositionBarAria")}>
+          <div className={styles.compBar}>
+            {materialBars.map((r) => (
+              <span
+                key={r.code}
+                style={{
+                  width: `${Math.max(1, (r.materialShare ?? 0) * 100)}%`,
+                  backgroundColor: r.cls?.colour ?? "var(--concrete-500)",
+                }}
+                title={t("review.tooltipMaterialShare", {
+                  name: r.cls?.name ?? r.code,
+                  pct: percent(r.materialShare),
+                })}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <table className={styles.classTable}>
-        <caption>Estimated visible-area percentage</caption>
+        <caption>{t("review.compositionHeading")}</caption>
         <thead>
           <tr>
-            <th scope="col">Material</th>
-            <th scope="col">Of material seen</th>
-            <th scope="col">Of photograph</th>
+            <th scope="col">{t("review.colClass")}</th>
+            <th scope="col">{t("review.colShareMaterial")}</th>
+            <th scope="col">{t("review.colSharePhoto")}</th>
           </tr>
         </thead>
         <tbody>
-          {[...materials, ...others].map(({ cls, area }) => (
-            <tr key={cls.code}>
-              <th scope="row">
-                <span
-                  className={styles.swatch}
-                  style={{ background: cls.colour }}
-                  aria-hidden="true"
-                />
-                {cls.name}
-                {cls.material ? "" : " (not a material)"}
-                {cls.note ? <span className={styles.classNote}>{cls.note}</span> : null}
-              </th>
-              <td className={styles.mono}>
-                {cls.material && shares.has(cls.code) ? percent(shares.get(cls.code)!) : "—"}
-              </td>
-              <td className={styles.mono}>{percent(area)}</td>
-            </tr>
-          ))}
+          {localizedRows.map((r) => {
+            const isNonMaterial = r.cls ? !r.cls.material : r.code === "container";
+            const isSelected = Boolean(r.prediction && r.prediction.id === selectedPredictionId);
+            const nameText = r.cls?.name ?? r.code.replaceAll("_", " ");
+            return (
+              <tr key={r.code} className={isSelected ? styles.rowSelected : undefined}>
+                <th scope="row">
+                  <span
+                    className={styles.swatch}
+                    style={{ background: r.cls?.colour }}
+                    aria-hidden="true"
+                  />
+                  {r.prediction && onSelectPrediction ? (
+                    <button
+                      type="button"
+                      className={styles.rowTrigger}
+                      aria-pressed={isSelected}
+                      onClick={() => onSelectPrediction(isSelected ? null : r.prediction!.id)}
+                    >
+                      {nameText}
+                    </button>
+                  ) : (
+                    nameText
+                  )}
+                  {isNonMaterial ? t("review.nonMaterialParen") : ""}
+                  {r.cls?.note ? <small className={styles.classNote}>{r.cls.note}</small> : null}
+                  {r.pixelCount !== null && r.totalPixels !== null ? (
+                    <small className={styles.classNote}>
+                      {t("review.pxCount", {
+                        visible: formatNumber(r.pixelCount),
+                        total: formatNumber(r.totalPixels),
+                      })}
+                    </small>
+                  ) : null}
+                </th>
+                <td>{isNonMaterial ? t("common.noneDash") : percent(r.materialShare)}</td>
+                <td>{percent(r.photoShare)}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
-      <p className={styles.small}>
-        Pixels classed as a material: {percent(Math.min(materialArea, 1))} of the photograph. These
-        are areas visible in this picture, not weight, volume or quantity.
-        {corrected ? " Reviewer corrections are listed on the cards below, not counted here." : ""}
-      </p>
-      <p className={styles.small}>
-        Model{" "}
-        <span className={styles.mono}>
-          {first.model.name} {first.model.version}
-        </span>
-        , analysed {dateTime(first.created_at)}.
-      </p>
-      <div className={styles.limits} role="note" aria-label="Model limitations">
-        <strong>Check every result. The model has limits:</strong>
-        <ul>
-          {LIMITATIONS.map((text) => (
-            <li key={text}>{text}</li>
-          ))}
-        </ul>
-      </div>
+
+      {totalMaterial !== null ? (
+        <p className={styles.small}>{t("review.pixelsCovered", { pct: percent(totalMaterial) })}</p>
+      ) : null}
     </section>
   );
 }

@@ -111,6 +111,11 @@ jobs:
       - name: Install dependencies (locked)
         run: uv sync --locked
 
+      - name: Install FFmpeg (for video processing tests)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Ruff lint
         run: uv run ruff check --output-format=github .
 

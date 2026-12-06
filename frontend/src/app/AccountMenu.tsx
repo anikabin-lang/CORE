@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { Button } from "../components/Button";
 import { useLogout } from "../features/auth/queries";
 import { useOrg } from "../features/organizations/OrgContext";
-import { label } from "../lib/lifecycle";
+import { useI18n } from "../i18n/I18nProvider";
 
 import styles from "./AccountMenu.module.css";
 
@@ -18,6 +18,7 @@ const initials = (name: string) =>
 
 export function AccountMenu() {
   const { me, membership } = useOrg();
+  const { t, localizeRole } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const logout = useLogout();
@@ -55,13 +56,13 @@ export function AccountMenu() {
         </span>
       </button>
       {open ? (
-        <div className={styles.menu} role="group" aria-label="Account">
+        <div className={styles.menu} role="group" aria-label={t("nav.account")}>
           <p className={styles.who}>
             <strong>{me.user.display_name}</strong>
             <br />
             {me.user.email}
             <br />
-            <span className={styles.meta}>{label(membership.role)}</span>
+            <span className={styles.meta}>{localizeRole(membership.role)}</span>
           </p>
           <Button
             variant="secondary"
@@ -72,7 +73,7 @@ export function AccountMenu() {
               })
             }
           >
-            Sign out
+            {t("nav.signOut")}
           </Button>
         </div>
       ) : null}

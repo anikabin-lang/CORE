@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useNavigate } from "react-router";
 import { z } from "zod";
 
-import { isApiError } from "../../api/problem";
+import { describeError, isApiError } from "../../api/problem";
 import { BrandMark } from "../../app/BrandMark";
 import { StatusScreen } from "../../app/StatusScreen";
 import { useOutsideWorkspace } from "../../app/appearance";
@@ -12,35 +13,48 @@ import { SelectField } from "../../components/Fields";
 import { LoadingState } from "../../components/States";
 import { TextField } from "../../components/TextField";
 import { Blueprint } from "../../components/cinematic/Blueprint";
+import { useI18n } from "../../i18n/I18nProvider";
+import { LanguageToggle } from "../../i18n/LanguageToggle";
 
 import styles from "./LoginPage.module.css";
 import { useAuthOptions, useMe, useRegister } from "./queries";
 
 const ORGANIZATION_KINDS = ["recovery_facility", "contractor", "developer", "other"] as const;
 
-const schema = z.object({
-  full_name: z
-    .string()
-    .trim()
-    .min(1, "Enter your full name")
-    .max(200, "Full name must be 200 characters or fewer"),
-  email: z.string().trim().min(1, "Enter your email address").email("Enter a valid email address"),
-  password: z
-    .string()
-    .min(12, "Use at least 12 characters")
-    .max(1024, "Password must be 1024 characters or fewer")
-    .refine((value) => value.trim().length > 0, "Password cannot be blank"),
-  organization_name: z
-    .string()
-    .trim()
-    .min(1, "Enter your organisation name")
-    .max(200, "Organisation name must be 200 characters or fewer"),
-  organization_kind: z.enum(ORGANIZATION_KINDS),
-});
-type Values = z.infer<typeof schema>;
+type Values = {
+  full_name: string;
+  email: string;
+  password: string;
+  organization_name: string;
+  organization_kind: (typeof ORGANIZATION_KINDS)[number];
+};
 
 export function RegisterPage() {
   useOutsideWorkspace();
+  const { t, localizeOrgKind } = useI18n();
+  const schema = useMemo(
+    () =>
+      z.object({
+        full_name: z
+          .string()
+          .trim()
+          .min(1, t("auth.fullNameRequired"))
+          .max(200, t("auth.fullNameMax")),
+        email: z.string().trim().min(1, t("auth.emailRequired")).email(t("auth.emailInvalid")),
+        password: z
+          .string()
+          .min(12, t("auth.passwordMin"))
+          .max(1024, t("auth.passwordMax"))
+          .refine((value) => value.trim().length > 0, t("auth.passwordBlank")),
+        organization_name: z
+          .string()
+          .trim()
+          .min(1, t("auth.orgNameRequired"))
+          .max(200, t("auth.orgNameMax")),
+        organization_kind: z.enum(ORGANIZATION_KINDS),
+      }),
+    [t],
+  );
   const me = useMe();
   const options = useAuthOptions();
   const registerUser = useRegister();
@@ -53,7 +67,7 @@ export function RegisterPage() {
   if (me.isPending) {
     return (
       <main className={styles.formPanel} aria-busy="true">
-        <LoadingState label="Checking your session…" />
+        <LoadingState label={t("auth.checkingSession")} />
       </main>
     );
   }
@@ -64,51 +78,56 @@ export function RegisterPage() {
   if (options.isPending) {
     return (
       <main className={styles.formPanel} aria-busy="true">
-        <LoadingState label="Checking registration availability…" />
+        <LoadingState label={t("auth.checkingAvailability")} />
       </main>
     );
   }
   if (options.data && !options.data.public_registration_enabled) {
     return (
       <StatusScreen
-        code="Registration"
-        title="Public registration is disabled"
+        code={t("auth.regDisabledCode")}
+        title={t("auth.regDisabledTitle")}
         actions={
           <>
-            <Link to="/login">Sign in</Link>
-            <Link to="/">Back to overview</Link>
+            <Link to="/login">{t("auth.signInLink")}</Link>
+            <Link to="/">{t("auth.backToOverview")}</Link>
           </>
         }
       >
-        <p>
-          Self-registration is turned off for this environment. Sign in with an existing account or
-          open an invitation link from your organisation administrator.
-        </p>
+        <p>{t("auth.regDisabledBody")}</p>
       </StatusScreen>
     );
   }
 
   const serverError = registerUser.error
     ? isApiError(registerUser.error) && registerUser.error.status < 500
-      ? registerUser.error.message
-      : "Registration failed. Try again in a moment."
+      ? describeError(registerUser.error)
+      : t("auth.registerFailed")
     : null;
 
   return (
     <main className={styles.page}>
-      <section className={styles.brandPanel} aria-label="About CORE">
-        <Link to="/" className={styles.mark} aria-label="CORE overview">
-          <BrandMark size={30} />
-          CORE
-        </Link>
+      <section className={styles.brandPanel} aria-label={t("auth.aboutCore")}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+          }}
+        >
+          <Link to="/" className={styles.mark} aria-label={t("auth.coreOverviewLink")}>
+            <BrandMark size={30} />
+            CORE
+          </Link>
+          <LanguageToggle tone="dark" />
+        </div>
         <Blueprint className={styles.drawing} />
         <div>
-          <p className={styles.statement}>
-            Create your organisation workspace to record incoming loads, surveys and inspections.
-          </p>
+          <p className={styles.statement}>{t("auth.loginStatement")}</p>
           <p>
             <Link to="/overview" className={styles.story}>
-              See how it works →
+              {t("auth.seeHowItWorks")}
             </Link>
           </p>
         </div>
@@ -131,58 +150,59 @@ export function RegisterPage() {
           }
           noValidate
         >
-          <p className={styles.eyebrow}>Workspace onboarding</p>
-          <h1 id="register-heading">Create your CORE account</h1>
+          <p className={styles.eyebrow}>{t("auth.onboardingEyebrow")}</p>
+          <h1 id="register-heading">{t("auth.registerHeading")}</h1>
           {serverError ? (
             <p role="alert" className={styles.error}>
               {serverError}
             </p>
           ) : null}
           <TextField
-            label="Full name"
+            label={t("auth.fullNameLabel")}
             type="text"
             autoComplete="name"
             error={formState.errors.full_name?.message}
             {...register("full_name")}
           />
           <TextField
-            label="Email"
+            label={t("auth.emailLabel")}
             type="email"
             autoComplete="email"
             error={formState.errors.email?.message}
             {...register("email")}
           />
           <TextField
-            label="Password"
+            label={t("auth.passwordLabel")}
             type="password"
             autoComplete="new-password"
-            hint="At least 12 characters."
+            hint={t("auth.passwordHint")}
             error={formState.errors.password?.message}
             {...register("password")}
           />
           <TextField
-            label="Organisation name"
+            label={t("auth.orgNameLabel")}
             type="text"
             autoComplete="organization"
             error={formState.errors.organization_name?.message}
             {...register("organization_name")}
           />
           <SelectField
-            label="Organisation type"
+            label={t("auth.orgTypeLabel")}
             error={formState.errors.organization_kind?.message}
             {...register("organization_kind")}
           >
-            <option value="recovery_facility">Recovery facility</option>
-            <option value="contractor">Demolition contractor</option>
-            <option value="developer">Construction developer</option>
-            <option value="other">Other</option>
+            {ORGANIZATION_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {localizeOrgKind(kind)}
+              </option>
+            ))}
           </SelectField>
           <Button type="submit" busy={registerUser.isPending}>
-            Create account
+            {t("auth.createAccountButton")}
           </Button>
           <p className={styles.help}>
-            Already have an account? <Link to="/login">Sign in</Link>. Joining an existing
-            organisation? Open the invitation link you were sent.
+            {t("auth.alreadyAccount")} <Link to="/login">{t("auth.signInLink")}</Link>.{" "}
+            {t("auth.joiningExisting")}
           </p>
         </form>
       </section>

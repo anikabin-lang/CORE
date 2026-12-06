@@ -21,7 +21,7 @@ describe("routing and the shell", () => {
     const { router } = renderApp(backend, "/");
     expect(await screen.findByRole("heading", { name: "Alpha" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/orgs/${ORG_A}`);
-    expect(await screen.findByText("No model runs yet")).toBeInTheDocument();
+    expect(await screen.findByText("No AI analyses yet")).toBeInTheDocument();
   });
 
   it("opens a named section of the first organisation from /?to=, and nothing else", async () => {
@@ -38,24 +38,21 @@ describe("routing and the shell", () => {
     renderApp(new FakeBackend(), "/");
     await screen.findByRole("navigation", { name: "Alpha navigation" });
     expect(screen.getByRole("link", { name: "CORE home" })).toHaveAttribute("href", "/overview");
-    // the dashboard stays one click away, first in the navigation
-    expect(screen.getByRole("link", { name: /^Dashboard/ })).toHaveAttribute(
-      "href",
-      `/orgs/${ORG_A}`,
-    );
+    // Home stays one click away, first in the navigation
+    expect(screen.getByRole("link", { name: /^Home/ })).toHaveAttribute("href", `/orgs/${ORG_A}`);
   });
 
-  it("renders every navigation entry as a link inside the organisation", async () => {
+  it("renders primary workflow navigation first and secondary records after", async () => {
     renderApp(new FakeBackend(), "/");
     const nav = await screen.findByRole("navigation", { name: "Alpha navigation" });
     const links = within(nav).getAllByRole("link");
     // the ink tabs, in order; Members only for admins
     expect(links.map((a) => a.textContent)).toEqual([
-      "Dashboard",
-      "Sites",
+      "Home",
       "Projects",
-      "Incoming loads",
       "Inspections",
+      "Incoming loads",
+      "Sites",
       "Inventory",
       "Members",
     ]);
@@ -76,10 +73,7 @@ describe("routing and the shell", () => {
       "href",
       `/orgs/${ORG_A}/loads`,
     );
-    expect(within(nav).getByRole("link", { name: "Dashboard" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     // the story sits in the tools dock, outside the organisation's navigation
     const story = screen.getByRole("link", { name: "The CORE story" });
     expect(nav).not.toContainElement(story);
@@ -143,7 +137,7 @@ describe("organisation switching", () => {
     expect(await screen.findByText("MOCK DATA")).toBeInTheDocument();
     backend.runs = [];
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Organisation" }), ORG_B);
-    expect(await screen.findByText("No model runs yet")).toBeInTheDocument();
+    expect(await screen.findByText("No AI analyses yet")).toBeInTheDocument();
     expect(screen.queryByText("MOCK DATA")).not.toBeInTheDocument();
   });
 
@@ -176,7 +170,7 @@ describe("API errors", () => {
     backend.failRuns = false;
     backend.runs = [modelRun("live")];
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("table", { name: "Recent model runs" })).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Recent AI analyses" })).toBeInTheDocument();
     expect(screen.queryByText("MOCK DATA")).not.toBeInTheDocument(); // live data is never badged as mock
   });
 });
@@ -186,7 +180,7 @@ describe("mock data", () => {
     const backend = new FakeBackend();
     backend.runs = [modelRun("mock", "r1"), modelRun("live", "r2")];
     renderApp(backend, "/");
-    const table = await screen.findByRole("table", { name: "Recent model runs" });
+    const table = await screen.findByRole("table", { name: "Recent AI analyses" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(within(rows[0]!).getByText("MOCK DATA")).toBeInTheDocument();
     expect(within(rows[1]!).queryByText("MOCK DATA")).not.toBeInTheDocument();

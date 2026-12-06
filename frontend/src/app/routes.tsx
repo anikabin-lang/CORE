@@ -15,7 +15,9 @@ import { ProjectDetailPage } from "../features/projects/ProjectDetailPage";
 import { ProjectsPage } from "../features/projects/ProjectsPage";
 import { SiteDetailPage } from "../features/sites/SiteDetailPage";
 import { SitesPage } from "../features/sites/SitesPage";
+import { StartInspectionPage } from "../features/start/StartInspectionPage";
 import { SurveyDetailPage } from "../features/surveys/SurveyDetailPage";
+import { useI18n } from "../i18n/I18nProvider";
 
 import { NAV_GROUPS } from "./navigation";
 import { OrgLayout } from "./OrgLayout";
@@ -36,6 +38,7 @@ const LazyOverviewPage = lazy(async () => ({
  * without knowing an organisation; anything not in the navigation falls back to the dashboard.
  */
 function OrgRedirect() {
+  const { t } = useI18n();
   const me = useMe();
   const [search] = useSearchParams();
   const to = search.get("to") ?? "";
@@ -44,14 +47,11 @@ function OrgRedirect() {
   if (!first) {
     return (
       <StatusScreen
-        code="Account"
-        title="No organisations"
-        actions={<Link to="/overview">The CORE story</Link>}
+        code={t("nav.noOrgCode")}
+        title={t("nav.noOrgTitle")}
+        actions={<Link to="/overview">{t("common.coreStory")}</Link>}
       >
-        <p>
-          Your account is not a member of any organisation yet. Ask an administrator for an
-          invitation.
-        </p>
+        <p>{t("nav.noOrgBody")}</p>
       </StatusScreen>
     );
   }
@@ -59,10 +59,11 @@ function OrgRedirect() {
 }
 
 function OverviewRoute() {
+  const { t } = useI18n();
   const me = useMe();
   const options = useAuthOptions();
   return (
-    <Suspense fallback={<LoadingState label="Loading CORE…" />}>
+    <Suspense fallback={<LoadingState label={t("auth.loadingCore")} />}>
       <LazyOverviewPage
         signedIn={Boolean(me.data)}
         registrationEnabled={options.data?.public_registration_enabled ?? false}
@@ -76,19 +77,20 @@ function OverviewRoute() {
  * visitors see the public CORE overview with Create Account and Sign In actions (D-047).
  */
 function HomePage() {
+  const { t } = useI18n();
   const me = useMe();
   const options = useAuthOptions();
   if (me.isPending) {
     return (
       <main aria-busy="true">
-        <LoadingState label="Checking your session…" />
+        <LoadingState label={t("auth.checkingSession")} />
       </main>
     );
   }
   if (me.isError) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
   if (me.data) return <OrgRedirect />;
   return (
-    <Suspense fallback={<LoadingState label="Loading CORE…" />}>
+    <Suspense fallback={<LoadingState label={t("auth.loadingCore")} />}>
       <LazyOverviewPage
         signedIn={false}
         registrationEnabled={options.data?.public_registration_enabled ?? false}
@@ -127,6 +129,7 @@ export const routes: RouteObject[] = [
         errorElement: <RouteError />,
         children: [
           { index: true, element: <DashboardPage /> },
+          { path: "start", element: <StartInspectionPage /> },
           { path: "sites", element: <SitesPage /> },
           { path: "sites/:siteId", element: <SiteDetailPage /> },
           { path: "projects", element: <ProjectsPage /> },

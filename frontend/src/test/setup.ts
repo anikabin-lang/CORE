@@ -23,4 +23,5 @@ afterEach(() => {
   server.resetHandlers();
   localStorage.clear();
   sessionStorage.clear();
+  document.documentElement.lang = "en";
 });

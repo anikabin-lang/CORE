@@ -100,6 +100,10 @@ class MediaOut(BaseModel):
     width: int | None  # upright original, images
     height: int | None
     duration_ms: int | None
+    parent_media_id: uuid.UUID | None = None
+    frame_index: int | None = None
+    frame_timestamp_ms: int | None = None
+    frame_count: int = 0
     captured_at: datetime | None
     processing_status: ProcessingStatus | None
     processing_error_code: str | None

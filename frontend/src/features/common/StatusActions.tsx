@@ -1,5 +1,5 @@
 import { Button } from "../../components/Button";
-import { label } from "../../lib/lifecycle";
+import { useI18n } from "../../i18n/I18nProvider";
 
 import { ActionError } from "./ui";
 import styles from "./common.module.css";
@@ -10,7 +10,7 @@ export function StatusActions({
   onMove,
   busy,
   error,
-  verb = "Mark as",
+  verb,
   variant = (s) => (s === "rejected" || s === "archived" ? "danger" : "secondary"),
 }: {
   states: readonly string[];
@@ -20,13 +20,15 @@ export function StatusActions({
   verb?: string;
   variant?: (state: string) => "secondary" | "danger";
 }) {
+  const { localizeStatus, t } = useI18n();
   if (states.length === 0) return null;
+  const actionVerb = verb ?? t("nav.markAs");
   return (
     <div>
-      <div className={styles.row} role="group" aria-label="Status actions">
+      <div className={styles.row} role="group" aria-label={t("nav.statusActionsAria")}>
         {states.map((s) => (
           <Button key={s} variant={variant(s)} busy={busy} onClick={() => onMove(s)}>
-            {verb} {label(s)}
+            {actionVerb} {localizeStatus(s)}
           </Button>
         ))}
       </div>

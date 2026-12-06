@@ -179,6 +179,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/guided-inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a project and open inspection in one step (Idempotency-Key required) */
+        post: operations["create_guided_inspection_api_v1_orgs__org_id__guided_inspections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/inspections": {
         parameters: {
             query?: never;
@@ -664,6 +681,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/predictions/{prediction_id}/mask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a prediction's segmentation mask PNG */
+        get: operations["get_prediction_mask_api_v1_orgs__org_id__predictions__prediction_id__mask_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/predictions/{prediction_id}/reviews": {
         parameters: {
             query?: never;
@@ -674,7 +708,7 @@ export interface paths {
         /** A prediction's review history */
         get: operations["list_prediction_reviews_api_v1_orgs__org_id__predictions__prediction_id__reviews_get"];
         put?: never;
-        /** Accept, correct or reject a prediction */
+        /** Accept, correct, mark uncertain or reject a prediction */
         post: operations["review_prediction_api_v1_orgs__org_id__predictions__prediction_id__reviews_post"];
         delete?: never;
         options?: never;
@@ -1026,6 +1060,75 @@ export interface components {
                 number,
                 number
             ][][] | null;
+        };
+        /**
+         * GuidedInspectionCreate
+         * @description Minimal onboarding payload: creates a project/hierarchy or attaches to an existing one.
+         */
+        GuidedInspectionCreate: {
+            /** Building Name */
+            building_name?: string | null;
+            /** Level */
+            level?: string | null;
+            /** Load Reference */
+            load_reference?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Location Note */
+            location_note?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Project Name */
+            project_name?: string | null;
+            /** Site Id */
+            site_id?: string | null;
+            /** Vehicle Registration */
+            vehicle_registration?: string | null;
+            weighbridge?: components["schemas"]["WeighbridgeCreate"] | null;
+            /**
+             * Workflow Type
+             * @enum {string}
+             */
+            workflow_type: "before_demolition" | "after_demolition";
+            /** Zone Or Room */
+            zone_or_room?: string | null;
+        };
+        /** GuidedInspectionOut */
+        GuidedInspectionOut: {
+            /** Building Id */
+            building_id: string | null;
+            /**
+             * Context
+             * @enum {string}
+             */
+            context: "pre_demolition" | "incoming_load";
+            inspection: components["schemas"]["InspectionOut"];
+            /**
+             * Inspection Id
+             * Format: uuid
+             */
+            inspection_id: string;
+            /** Load Id */
+            load_id: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /** Survey Id */
+            survey_id: string | null;
+            /** Weighbridge Id */
+            weighbridge_id: string | null;
+            /**
+             * Workflow Type
+             * @enum {string}
+             */
+            workflow_type: "before_demolition" | "after_demolition";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1453,6 +1556,10 @@ export interface components {
         };
         /** MaskOut */
         MaskOut: {
+            /** Extent */
+            extent?: {
+                [key: string]: number;
+            } | null;
             /**
              * Format
              * @constant
@@ -1460,6 +1567,8 @@ export interface components {
             format: "png";
             /** Height */
             height: number;
+            /** Pixel Count */
+            pixel_count?: number | null;
             /** Url */
             url: string | null;
             /** Width */
@@ -1493,6 +1602,15 @@ export interface components {
             download_url?: string | null;
             /** Duration Ms */
             duration_ms: number | null;
+            /**
+             * Frame Count
+             * @default 0
+             */
+            frame_count: number;
+            /** Frame Index */
+            frame_index?: number | null;
+            /** Frame Timestamp Ms */
+            frame_timestamp_ms?: number | null;
             /** Height */
             height: number | null;
             /**
@@ -1511,6 +1629,8 @@ export interface components {
             load_id: string | null;
             /** Original Filename */
             original_filename: string | null;
+            /** Parent Media Id */
+            parent_media_id?: string | null;
             /** Preview Height */
             preview_height: number | null;
             /** Preview Url */
@@ -1936,7 +2056,7 @@ export interface components {
              * Review Status
              * @enum {string}
              */
-            review_status: "unreviewed" | "accepted" | "corrected" | "rejected";
+            review_status: "unreviewed" | "accepted" | "corrected" | "uncertain" | "rejected";
             /**
              * Source
              * @enum {string}
@@ -1960,7 +2080,7 @@ export interface components {
              * Decision
              * @enum {string}
              */
-            decision: "accepted" | "corrected" | "rejected";
+            decision: "accepted" | "corrected" | "uncertain" | "rejected";
         };
         /** Progress */
         Progress: {
@@ -2086,7 +2206,7 @@ export interface components {
              * Decision
              * @enum {string}
              */
-            decision: "accepted" | "corrected" | "rejected" | "added";
+            decision: "accepted" | "corrected" | "uncertain" | "rejected" | "added";
             /**
              * Id
              * Format: uuid
@@ -2772,6 +2892,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurveyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_guided_inspection_api_v1_orgs__org_id__guided_inspections_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuidedInspectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuidedInspectionOut"];
                 };
             };
             /** @description Validation Error */
@@ -4048,6 +4205,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PredictionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_prediction_mask_api_v1_orgs__org_id__predictions__prediction_id__mask_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prediction_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "image/png": unknown;
                 };
             };
             /** @description Validation Error */

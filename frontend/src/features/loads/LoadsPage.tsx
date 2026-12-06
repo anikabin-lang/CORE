@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
@@ -11,9 +11,10 @@ import { Button } from "../../components/Button";
 import { SelectField, TextAreaField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toasts";
-import { label, LOAD } from "../../lib/lifecycle";
+import { useI18n } from "../../i18n/I18nProvider";
+import { LOAD } from "../../lib/lifecycle";
 import { can } from "../../lib/permissions";
-import { blank, dateTime } from "../common/format";
+import { blank } from "../common/format";
 import {
   applyServerError,
   Breadcrumbs,
@@ -44,24 +45,28 @@ type LoadPages = UseInfiniteQueryResult<
 
 export function LoadsTable({ query }: { query: LoadPages }) {
   const { orgId } = useOrg();
+  const { t, formatDateTime, localizeOrigin } = useI18n();
   return (
     <PagedTable
       query={query}
-      caption="Incoming loads"
+      caption={t("loads.title")}
       rowKey={(l) => l.id}
       empty={{
-        title: "No incoming loads",
-        text: "Loads recorded at a recovery facility appear here.",
+        title: t("loads.emptyTitle"),
+        text: t("loads.emptyText"),
       }}
       columns={[
         {
-          header: "Reference",
+          header: t("loads.referenceLabel"),
           cell: (l) => <Link to={`/orgs/${orgId}/loads/${l.id}`}>{l.reference}</Link>,
         },
-        { header: "Received", cell: (l) => dateTime(l.received_at) },
-        { header: "Declared origin", cell: (l) => label(l.origin.kind) },
-        { header: "Declared material", cell: (l) => l.origin.declared_material ?? "—" },
-        { header: "Status", cell: (l) => <StatusBadge status={l.status} /> },
+        { header: t("loads.receivedLabel"), cell: (l) => formatDateTime(l.received_at) },
+        { header: t("loads.originSection"), cell: (l) => localizeOrigin(l.origin.kind) },
+        {
+          header: t("loads.declaredMaterialLabel"),
+          cell: (l) => l.origin.declared_material ?? t("common.noneDash"),
+        },
+        { header: t("common.statusLabel"), cell: (l) => <StatusBadge status={l.status} /> },
       ]}
     />
   );
@@ -69,36 +74,46 @@ export function LoadsTable({ query }: { query: LoadPages }) {
 
 const ORIGIN_KINDS: OriginKind[] = ["own_project", "external", "unknown"];
 const ACTIVITIES = ["demolition", "construction", "renovation", "unknown"] as const;
-const text = (max: number) => z.string().max(max, `At most ${max} characters`);
 
-const loadSchema = wbFields
-  .extend({
-    site_id: z.string().min(1, "Choose the receiving site"),
-    reference: z.string().trim().min(1, "Enter a reference").max(100, "At most 100 characters"),
-    received_at: z.string(),
-    notes: text(4000),
-    kind: z.enum(["own_project", "external", "unknown"]),
-    project_id: z.string(),
-    org_name: text(300),
-    site_address: text(1000),
-    contact: text(300),
-    external_ref: text(200),
-    generator_registration_no: text(100),
-    transport_document_no: text(100),
-    vehicle_registration: text(50),
-    haulier: text(300),
-    declared_material: text(300),
-    declared_source_activity: z.enum(ACTIVITIES),
-    declared_by: text(300),
-    withWeighbridge: z.boolean(),
-  })
-  .superRefine((v, ctx) => {
-    if (v.kind === "own_project" && v.project_id === "") {
-      ctx.addIssue({ code: "custom", path: ["project_id"], message: "Choose the project" });
-    }
-    if (v.withWeighbridge) checkWeighbridge(v, ctx);
-  });
-type Values = z.infer<typeof loadSchema>;
+function buildLoadSchema(t: ReturnType<typeof useI18n>["t"]) {
+  const text = (max: number) => z.string().max(max, t("common.maxChars", { max }));
+  return wbFields
+    .extend({
+      site_id: z.string().min(1, t("loads.chooseSiteError")),
+      reference: z
+        .string()
+        .trim()
+        .min(1, t("loads.enterRefError"))
+        .max(100, t("common.maxChars", { max: 100 })),
+      received_at: z.string(),
+      notes: text(4000),
+      kind: z.enum(["own_project", "external", "unknown"]),
+      project_id: z.string(),
+      org_name: text(300),
+      site_address: text(1000),
+      contact: text(300),
+      external_ref: text(200),
+      generator_registration_no: text(100),
+      transport_document_no: text(100),
+      vehicle_registration: text(50),
+      haulier: text(300),
+      declared_material: text(300),
+      declared_source_activity: z.enum(ACTIVITIES),
+      declared_by: text(300),
+      withWeighbridge: z.boolean(),
+    })
+    .superRefine((v, ctx) => {
+      if (v.kind === "own_project" && v.project_id === "") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["project_id"],
+          message: t("loads.chooseProjectError"),
+        });
+      }
+      if (v.withWeighbridge) checkWeighbridge(v, ctx, t);
+    });
+}
+type Values = z.infer<ReturnType<typeof buildLoadSchema>>;
 const FIELDS = [
   "site_id",
   "reference",
@@ -123,10 +138,12 @@ const rename = (f: string) => f.replace(/^(origin|weighbridge)\./, "");
 
 function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () => void }) {
   const { orgId } = useOrg();
+  const { t, localizeSiteKind, localizeOrigin, localizeActivity } = useI18n();
   const toast = useToast();
   const navigate = useNavigate();
   const sites = useSiteOptions(orgId);
   const create = useCreateLoad(orgId);
+  const loadSchema = useMemo(() => buildLoadSchema(t), [t]);
   const [formError, setFormError] = useState<string | null>(null);
   const { register, handleSubmit, setError, control, formState } = useForm<Values>({
     resolver: zodResolver(loadSchema),
@@ -183,7 +200,7 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
         },
         weighbridge: v.withWeighbridge ? toWeighbridgeBody(v) : null,
       });
-      toast.push("info", `Load ${v.reference} recorded.`);
+      toast.push("info", t("loads.createdToast", { reference: v.reference }));
       void navigate(`/orgs/${orgId}/loads/${created.id}`);
     } catch (e) {
       setFormError(applyServerError(e, setError, FIELDS, rename));
@@ -192,53 +209,65 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
 
   return (
     <FormCard
-      title="New incoming load"
+      title={t("loads.newTitle")}
       onSubmit={(e) => void submit(e)}
-      submit="Record load"
+      submit={t("loads.createButton")}
       busy={create.isPending}
       onCancel={onDone}
     >
       <FormGrid>
-        <SelectField label="Receiving site" error={err.site_id?.message} {...register("site_id")}>
-          <option value="">Choose a site…</option>
+        <SelectField
+          label={t("loads.receivingSiteLabel")}
+          error={err.site_id?.message}
+          {...register("site_id")}
+        >
+          <option value="">{t("common.chooseSiteOption")}</option>
           {sites.data?.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name} ({label(s.kind)})
+              {s.name} ({localizeSiteKind(s.kind)})
             </option>
           ))}
         </SelectField>
         <TextField
-          label="Load reference"
+          label={t("loads.loadRefFieldLabel")}
           error={err.reference?.message}
           {...register("reference")}
         />
         <TextField
-          label="Received at (default: now)"
+          label={t("loads.receivedAtDefaultLabel")}
           type="datetime-local"
           error={err.received_at?.message}
           {...register("received_at")}
         />
       </FormGrid>
-      <TextAreaField label="Notes" error={err.notes?.message} {...register("notes")} />
+      <TextAreaField
+        label={t("loads.notesLabel")}
+        error={err.notes?.message}
+        {...register("notes")}
+      />
 
       <fieldset>
-        <legend>Declared origin</legend>
-        <p>As stated by the sender or the paperwork. It is recorded as declared, not verified.</p>
+        <legend>{t("loads.originSection")}</legend>
+        <p>{t("loads.originDeclarativeNote")}</p>
         <FormGrid>
-          <SelectField label="Origin" error={err.kind?.message} {...register("kind")}>
+          <SelectField
+            label={t("loads.originKindLabel")}
+            error={err.kind?.message}
+            {...register("kind")}
+          >
             {ORIGIN_KINDS.map((k) => (
               <option key={k} value={k}>
-                {label(k)}
+                {localizeOrigin(k)}
               </option>
             ))}
           </SelectField>
           {kind === "own_project" ? (
             <SelectField
-              label="Project"
+              label={t("loads.projectLabel")}
               error={err.project_id?.message}
               {...register("project_id")}
             >
-              <option value="">Choose a project…</option>
+              <option value="">{t("common.chooseProjectOption")}</option>
               {projects.data?.items.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -247,62 +276,74 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
             </SelectField>
           ) : null}
           <TextField
-            label="Declared material"
+            label={t("loads.declaredMaterialLabel")}
             error={err.declared_material?.message}
             {...register("declared_material")}
           />
           <SelectField
-            label="Declared source activity"
+            label={t("loads.sourceActivityLabel")}
             error={err.declared_source_activity?.message}
             {...register("declared_source_activity")}
           >
             {ACTIVITIES.map((a) => (
               <option key={a} value={a}>
-                {label(a)}
+                {localizeActivity(a)}
               </option>
             ))}
           </SelectField>
           <TextField
-            label="Declared by"
+            label={t("loads.declaredByLabel")}
             error={err.declared_by?.message}
             {...register("declared_by")}
           />
-          <TextField label="Organisation" error={err.org_name?.message} {...register("org_name")} />
-          <TextField label="Contact" error={err.contact?.message} {...register("contact")} />
-          <TextField label="Haulier" error={err.haulier?.message} {...register("haulier")} />
           <TextField
-            label="Vehicle registration"
+            label={t("loads.orgShort")}
+            error={err.org_name?.message}
+            {...register("org_name")}
+          />
+          <TextField
+            label={t("loads.contactLabel")}
+            error={err.contact?.message}
+            {...register("contact")}
+          />
+          <TextField
+            label={t("loads.haulierLabel")}
+            error={err.haulier?.message}
+            {...register("haulier")}
+          />
+          <TextField
+            label={t("loads.vehicleRegLabel")}
             error={err.vehicle_registration?.message}
             {...register("vehicle_registration")}
           />
           <TextField
-            label="Transport document no."
+            label={t("loads.transportDocLabel")}
             error={err.transport_document_no?.message}
             {...register("transport_document_no")}
           />
           <TextField
-            label="Generator registration no."
+            label={t("loads.generatorRegLabel")}
             error={err.generator_registration_no?.message}
             {...register("generator_registration_no")}
           />
           <TextField
-            label="External reference"
+            label={t("loads.externalRefLabel")}
             error={err.external_ref?.message}
             {...register("external_ref")}
           />
         </FormGrid>
         <TextAreaField
-          label="Site address"
+          label={t("loads.siteAddressShort")}
           error={err.site_address?.message}
           {...register("site_address")}
         />
       </fieldset>
 
       <fieldset>
-        <legend>Weighbridge (measured)</legend>
+        <legend>{t("loads.weighbridgeMeasuredLegend")}</legend>
         <label>
-          <input type="checkbox" {...register("withWeighbridge")} /> Record the weighbridge ticket
-          now
+          <input type="checkbox" {...register("withWeighbridge")} />{" "}
+          {t("loads.recordTicketNowCheck")}
         </label>
         {withWb ? <WeighbridgeFields register={register} errors={err} mode={wbMode} /> : null}
       </fieldset>
@@ -315,6 +356,7 @@ const STATUSES = Object.keys(LOAD) as LoadStatus[];
 
 export function LoadsPage() {
   const { orgId, membership } = useOrg();
+  const { t, localizeStatus, localizeOrigin } = useI18n();
   const [params, setParams] = useSearchParams();
   const status = STATUSES.find((s) => s === params.get("status"));
   const originKind = ORIGIN_KINDS.find((k) => k === params.get("origin_kind"));
@@ -336,48 +378,50 @@ export function LoadsPage() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: "Incoming loads" }]} />
+      <Breadcrumbs items={[{ label: t("loads.title") }]} />
       <PageHeader
-        title="Incoming loads"
-        eyebrow="Post-demolition workflow"
-        description="Each load arrives with a declared origin, is weighed at the weighbridge, inspected with photographs and then accepted or rejected."
+        title={t("loads.title")}
+        eyebrow={t("loads.listEyebrow")}
+        description={t("loads.listDescription")}
         actions={
-          canWrite && !creating ? <Button onClick={() => setCreating(true)}>New load</Button> : null
+          canWrite && !creating ? (
+            <Button onClick={() => setCreating(true)}>{t("loads.newButtonShort")}</Button>
+          ) : null
         }
       />
       {creating ? (
         <NewLoadForm defaultSite={siteId ?? ""} onDone={() => setCreating(false)} />
       ) : null}
-      <Section title="Filter">
+      <Section title={t("common.filterTitle")}>
         <FormGrid>
           <SelectField
-            label="Status"
+            label={t("common.statusLabel")}
             value={status ?? ""}
             onChange={(e) => setFilter("status", e.target.value)}
           >
-            <option value="">All statuses</option>
+            <option value="">{t("projects.allStatuses")}</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
-                {label(s)}
+                {localizeStatus(s)}
               </option>
             ))}
           </SelectField>
           <SelectField
-            label="Declared origin"
+            label={t("loads.originSection")}
             value={originKind ?? ""}
             onChange={(e) => setFilter("origin_kind", e.target.value)}
           >
-            <option value="">Any origin</option>
+            <option value="">{t("loads.anyOriginOption")}</option>
             {ORIGIN_KINDS.map((k) => (
               <option key={k} value={k}>
-                {label(k)}
+                {localizeOrigin(k)}
               </option>
             ))}
           </SelectField>
         </FormGrid>
         {siteId ? (
           <p>
-            Showing one site’s loads. <Link to="?">Show all loads</Link>
+            {t("loads.oneSiteLoadsFilter")} <Link to="?">{t("loads.showAllLoads")}</Link>
           </p>
         ) : null}
       </Section>

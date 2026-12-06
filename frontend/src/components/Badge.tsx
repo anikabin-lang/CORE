@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { useI18n } from "../i18n/I18nProvider";
+
 import styles from "./Badge.module.css";
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger" | "muted" | "mock";
@@ -30,6 +32,8 @@ const TONES: Record<string, Tone> = {
   uploading: "info",
   processing: "info",
   // needs a person
+  unreviewed: "muted",
+  uncertain: "warning",
   inspecting: "warning",
   reviewed: "warning",
   partially_succeeded: "warning",
@@ -60,6 +64,7 @@ export function toneOf(status: string | null | undefined): Tone {
 
 /** A lifecycle status with its shared tone. */
 export function StatusBadge({ status }: { status: string | null | undefined }) {
+  const { localizeStatus } = useI18n();
   if (!status) return <Badge tone="muted">—</Badge>;
-  return <Badge tone={toneOf(status)}>{status.replaceAll("_", " ")}</Badge>;
+  return <Badge tone={toneOf(status)}>{localizeStatus(status)}</Badge>;
 }

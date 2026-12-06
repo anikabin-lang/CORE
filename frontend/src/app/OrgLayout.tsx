@@ -5,18 +5,20 @@ import { ErrorState, LoadingState } from "../components/States";
 import { useMe } from "../features/auth/queries";
 import { OrgContext } from "../features/organizations/OrgContext";
 import { useOrganization } from "../features/organizations/queries";
+import { useI18n } from "../i18n/I18nProvider";
 
 import { Shell } from "./Shell";
 import { StatusScreen } from "./StatusScreen";
 
 function NoAccess() {
+  const { t } = useI18n();
   return (
     <StatusScreen
-      code="403 · Organisation"
-      title="No access to this organisation"
-      actions={<Link to="/">Choose another organisation</Link>}
+      code={t("nav.noAccessCode")}
+      title={t("nav.noAccessTitle")}
+      actions={<Link to="/">{t("nav.noOrgTitle")}</Link>}
     >
-      <p>You are not a member of this organisation, or it does not exist.</p>
+      <p>{t("nav.noAccessBody")}</p>
     </StatusScreen>
   );
 }
@@ -28,13 +30,14 @@ function NoAccess() {
  */
 export function OrgLayout() {
   const { orgId = "" } = useParams();
+  const { t } = useI18n();
   const me = useMe();
   const membership = me.data?.memberships.find((m) => m.organization_id === orgId);
   const organization = useOrganization(membership ? orgId : null);
 
   if (!me.data) return <LoadingState />;
   if (!membership) return <NoAccess />;
-  if (organization.isPending) return <LoadingState label="Loading organisation…" />;
+  if (organization.isPending) return <LoadingState label={t("nav.loadingOrg")} />;
   if (organization.isError) {
     if (isApiError(organization.error) && [403, 404].includes(organization.error.status)) {
       return <NoAccess />;

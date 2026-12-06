@@ -11,7 +11,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import io
+import shutil
+import subprocess
+import tempfile
 import uuid
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -586,3 +590,121 @@ async def executions_rows(db: Database, t: Tenant, job: uuid.UUID) -> list[Any]:
             {"j": job},
         )
         return list(rows)
+
+
+def _synth_mp4_bytes(duration_s: float = 4.5) -> bytes:
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("ffmpeg not installed in test environment")
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "clip.mp4"
+        subprocess.run(  # noqa: S603
+            [
+                ffmpeg,
+                "-nostdin",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                f"testsrc=size=320x240:rate=10:duration={duration_s}",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:v",
+                "libx264",
+                "-y",
+                str(out),
+            ],
+            check=True,
+        )
+        return out.read_bytes()
+
+
+async def test_video_frames_extracted_and_eligible_for_inference(
+    app_db: Database,
+    media: MediaService,
+    storage: ObjectStorage,
+    run: Any,
+    two_orgs: tuple[Tenant, Tenant],
+) -> None:
+    """Uploading an MP4 enqueues video_frames, extracts EXIF-clean child frames
+    readable through Tenant queries, and updates the parent video metadata."""
+    a, b = two_orgs
+    clip = _synth_mp4_bytes(duration_s=4.5)
+    video_id = await upload(media, a, clip, "video/mp4")
+
+    queued = await media.get_media(a.ctx, video_id)
+    assert queued.kind == "video"
+    assert queued.processing_status == "queued"
+
+    outcome = await run()
+    assert outcome is Outcome.SUCCEEDED
+
+    parent = await media.get_media(a.ctx, video_id)
+    assert parent.processing_status == "succeeded"
+    assert parent.width == 320
+    assert parent.height == 240
+    assert parent.duration_ms is not None
+    assert 4300 <= parent.duration_ms <= 4700
+    assert parent.frame_count == 3
+    assert parent.thumbnail_url is not None
+
+    listed = (
+        await media.list_media(
+            a.ctx, inspection_id=a.domain.load_inspection, load_id=None, cursor=None, limit=20
+        )
+    ).items
+    frames = sorted(
+        [item for item in listed if item.parent_media_id == video_id],
+        key=lambda f: f.frame_index or 0,
+    )
+    assert len(frames) == 3
+    assert [f.frame_index for f in frames] == [0, 1, 2]
+    assert [f.frame_timestamp_ms for f in frames] == [0, 2000, 4000]
+    assert all(f.kind == "image" for f in frames)
+    assert all(f.processing_status == "succeeded" for f in frames)
+    assert all(f.preview_url and f.thumbnail_url for f in frames)
+
+    # Tenant isolation: B sees nothing from A's video or extracted frames.
+    b_items = (
+        await media.list_media(
+            b.ctx, inspection_id=b.domain.load_inspection, load_id=None, cursor=None, limit=50
+        )
+    ).items
+    assert not any(item.id == video_id or item.parent_media_id == video_id for item in b_items)
+
+    # Corrupt video fails cleanly via VideoProcessingError (media failed, job done).
+    bad_id = await upload(media, a, mp4(2048), "video/mp4")
+    assert await run() is Outcome.SUCCEEDED
+    bad_out = await media.get_media(a.ctx, bad_id)
+    assert bad_out.processing_status == "failed"
+    assert bad_out.processing_error_code == "video_unreadable"
+
+    # Extracted child frames are eligible inputs for ModelRun inference.
+    async with tenant_session(app_db, a.ctx) as s:
+        eligible_count = (
+            await s.execute(
+                text(
+                    "SELECT count(*) FROM core.media_asset "
+                    "WHERE organization_id = :org AND inspection_id = :i "
+                    "AND status = 'uploaded' AND kind = 'image' "
+                    "AND processing_status = 'succeeded' AND parent_media_id = :p"
+                ),
+                {"org": a.org.id, "i": a.domain.load_inspection, "p": video_id},
+            )
+        ).scalar_one()
+        keys = (
+            await s.execute(
+                text(
+                    "SELECT rendition_key, thumbnail_key FROM core.media_asset "
+                    "WHERE parent_media_id = :p"
+                ),
+                {"p": video_id},
+            )
+        ).all()
+    assert eligible_count == 3
+    assert len(keys) == 3
+    for r_key, t_key in keys:
+        assert await exists(storage, r_key)
+        assert await exists(storage, t_key)

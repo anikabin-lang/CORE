@@ -1,3 +1,5 @@
+import { useI18n } from "../i18n/I18nProvider";
+
 import { Badge } from "./Badge";
 
 /** True when an API record says its content is simulated (``source = "mock"``). */
@@ -7,8 +9,9 @@ export function isMockSource(source: string | null | undefined): boolean {
 
 /** The yellow marker for simulated AI output (D-005). It never says "live" or "model". */
 export function MockBadge() {
+  const { t } = useI18n();
   return (
-    <span title="Simulated output from the mock inference service. It is not real model output and not a human review.">
+    <span title={t("review.mockTooltip")}>
       <Badge tone="mock">MOCK DATA</Badge>
     </span>
   );

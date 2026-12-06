@@ -18,7 +18,7 @@ from app.modules.common import Strict
 Label = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.-]{0,99}$")]
 Unit = Annotated[float, Field(ge=0, le=1)]
 Comment = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
-Decision = Literal["accepted", "corrected", "rejected", "added"]
+Decision = Literal["accepted", "corrected", "uncertain", "rejected", "added"]
 
 
 class BoxIn(Strict):
@@ -69,7 +69,7 @@ class GeometryIn(Strict):
 
 
 class PredictionReviewCreate(Strict):
-    decision: Literal["accepted", "corrected", "rejected"]
+    decision: Literal["accepted", "corrected", "uncertain", "rejected"]
     corrected_label: Label | None = None
     corrected_geometry: GeometryIn | None = None
     comment: Comment | None = None

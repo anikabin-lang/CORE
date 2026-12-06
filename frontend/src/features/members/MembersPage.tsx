@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/States";
+import { useI18n } from "../../i18n/I18nProvider";
 import { Breadcrumbs, Loaded, PageHeader, Section } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
 
@@ -13,43 +14,44 @@ import { useInvitations, useMembers } from "./queries";
 /** Members and invitations of the organisation. The route is for ``org_admin`` only. */
 export function MembersPage() {
   const { orgId, organization } = useOrg();
+  const { t } = useI18n();
   const members = useMembers(orgId);
   const invitations = useInvitations(orgId);
   const [inviting, setInviting] = useState(false);
 
   return (
     <>
-      <Breadcrumbs items={[{ label: "Members" }]} />
+      <Breadcrumbs items={[{ label: t("members.title") }]} />
       <PageHeader
         eyebrow={organization.name}
-        title="Members"
-        description="Who can work in this organisation, and with which role. Only organisation admins see this page."
+        title={t("members.title")}
+        description={t("members.description")}
         actions={
-          inviting ? null : <Button onClick={() => setInviting(true)}>Invite someone</Button>
+          inviting ? null : (
+            <Button onClick={() => setInviting(true)}>{t("members.inviteButton")}</Button>
+          )
         }
       />
       {inviting ? <InviteForm onDone={() => setInviting(false)} /> : null}
 
-      <Section
-        title="Members"
-        note="An organisation always keeps at least one active organisation admin. Revoked access cannot be restored here: invite the person again."
-      >
+      <Section title={t("members.sectionMembers")} note={t("members.sectionMembersNote")}>
         <Loaded query={members}>
           {(rows) =>
-            rows.length === 0 ? <EmptyState title="No members" /> : <MembersTable members={rows} />
+            rows.length === 0 ? (
+              <EmptyState title={t("members.noMembers")} />
+            ) : (
+              <MembersTable members={rows} />
+            )
           }
         </Loaded>
       </Section>
 
-      <Section
-        title="Invitations"
-        note="Invitation links are sent by e-mail only and are never shown here. Each link works once and expires."
-      >
+      <Section title={t("members.sectionInvitations")} note={t("members.sectionInvitationsNote")}>
         <Loaded query={invitations}>
           {(rows) =>
             rows.length === 0 ? (
-              <EmptyState title="No invitations yet">
-                Invitations you send appear here with their status.
+              <EmptyState title={t("members.noInvitationsTitle")}>
+                {t("members.noInvitationsBody")}
               </EmptyState>
             ) : (
               <InvitationsTable invitations={rows} />

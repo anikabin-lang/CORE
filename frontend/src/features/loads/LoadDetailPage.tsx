@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Link, useParams } from "react-router";
 import { z } from "zod";
@@ -10,9 +10,10 @@ import { Button } from "../../components/Button";
 import { DataTable } from "../../components/DataTable";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toasts";
-import { label, LOAD, LOAD_ACCEPTS_INSPECTIONS, nextStates } from "../../lib/lifecycle";
+import { useI18n } from "../../i18n/I18nProvider";
+import { LOAD, LOAD_ACCEPTS_INSPECTIONS, nextStates } from "../../lib/lifecycle";
 import { can } from "../../lib/permissions";
-import { dash, dateTime } from "../common/format";
+import { dash } from "../common/format";
 import { StatusActions } from "../common/StatusActions";
 import {
   applyServerError,
@@ -40,10 +41,18 @@ import {
   WeighbridgeFields,
 } from "./weighbridge";
 
-const schema = wbFields
-  .extend({ correction_reason: z.string().max(1000, "At most 1000 characters") })
-  .superRefine((v, ctx) => checkWeighbridge(v, ctx));
-type Values = z.infer<typeof schema>;
+function buildWbSchema(t: ReturnType<typeof useI18n>["t"], correcting: boolean) {
+  const base = wbFields
+    .extend({ correction_reason: z.string().max(1000, t("common.maxChars", { max: 1000 })) })
+    .superRefine((v, ctx) => checkWeighbridge(v, ctx, t));
+  return correcting
+    ? base.refine((v) => v.correction_reason.trim() !== "", {
+        path: ["correction_reason"],
+        message: t("loads.wbReasonRequired"),
+      })
+    : base;
+}
+type Values = z.infer<ReturnType<typeof buildWbSchema>>;
 
 function WeighbridgeForm({
   loadId,
@@ -55,18 +64,13 @@ function WeighbridgeForm({
   onDone: () => void;
 }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const toast = useToast();
   const record = useRecordWeighbridge(orgId, loadId);
+  const schema = useMemo(() => buildWbSchema(t, Boolean(correcting)), [t, correcting]);
   const [formError, setFormError] = useState<string | null>(null);
   const { register, handleSubmit, setError, control, formState } = useForm<Values>({
-    resolver: zodResolver(
-      correcting
-        ? schema.refine((v) => v.correction_reason.trim() !== "", {
-            path: ["correction_reason"],
-            message: "Say why the record is corrected",
-          })
-        : schema,
-    ),
+    resolver: zodResolver(schema),
     defaultValues: { ...wbDefaults, correction_reason: "" },
   });
   const mode = useWatch({ control, name: "mode" });
@@ -80,7 +84,7 @@ function WeighbridgeForm({
           ? { supersedes_id: correcting.id, correction_reason: v.correction_reason.trim() }
           : {}),
       });
-      toast.push("info", correcting ? "Correction recorded." : "Weighbridge record added.");
+      toast.push("info", correcting ? t("loads.wbCorrectedToast") : t("loads.wbAddedToast"));
       onDone();
     } catch (e) {
       setFormError(applyServerError(e, setError, [...WB_NAMES, "correction_reason"]));
@@ -88,22 +92,17 @@ function WeighbridgeForm({
   });
   return (
     <FormCard
-      title={correcting ? "Correct weighbridge record" : "New weighbridge record"}
+      title={correcting ? t("loads.wbCorrectTitle") : t("loads.wbNewTitle")}
       onSubmit={(e) => void submit(e)}
-      submit={correcting ? "Record correction" : "Add record"}
+      submit={correcting ? t("loads.wbSubmitCorrect") : t("loads.wbSubmitAdd")}
       busy={record.isPending}
       onCancel={onDone}
     >
-      {correcting ? (
-        <p>
-          This adds a new record that supersedes the one with net {correcting.net_kg} kg. The
-          original is kept as history.
-        </p>
-      ) : null}
+      {correcting ? <p>{t("loads.wbSupersedesNote", { net: correcting.net_kg })}</p> : null}
       <WeighbridgeFields register={register} errors={err} mode={mode} />
       {correcting ? (
         <TextField
-          label="Reason for the correction"
+          label={t("loads.wbReasonLabel")}
           error={err.correction_reason?.message}
           {...register("correction_reason")}
         />
@@ -113,19 +112,16 @@ function WeighbridgeForm({
   );
 }
 
-const when = (r: Weighbridge) => dateTime(r.measured_at);
-
 function WeighbridgeSection({ load, canWrite }: { load: LoadDetail; canWrite: boolean }) {
+  const { t, formatDateTime } = useI18n();
+  const when = (r: Weighbridge) => formatDateTime(r.measured_at);
   const [form, setForm] = useState<{ correcting: Weighbridge | null } | null>(null);
   const current = load.weighbridge_records.filter((r) => r.is_current);
   const history = load.weighbridge_records.filter((r) => !r.is_current);
   return (
-    <Section
-      title="Measured weights (weighbridge)"
-      note="Measured at the weighbridge. Records are never edited; a correction adds a new record."
-    >
+    <Section title={t("loads.wbSectionTitle")} note={t("loads.wbSectionNote")}>
       {canWrite && !form ? (
-        <Button onClick={() => setForm({ correcting: null })}>Add weighbridge record</Button>
+        <Button onClick={() => setForm({ correcting: null })}>{t("loads.addWeighbridge")}</Button>
       ) : null}
       {form ? (
         <WeighbridgeForm
@@ -135,28 +131,28 @@ function WeighbridgeSection({ load, canWrite }: { load: LoadDetail; canWrite: bo
         />
       ) : null}
       {current.length === 0 ? (
-        <p>No weighbridge record yet.</p>
+        <p>{t("loads.wbNoRecordYet")}</p>
       ) : (
         <DataTable
-          caption="Current weighbridge records"
+          caption={t("loads.wbCurrentCaption")}
           rows={current}
           rowKey={(r) => r.id}
           columns={[
-            { header: "Net (kg)", cell: (r) => <strong>{r.net_kg}</strong> },
-            { header: "Gross (kg)", cell: (r) => dash(r.gross_kg) },
-            { header: "Tare (kg)", cell: (r) => dash(r.tare_kg) },
-            { header: "Ticket", cell: (r) => dash(r.ticket_reference) },
-            { header: "Measured", cell: when },
-            { header: "Entered in", cell: (r) => r.entered_unit },
+            { header: t("loads.wbColNetKg"), cell: (r) => <strong>{r.net_kg}</strong> },
+            { header: t("loads.wbColGrossKg"), cell: (r) => dash(r.gross_kg) },
+            { header: t("loads.wbColTareKg"), cell: (r) => dash(r.tare_kg) },
+            { header: t("loads.wbColTicket"), cell: (r) => dash(r.ticket_reference) },
+            { header: t("loads.wbColMeasured"), cell: when },
+            { header: t("loads.wbColEnteredIn"), cell: (r) => r.entered_unit },
             {
-              header: "Action",
+              header: t("common.actionCol"),
               cell: (r) =>
                 canWrite ? (
                   <Button variant="secondary" onClick={() => setForm({ correcting: r })}>
-                    Correct
+                    {t("loads.wbCorrectBtn")}
                   </Button>
                 ) : (
-                  "—"
+                  t("common.noneDash")
                 ),
             },
           ]}
@@ -164,17 +160,17 @@ function WeighbridgeSection({ load, canWrite }: { load: LoadDetail; canWrite: bo
       )}
       {history.length > 0 ? (
         <>
-          <h3>Superseded records</h3>
+          <h3>{t("loads.wbSupersededHeading")}</h3>
           <DataTable
-            caption="Superseded weighbridge records"
+            caption={t("loads.wbSupersededCaption")}
             rows={history}
             rowKey={(r) => r.id}
             columns={[
-              { header: "Net (kg)", cell: (r) => r.net_kg },
-              { header: "Measured", cell: when },
-              { header: "Ticket", cell: (r) => dash(r.ticket_reference) },
+              { header: t("loads.wbColNetKg"), cell: (r) => r.net_kg },
+              { header: t("loads.wbColMeasured"), cell: when },
+              { header: t("loads.wbColTicket"), cell: (r) => dash(r.ticket_reference) },
               {
-                header: "Superseded because",
+                header: t("loads.wbColSupersededWhy"),
                 cell: (r) =>
                   dash(
                     load.weighbridge_records.find((n) => n.supersedes_id === r.id)
@@ -191,36 +187,34 @@ function WeighbridgeSection({ load, canWrite }: { load: LoadDetail; canWrite: bo
 
 function Origin({ load }: { load: LoadDetail }) {
   const { orgId } = useOrg();
+  const { t, localizeOrigin, localizeActivity, formatDateTime } = useI18n();
   const o = load.origin;
   const project = useProject(orgId, o.project_id ?? "");
   return (
-    <Section
-      title="Declared origin"
-      note="As declared by the sender or the paperwork, not measured or verified."
-    >
+    <Section title={t("loads.originSection")} note={t("loads.originDetailNote")}>
       <Facts
         rows={[
-          ["Origin", label(o.kind)],
+          [t("loads.originKindLabel"), localizeOrigin(o.kind)],
           [
-            "Project",
+            t("loads.projectLabel"),
             o.project_id ? (
               <Link key="p" to={`/orgs/${orgId}/projects/${o.project_id}`}>
-                {project.data?.name ?? "Project"}
+                {project.data?.name ?? t("loads.projectLabel")}
               </Link>
             ) : null,
           ],
-          ["Declared material", o.declared_material],
-          ["Declared source activity", label(o.declared_source_activity)],
-          ["Declared by", o.declared_by],
-          ["Organisation", o.org_name],
-          ["Contact", o.contact],
-          ["Site address", o.site_address],
-          ["Haulier", o.haulier],
-          ["Vehicle registration", o.vehicle_registration],
-          ["Transport document no.", o.transport_document_no],
-          ["Generator registration no.", o.generator_registration_no],
-          ["External reference", o.external_ref],
-          ["Recorded", o.recorded_at ? dateTime(o.recorded_at) : null],
+          [t("loads.declaredMaterialLabel"), o.declared_material],
+          [t("loads.sourceActivityLabel"), localizeActivity(o.declared_source_activity)],
+          [t("loads.declaredByLabel"), o.declared_by],
+          [t("loads.orgShort"), o.org_name],
+          [t("loads.contactLabel"), o.contact],
+          [t("loads.siteAddressShort"), o.site_address],
+          [t("loads.haulierLabel"), o.haulier],
+          [t("loads.vehicleRegLabel"), o.vehicle_registration],
+          [t("loads.transportDocLabel"), o.transport_document_no],
+          [t("loads.generatorRegLabel"), o.generator_registration_no],
+          [t("loads.externalRefLabel"), o.external_ref],
+          [t("loads.recordedLabel"), o.recorded_at ? formatDateTime(o.recorded_at) : null],
         ]}
       />
     </Section>
@@ -229,6 +223,7 @@ function Origin({ load }: { load: LoadDetail }) {
 
 export function LoadDetailPage() {
   const { orgId, membership } = useOrg();
+  const { t, localizeStatus, formatDateTime } = useI18n();
   const { loadId = "" } = useParams();
   const load = useLoad(orgId, loadId);
   const site = useSite(orgId, load.data?.site_id ?? "");
@@ -242,30 +237,30 @@ export function LoadDetailPage() {
         <>
           <Breadcrumbs
             items={[
-              { label: "Incoming loads", to: `/orgs/${orgId}/loads` },
+              { label: t("loads.title"), to: `/orgs/${orgId}/loads` },
               { label: l.reference },
             ]}
           />
           <PageHeader
-            title={`Load ${l.reference}`}
-            eyebrow="Incoming load"
+            title={t("loads.titleLoadRef", { reference: l.reference })}
+            eyebrow={t("loads.eyebrowSingle")}
             badges={<StatusBadge status={l.status} />}
           />
           <Facts
             rows={[
               [
-                "Receiving site",
+                t("loads.receivingSiteLabel"),
                 <Link key="s" to={`/orgs/${orgId}/sites/${l.site_id}`}>
-                  {site.data?.name ?? "Site"}
+                  {site.data?.name ?? t("projects.siteColFallback")}
                 </Link>,
               ],
-              ["Received", dateTime(l.received_at)],
-              ["Notes", l.notes],
-              ["Updated", dateTime(l.updated_at)],
+              [t("loads.receivedLabel"), formatDateTime(l.received_at)],
+              [t("loads.notesLabel"), l.notes],
+              [t("loads.updatedLabel"), formatDateTime(l.updated_at)],
             ]}
           />
           {canWrite && nextStates(LOAD, l.status).length > 0 ? (
-            <Section title="Status">
+            <Section title={t("common.statusLabel")}>
               <StatusActions
                 states={nextStates(LOAD, l.status)}
                 onMove={(s) => setStatus.mutate(s as LoadStatus)}
@@ -279,10 +274,10 @@ export function LoadDetailPage() {
           <InspectionsSection
             parent={{ loadId: l.id }}
             accepts={LOAD_ACCEPTS_INSPECTIONS.includes(l.status)}
-            stateLabel={label(l.status)}
+            stateLabel={localizeStatus(l.status)}
           />
           <MediaSection
-            title="Load documents"
+            title={t("loads.documentsTitle")}
             target={{ loadId: l.id }}
             canUpload={canInspect}
             closedReason={null}

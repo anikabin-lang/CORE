@@ -5,8 +5,8 @@ import { Badge, StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { SourceBadge } from "../../components/MockBadge";
 import { EmptyState } from "../../components/States";
+import { useI18n } from "../../i18n/I18nProvider";
 import { can } from "../../lib/permissions";
-import { dateTime } from "../common/format";
 import { Breadcrumbs, Facts, Loaded, PageHeader, Section } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
 import { useBuilding, useProject } from "../projects/queries";
@@ -19,25 +19,18 @@ import { useInventoryItem, usePrediction, type Item } from "./queries";
 import { FrozenNotice, isFrozen } from "./SurveyInventorySection";
 import {
   amount,
-  CONDITIONS,
-  DIMENSION_BASES,
+  categoryLabel,
+  conditionLabel,
+  dimensionBasisLabel,
   isMockTaxonomy,
-  labelOf,
   person,
-  REUSE,
+  reuseLabel,
   words,
 } from "./vocabulary";
 
-function size(item: Item): string | null {
-  const parts = [item.width_mm, item.height_mm, item.depth_mm];
-  if (parts.every((p) => p === null)) return null;
-  const shown = parts.map((p) => (p === null ? "—" : String(Number(p)))).join(" × ");
-  const basis = item.dimension_basis ? ` (${labelOf(DIMENSION_BASES, item.dimension_basis)})` : "";
-  return `${shown} mm${basis}`;
-}
-
 function ItemCrumbs({ item }: { item: Item }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const survey = useSurvey(orgId, item.survey_id);
   const project = useProject(orgId, survey.data?.project_id ?? "");
   const building = useBuilding(orgId, survey.data?.building_id ?? "");
@@ -45,21 +38,24 @@ function ItemCrumbs({ item }: { item: Item }) {
   return (
     <Breadcrumbs
       items={[
-        { label: "Inventory", to: `/orgs/${orgId}/inventory` },
+        { label: t("inventory.title"), to: `/orgs/${orgId}/inventory` },
         ...(s
           ? [
               {
-                label: project.data?.name ?? "Project",
+                label: project.data?.name ?? t("projects.projectCol"),
                 to: `/orgs/${orgId}/projects/${s.project_id}`,
               },
               {
-                label: building.data?.name ?? "Building",
+                label: building.data?.name ?? t("projects.buildingCol"),
                 to: `/orgs/${orgId}/buildings/${s.building_id}`,
               },
             ]
           : []),
-        { label: "Survey", to: `/orgs/${orgId}/surveys/${item.survey_id}#inventory` },
-        { label: words(item.category) },
+        {
+          label: t("projects.surveyCol"),
+          to: `/orgs/${orgId}/surveys/${item.survey_id}#inventory`,
+        },
+        { label: categoryLabel(item.category, t) },
       ]}
     />
   );
@@ -67,6 +63,7 @@ function ItemCrumbs({ item }: { item: Item }) {
 
 function ItemDetail({ item }: { item: Item }) {
   const { orgId, membership, me } = useOrg();
+  const { t, formatDateTime } = useI18n();
   const survey = useSurvey(orgId, item.survey_id);
   const [adding, setAdding] = useState(false);
   const canWrite = can(membership.role, "inventory.write");
@@ -81,12 +78,22 @@ function ItemDetail({ item }: { item: Item }) {
   const prediction = usePrediction(orgId, detection?.prediction_id ?? null);
   const writable = canWrite && !frozen && item.status !== "withdrawn";
 
+  const size = () => {
+    const parts = [item.width_mm, item.height_mm, item.depth_mm];
+    if (parts.every((p) => p === null)) return null;
+    const shown = parts
+      .map((p) => (p === null ? t("common.noneDash") : String(Number(p))))
+      .join(" × ");
+    const basis = item.dimension_basis ? ` (${dimensionBasisLabel(item.dimension_basis, t)})` : "";
+    return `${shown} mm${basis}`;
+  };
+
   return (
     <>
       <ItemCrumbs item={item} />
       <PageHeader
-        eyebrow="Inventory item"
-        title={words(item.category)}
+        eyebrow={t("inventory.itemTitle")}
+        title={categoryLabel(item.category, t)}
         badges={
           <>
             <StatusBadge status={item.status} />
@@ -96,71 +103,75 @@ function ItemDetail({ item }: { item: Item }) {
         }
         description={
           item.category_basis === "ai_reviewed"
-            ? "Recorded from a reviewed detection. A person accepted or corrected it before the item was created."
-            : "Recorded manually by a person, without a detection."
+            ? t("inventory.recordedFromDetection")
+            : t("inventory.recordedManual")
         }
       />
       {survey.data && frozen ? <FrozenNotice /> : null}
       {writable ? (
-        <Section title="Decision">
+        <Section title={t("inventory.decisionTitle")}>
           <ItemActions item={item} />
         </Section>
       ) : null}
-      <Section title="Component">
+      <Section title={t("inventory.componentTitle")}>
         <Facts
           rows={[
-            ["Category", words(item.category)],
-            ["Subcategory", item.subcategory ? words(item.subcategory) : null],
-            ["Primary material", item.primary_material ? words(item.primary_material) : null],
-            ["Quantity", amount(item.quantity, item.unit)],
-            ["Condition", labelOf(CONDITIONS, item.condition)],
-            ["Reuse potential", labelOf(REUSE, item.reuse_potential)],
-            ["Size (W × H × D)", size(item)],
-            ["Level", item.level],
-            ["Zone or room", item.zone_or_room],
-            ["Location note", item.location_note],
-            ["Description", item.description],
+            [t("inventory.categoryLabel"), categoryLabel(item.category, t)],
+            [t("inventory.subcategoryLabel"), item.subcategory ? words(item.subcategory) : null],
+            [
+              t("inventory.primaryMaterialLabel"),
+              item.primary_material ? words(item.primary_material) : null,
+            ],
+            [t("inventory.quantityLabel"), amount(item.quantity, item.unit)],
+            [t("inventory.conditionLabel"), conditionLabel(item.condition, t)],
+            [t("inventory.reuseLabel"), reuseLabel(item.reuse_potential, t)],
+            [t("inventory.sizeLabel"), size()],
+            [t("inventory.levelLabel"), item.level],
+            [t("inventory.zoneLabel"), item.zone_or_room],
+            [t("inventory.locationNoteLabel"), item.location_note],
+            [t("inventory.descriptionLabel"), item.description],
           ]}
         />
       </Section>
       <Section
-        title="Provenance"
-        note={
-          mockTaxonomy
-            ? "The category vocabulary is a provisional mock taxonomy, pending the AI workstream's published taxonomy."
-            : undefined
-        }
+        title={t("inventory.provenanceTitle")}
+        note={mockTaxonomy ? t("inventory.provenanceMockNote") : undefined}
       >
         <Facts
           rows={[
             [
-              "Category basis",
-              item.category_basis === "ai_reviewed" ? "Reviewed detection" : "Manual",
+              t("inventory.categoryBasisLabel"),
+              item.category_basis === "ai_reviewed"
+                ? t("inventory.basisReviewed")
+                : t("inventory.basisManual"),
             ],
-            ["Taxonomy", `${item.taxonomy_id} / ${item.taxonomy_version}`],
+            [t("inventory.taxonomyLabel"), `${item.taxonomy_id} / ${item.taxonomy_version}`],
             [
-              "Created",
-              `${dateTime(item.created_at)} · ${person(item.created_by, me.user.id) ?? ""}`,
+              t("inventory.createdLabel"),
+              `${formatDateTime(item.created_at)} · ${person(item.created_by, me.user.id, t) ?? ""}`,
             ],
             [
-              "Confirmed",
+              t("inventory.confirmedLabel"),
               item.confirmed_at
-                ? `${dateTime(item.confirmed_at)} · ${person(item.confirmed_by, me.user.id) ?? ""}`
+                ? `${formatDateTime(item.confirmed_at)} · ${person(item.confirmed_by, me.user.id, t) ?? ""}`
                 : null,
             ],
-            ["Withdrawn", item.withdrawn_at ? dateTime(item.withdrawn_at) : null],
-            ["Withdraw reason", item.withdraw_reason],
-            ["Last changed", dateTime(item.updated_at)],
+            [
+              t("inventory.withdrawnLabel"),
+              item.withdrawn_at ? formatDateTime(item.withdrawn_at) : null,
+            ],
+            [t("inventory.withdrawReasonLabel"), item.withdraw_reason],
+            [t("inventory.lastChangedLabel"), formatDateTime(item.updated_at)],
           ]}
         />
       </Section>
       <Section
-        title="Evidence"
-        note="Photographs that support this item. Evidence is never removed; withdraw the item instead."
+        title={t("inventory.evidenceTitle")}
+        note={t("inventory.evidenceNote")}
         actions={
           writable && !adding ? (
             <Button variant="secondary" onClick={() => setAdding(true)}>
-              Add evidence
+              {t("inventory.addEvidenceSubmit")}
             </Button>
           ) : null
         }
@@ -169,9 +180,9 @@ function ItemDetail({ item }: { item: Item }) {
           <AddEvidenceForm item={item} onDone={() => setAdding(false)} />
         ) : null}
         {evidence.length === 0 ? (
-          <EmptyState title="No evidence">
-            This item has no photographs yet.
-            {item.category_basis === "manual" ? " Manual items do not need one." : ""}
+          <EmptyState title={t("inventory.noEvidenceTitle")}>
+            {t("inventory.noEvidenceText")}
+            {item.category_basis === "manual" ? t("inventory.noEvidenceManualExtra") : ""}
           </EmptyState>
         ) : (
           <EvidenceList evidence={evidence} />
@@ -179,7 +190,7 @@ function ItemDetail({ item }: { item: Item }) {
       </Section>
       <p>
         <Link to={`/orgs/${orgId}/surveys/${item.survey_id}#inventory`}>
-          Back to the survey&apos;s inventory
+          {t("inventory.backToSurvey")}
         </Link>
       </p>
     </>

@@ -1,11 +1,4 @@
 import type { Role } from "../../api/types";
+import { tStandalone } from "../../i18n/I18nProvider";
 
-const LABELS: Record<Role, string> = {
-  org_admin: "Organisation admin",
-  project_manager: "Project manager",
-  reviewer: "Reviewer",
-  operator: "Operator",
-  viewer: "Viewer",
-};
-
-export const roleLabel = (role: Role): string => LABELS[role];
+export const roleLabel = (role: Role): string => tStandalone(`roles.${role}`);

@@ -15,6 +15,11 @@ _READ = """
 SELECT m.id, m.inspection_id, m.incoming_load_id AS load_id, m.kind, m.original_filename,
        m.content_type, m.byte_size, m.status, m.sha256, m.rejection_code,
        m.upload_expires_at, m.verified_at, m.width, m.height, m.duration_ms, m.captured_at,
+       m.parent_media_id, m.frame_index, m.frame_timestamp_ms,
+       (SELECT count(*) FROM core.media_asset c
+         WHERE c.organization_id = m.organization_id
+           AND c.parent_media_id = m.id
+           AND c.status = 'uploaded') AS frame_count,
        CASE WHEN m.processing_status = 'queued' AND j.status = 'failed' THEN 'failed'
             ELSE m.processing_status END AS processing_status,
        CASE WHEN m.processing_status = 'queued' AND j.status = 'failed'
@@ -25,15 +30,16 @@ SELECT m.id, m.inspection_id, m.incoming_load_id AS load_id, m.kind, m.original_
        m.thumbnail_key, m.uploaded_by, m.created_at
   FROM core.media_asset AS m
   LEFT JOIN core.job AS j
-    ON j.organization_id = m.organization_id AND j.kind = 'media_rendition'
+    ON j.organization_id = m.organization_id
+   AND j.kind IN ('media_rendition', 'video_frames')
    AND j.media_asset_id = m.id
 """
 
 # What the upload flow needs, locked or not.
 _STATE = (
-    "id, organization_id, kind, content_type, byte_size, storage_key, status, sha256, "
-    "upload_expires_at, multipart_upload_id, multipart_part_size, objects_removed_at, "
-    "processing_status, rendition_key, thumbnail_key"
+    "id, organization_id, inspection_id, original_filename, uploaded_by, kind, content_type, "
+    "byte_size, storage_key, status, sha256, upload_expires_at, multipart_upload_id, "
+    "multipart_part_size, objects_removed_at, processing_status, rendition_key, thumbnail_key"
 )
 
 
@@ -218,6 +224,53 @@ async def record_processing(
         {"org": org, "id": media_id, "status": status, "code": code},
     )
     return result.first() is not None
+
+
+async def record_video_frames(
+    s: AsyncSession,
+    org: uuid.UUID,
+    media_id: uuid.UUID,
+    parent_values: dict[str, Any],
+    frames: list[dict[str, Any]],
+) -> bool:
+    """Record parent video metadata + extracted child frame assets inside a fenced transaction."""
+    updated = await s.execute(
+        text(
+            "UPDATE core.media_asset SET width = :width, height = :height, "
+            "duration_ms = :duration_ms, thumbnail_key = :thumbnail_key, "
+            "thumbnail_sha256 = :thumbnail_sha256, thumbnail_width = :thumbnail_width, "
+            "thumbnail_height = :thumbnail_height, processing_status = 'succeeded', "
+            "processing_error_code = NULL, processed_at = now(), updated_at = now() "
+            "WHERE organization_id = :org AND id = :id AND status = 'uploaded' "
+            "AND processing_status = 'queued' RETURNING id"
+        ),
+        {"org": org, "id": media_id, **parent_values},
+    )
+    if updated.first() is None:
+        return False
+
+    for frame in frames:
+        await s.execute(
+            text(
+                "INSERT INTO core.media_asset (id, organization_id, inspection_id, "
+                "incoming_load_id, kind, storage_key, original_filename, content_type, byte_size, "
+                "sha256, width, height, status, verified_at, processing_status, processed_at, "
+                "rendition_key, rendition_sha256, rendition_width, rendition_height, "
+                "rendition_version, thumbnail_key, thumbnail_sha256, thumbnail_width, "
+                "thumbnail_height, parent_media_id, frame_index, frame_timestamp_ms, "
+                "uploaded_by) "
+                "VALUES (:id, :org, :inspection_id, NULL, 'image', :storage_key, "
+                ":original_filename, 'image/jpeg', :byte_size, :sha256, :width, :height, "
+                "'uploaded', now(), 'succeeded', now(), :rendition_key, :rendition_sha256, "
+                ":rendition_width, :rendition_height, :rendition_version, :thumbnail_key, "
+                ":thumbnail_sha256, :thumbnail_width, :thumbnail_height, :parent_media_id, "
+                ":frame_index, :frame_timestamp_ms, :uploaded_by) "
+                "ON CONFLICT (organization_id, parent_media_id, frame_index) "
+                "WHERE parent_media_id IS NOT NULL DO NOTHING"
+            ),
+            {"org": org, "parent_media_id": media_id, **frame},
+        )
+    return True
 
 
 async def store_gps_allowed(s: AsyncSession, org: uuid.UUID) -> bool:

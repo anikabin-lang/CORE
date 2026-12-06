@@ -6,19 +6,19 @@ import { Button } from "../../components/Button";
 import { DataTable } from "../../components/DataTable";
 import { SelectField } from "../../components/Fields";
 import { useToast } from "../../components/Toasts";
-import { dateTime } from "../common/format";
+import { useI18n } from "../../i18n/I18nProvider";
 import { ActionError } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
 
 import styles from "./members.module.css";
 import { ROLES, useChangeRole, useRevokeMember, type Member } from "./queries";
-import { roleLabel } from "./roles";
 
 type Mode = "idle" | "role" | "revoke";
 
 /** Change role or revoke access, one row at a time. Revoked members have no actions. */
 function MemberActions({ member, isSelf }: { member: Member; isSelf: boolean }) {
   const { orgId } = useOrg();
+  const { t, localizeRole } = useI18n();
   const toast = useToast();
   const changeRole = useChangeRole(orgId);
   const revoke = useRevokeMember(orgId);
@@ -37,7 +37,10 @@ function MemberActions({ member, isSelf }: { member: Member; isSelf: boolean }) 
   const saveRole = async () => {
     try {
       await changeRole.mutateAsync({ membershipId: member.membership_id, role });
-      toast.push("info", `${name} is now ${roleLabel(role).toLowerCase()}.`);
+      toast.push(
+        "info",
+        t("members.roleChangedToast", { name, role: localizeRole(role).toLowerCase() }),
+      );
       setMode("idle");
     } catch {
       // shown inline below
@@ -47,37 +50,41 @@ function MemberActions({ member, isSelf }: { member: Member; isSelf: boolean }) 
   const confirmRevoke = async () => {
     try {
       await revoke.mutateAsync(member.membership_id);
-      toast.push("info", `${name} no longer has access.`);
+      toast.push("info", t("members.accessRevokedToast", { name }));
       setMode("idle");
     } catch {
       // shown inline below
     }
   };
 
-  if (member.status === "revoked") return <span aria-label="No actions">—</span>;
+  if (member.status === "revoked") {
+    return <span aria-label={t("members.noActions")}>{t("common.noneDash")}</span>;
+  }
 
   return (
     <div>
       {mode === "idle" ? (
         <div className={styles.rowActions}>
           <Button variant="secondary" onClick={() => setMode("role")}>
-            Change role<span className="visually-hidden"> of {name}</span>
+            {t("members.changeRoleBtn")}
+            <span className="visually-hidden">{t("members.changeRoleOfSr", { name })}</span>
           </Button>
           <Button variant="danger" onClick={() => setMode("revoke")}>
-            Revoke access<span className="visually-hidden"> of {name}</span>
+            {t("members.revokeAccessBtn")}
+            <span className="visually-hidden">{t("members.revokeAccessOfSr", { name })}</span>
           </Button>
         </div>
       ) : null}
       {mode === "role" ? (
         <div className={styles.rowActions}>
           <SelectField
-            label={`New role for ${name}`}
+            label={t("members.newRoleForLabel", { name })}
             value={role}
             onChange={(e) => setRole(e.target.value as Role)}
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
-                {roleLabel(r)}
+                {localizeRole(r)}
               </option>
             ))}
           </SelectField>
@@ -86,28 +93,26 @@ function MemberActions({ member, isSelf }: { member: Member; isSelf: boolean }) 
             disabled={role === member.role}
             onClick={() => void saveRole()}
           >
-            Save role
+            {t("members.saveRoleBtn")}
           </Button>
           <Button variant="secondary" onClick={close}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           {isSelf && member.role === "org_admin" && role !== "org_admin" ? (
-            <p className={styles.warning}>You will lose access to member management.</p>
+            <p className={styles.warning}>{t("members.roleLossWarning")}</p>
           ) : null}
         </div>
       ) : null}
       {mode === "revoke" ? (
         <div className={styles.rowActions}>
           <p className={styles.warning}>
-            {isSelf
-              ? "Revoke your own access? You will be signed out of this organisation."
-              : `Revoke ${name}'s access? Only a new invitation can restore it.`}
+            {isSelf ? t("members.revokeSelfWarning") : t("members.revokeOtherWarning", { name })}
           </p>
           <Button variant="danger" busy={revoke.isPending} onClick={() => void confirmRevoke()}>
-            Confirm revoke
+            {t("members.confirmRevokeBtn")}
           </Button>
           <Button variant="secondary" onClick={close}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         </div>
       ) : null}
@@ -118,32 +123,35 @@ function MemberActions({ member, isSelf }: { member: Member; isSelf: boolean }) 
 
 export function MembersTable({ members }: { members: Member[] }) {
   const { me } = useOrg();
+  const { t, localizeRole, formatDateTime } = useI18n();
   return (
     <DataTable
-      caption="Members"
+      caption={t("members.sectionMembers")}
       rows={members}
       rowKey={(m) => m.membership_id}
       columns={[
         {
-          header: "Name",
+          header: t("members.nameCol"),
           cell: (m) => (
             <div className={styles.person}>
               <strong>
-                {m.display_name || "—"}
-                {m.user_id === me.user.id ? <span className={styles.you}>You</span> : null}
+                {m.display_name || t("common.noneDash")}
+                {m.user_id === me.user.id ? (
+                  <span className={styles.you}>{t("members.youBadge")}</span>
+                ) : null}
               </strong>
               <span>{m.email}</span>
             </div>
           ),
         },
-        { header: "Role", cell: (m) => roleLabel(m.role) },
-        { header: "Status", cell: (m) => <StatusBadge status={m.status} /> },
+        { header: t("members.roleLabel"), cell: (m) => localizeRole(m.role) },
+        { header: t("members.statusCol"), cell: (m) => <StatusBadge status={m.status} /> },
         {
-          header: "Added",
-          cell: (m) => <span className={styles.mono}>{dateTime(m.created_at)}</span>,
+          header: t("members.addedCol"),
+          cell: (m) => <span className={styles.mono}>{formatDateTime(m.created_at)}</span>,
         },
         {
-          header: "Actions",
+          header: t("members.actionsCol"),
           cell: (m) => <MemberActions member={m} isSelf={m.user_id === me.user.id} />,
         },
       ]}

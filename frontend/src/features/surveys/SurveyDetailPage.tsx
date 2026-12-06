@@ -1,9 +1,9 @@
 import { useParams } from "react-router";
 
 import { Badge } from "../../components/Badge";
-import { label, nextStates, SURVEY, SURVEY_ACCEPTS_INSPECTIONS } from "../../lib/lifecycle";
+import { useI18n } from "../../i18n/I18nProvider";
+import { nextStates, SURVEY, SURVEY_ACCEPTS_INSPECTIONS } from "../../lib/lifecycle";
 import { can } from "../../lib/permissions";
-import { date, dateTime } from "../common/format";
 import { StatusActions } from "../common/StatusActions";
 import { Breadcrumbs, Facts, Loaded, PageHeader, Section } from "../common/ui";
 import { InspectionsSection } from "../inspections/InspectionsSection";
@@ -15,6 +15,7 @@ import { useSetSurveyStatus, useSurvey, type SurveyStatus } from "./queries";
 
 export function SurveyDetailPage() {
   const { orgId, membership } = useOrg();
+  const { t, localizeStatus, formatDate, formatDateTime } = useI18n();
   const { surveyId = "" } = useParams();
   const survey = useSurvey(orgId, surveyId);
   const project = useProject(orgId, survey.data?.project_id ?? "");
@@ -28,30 +29,33 @@ export function SurveyDetailPage() {
         <>
           <Breadcrumbs
             items={[
-              { label: "Projects", to: `/orgs/${orgId}/projects` },
+              { label: t("projects.title"), to: `/orgs/${orgId}/projects` },
               {
-                label: project.data?.name ?? "Project",
+                label: project.data?.name ?? t("projects.projectCol"),
                 to: `/orgs/${orgId}/projects/${s.project_id}`,
               },
               {
-                label: building.data?.name ?? "Building",
+                label: building.data?.name ?? t("projects.buildingCol"),
                 to: `/orgs/${orgId}/buildings/${s.building_id}`,
               },
-              { label: "Survey" },
+              { label: t("projects.surveyCol") },
             ]}
           />
-          <PageHeader title="Pre-demolition survey" badges={<Badge>{label(s.status)}</Badge>} />
+          <PageHeader
+            title={t("projects.surveyPageTitle")}
+            badges={<Badge>{localizeStatus(s.status)}</Badge>}
+          />
           <Facts
             rows={[
-              ["Surveyor", s.surveyor_name],
-              ["Started on", s.started_on ? date(s.started_on) : null],
-              ["Completed on", s.completed_on ? date(s.completed_on) : null],
-              ["Summary", s.summary],
-              ["Updated", dateTime(s.updated_at)],
+              [t("projects.surveyorLabel"), s.surveyor_name],
+              [t("projects.startedOnLabel"), s.started_on ? formatDate(s.started_on) : null],
+              [t("projects.completedOnLabel"), s.completed_on ? formatDate(s.completed_on) : null],
+              [t("projects.summaryLabel"), s.summary],
+              [t("projects.updatedCol"), formatDateTime(s.updated_at)],
             ]}
           />
           {canWrite && nextStates(SURVEY, s.status).length > 0 ? (
-            <Section title="Status">
+            <Section title={t("common.statusLabel")}>
               <StatusActions
                 states={nextStates(SURVEY, s.status)}
                 onMove={(next) => setStatus.mutate({ status: next as SurveyStatus })}
@@ -64,7 +68,7 @@ export function SurveyDetailPage() {
           <InspectionsSection
             parent={{ surveyId: s.id }}
             accepts={SURVEY_ACCEPTS_INSPECTIONS.includes(s.status)}
-            stateLabel={label(s.status)}
+            stateLabel={localizeStatus(s.status)}
           />
           <SurveyInventorySection survey={s} />
         </>

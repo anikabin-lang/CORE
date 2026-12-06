@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "../../components/Button";
 import { SelectField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
+import { useI18n } from "../../i18n/I18nProvider";
 import { blank } from "../common/format";
 import { ActionError } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
@@ -11,10 +12,12 @@ import { BoxFields } from "./BoxFields";
 import { LABEL_PATTERN, boxError, rectanglePolygon, type Box } from "./geometry";
 import { useAddDetection, type AddedDetectionBody } from "./queries";
 import styles from "./review.module.css";
+import { classOf, taxonomyClasses } from "./taxonomy";
 
 /**
- * Record something the model missed. The box comes from drawing on the photograph
- * or from the number fields (the keyboard route); both edit the same draft.
+ * Record a missed material or object detection as a human-added review entry
+ * (never inserted into the ML response). Supports dragging a rectangle on the
+ * photograph or adjusting numeric coordinates for keyboard accessibility.
  */
 export function AddDetectionForm({
   mediaId,
@@ -36,7 +39,9 @@ export function AddDetectionForm({
   onDrawing: (on: boolean) => void;
 }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const add = useAddDetection(orgId, mediaId);
+  const isSegmentation = taxonomy?.startsWith("core-materials-cdwseg") ?? false;
   const [type, setType] = useState(defaultType);
   const [label, setLabel] = useState("");
   const [comment, setComment] = useState("");
@@ -44,28 +49,35 @@ export function AddDetectionForm({
   const [done, setDone] = useState<string | null>(null);
   const box = draft ?? { x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
   const listId = `added-labels-${mediaId}`;
+  const segClasses = taxonomyClasses(t);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const code = label.trim();
-    if (!LABEL_PATTERN.test(code)) {
-      return setProblem(
-        "Enter the label code: lower-case letters, digits, '_', '.' or '-', starting with a letter.",
-      );
+    if (!code) {
+      return setProblem(isSegmentation ? t("review.chooseMaterialErr") : t("review.enterLabelErr"));
     }
-    const err = boxError(box);
+    if (!LABEL_PATTERN.test(code)) {
+      return setProblem(t("review.labelRuleErr"));
+    }
+    const err = boxError(box, t);
     if (err) return setProblem(err);
+
+    const effectiveType = isSegmentation ? "region" : type;
     const body: AddedDetectionBody = {
-      type,
+      type: effectiveType,
       label: code,
-      geometry: type === "instance" ? { bbox: box } : { polygons: [rectanglePolygon(box)] },
+      geometry:
+        effectiveType === "instance" ? { bbox: box } : { polygons: [rectanglePolygon(box)] },
     };
     const c = blank(comment);
     if (c) body.comment = c;
     setProblem(null);
+
+    const friendly = classOf(code, t)?.name ?? code;
     add.mutate(body, {
       onSuccess: () => {
-        setDone(`Added ${code}.`);
+        setDone(t("review.savedManualDetection", { name: friendly }));
         setLabel("");
         setComment("");
         onDraft(null);
@@ -74,19 +86,122 @@ export function AddDetectionForm({
     });
   };
 
+  if (isSegmentation) {
+    return (
+      <form
+        className={styles.addForm}
+        aria-label={t("review.addMissedFormAria")}
+        onSubmit={onSubmit}
+        noValidate
+      >
+        <h4>{t("review.addedMissedSummary")}</h4>
+        <p className={styles.small}>{t("review.addMissedBody")}</p>
+
+        <div className={styles.buttons}>
+          <Button
+            variant="secondary"
+            aria-pressed={drawing}
+            onClick={() => {
+              if (!draft) onDraft(box);
+              onDrawing(!drawing);
+            }}
+          >
+            {drawing ? t("review.doneDrawingBtn") : t("review.drawRectBtn")}
+          </Button>
+          {draft ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                onDraft(null);
+                onDrawing(false);
+              }}
+            >
+              {t("review.clearRectBtn")}
+            </Button>
+          ) : null}
+        </div>
+
+        <p className={styles.mono}>
+          {draft
+            ? t("review.drawnAreaInfo", {
+                w: Math.round(box.w * 100),
+                h: Math.round(box.h * 100),
+              })
+            : t("review.noRectDrawnHint")}
+        </p>
+
+        <fieldset className={styles.fieldset}>
+          <legend>{t("review.selectMaterialLegend")}</legend>
+          <div className={styles.taxonomyChoiceGrid}>
+            {segClasses.map((cls) => (
+              <label
+                key={cls.code}
+                className={`${styles.taxonomyOption} ${label === cls.code ? styles.taxonomyOptionSelected : ""}`}
+              >
+                <input
+                  type="radio"
+                  name={`add-material-${mediaId}`}
+                  value={cls.code}
+                  checked={label === cls.code}
+                  onChange={() => setLabel(cls.code)}
+                />
+                <span
+                  className={styles.swatch}
+                  style={{ backgroundColor: cls.colour }}
+                  aria-hidden="true"
+                />
+                <span className={styles.taxonomyOptionText}>
+                  <strong>{cls.name}</strong>
+                  {cls.note ? <small className={styles.classNote}>{cls.note}</small> : null}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <details className={styles.history}>
+          <summary>{t("review.adjustCoordsSummary")}</summary>
+          <BoxFields legend={t("review.posLegend")} box={box} onChange={onDraft} />
+        </details>
+
+        <TextField
+          label={t("review.noteOptionalLabel")}
+          placeholder={t("review.missedPlaceholder")}
+          value={comment}
+          maxLength={2000}
+          onChange={(e) => setComment(e.target.value)}
+        />
+
+        {problem ? (
+          <p role="alert" className={styles.error}>
+            {problem}
+          </p>
+        ) : null}
+        <ActionError error={add.error} />
+        {done && !add.isPending ? (
+          <p role="status" className={styles.small}>
+            {done}
+          </p>
+        ) : null}
+
+        <div className={styles.buttons}>
+          <Button type="submit" busy={add.isPending}>
+            {t("review.saveMissedMaterial")}
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
   return (
     <form
       className={styles.addForm}
-      aria-label="Add a missed detection"
+      aria-label={t("review.addMissedGenericTitle")}
       onSubmit={onSubmit}
       noValidate
     >
-      <h4>Add a missed detection</h4>
-      <p className={styles.small}>
-        Draw a rectangle on the photograph, or type its position below. A region is saved as that
-        rectangle. Added detections are recorded as a reviewer&apos;s work, not the model&apos;s,
-        and cannot be withdrawn here once saved.
-      </p>
+      <h4>{t("review.addMissedGenericTitle")}</h4>
+      <p className={styles.small}>{t("review.addMissedGenericBody")}</p>
       <div className={styles.buttons}>
         <Button
           variant="secondary"
@@ -96,19 +211,19 @@ export function AddDetectionForm({
             onDrawing(!drawing);
           }}
         >
-          {drawing ? "Stop drawing" : "Draw on photograph"}
+          {drawing ? t("review.stopDrawingButton") : t("review.drawOnPhotoBtn")}
         </Button>
       </div>
       <SelectField
-        label="Kind"
+        label={t("review.kindLabel")}
         value={type}
         onChange={(e) => setType(e.target.value as "instance" | "region")}
       >
-        <option value="instance">Object (box)</option>
-        <option value="region">Material region (rectangle)</option>
+        <option value="instance">{t("review.kindInstance")}</option>
+        <option value="region">{t("review.kindRegion")}</option>
       </SelectField>
       <TextField
-        label="Label"
+        label={t("review.labelFieldLabel")}
         value={label}
         list={listId}
         autoComplete="off"
@@ -120,13 +235,9 @@ export function AddDetectionForm({
           <option key={l} value={l} />
         ))}
       </datalist>
-      <p className={styles.small}>
-        The API does not publish the label list yet; the server checks the label
-        {taxonomy ? ` against ${taxonomy}` : " against this inspection's taxonomy"}.
-      </p>
-      <BoxFields legend="Position (0–1 of the image)" box={box} onChange={onDraft} />
+      <BoxFields legend={t("review.posLegend")} box={box} onChange={onDraft} />
       <TextField
-        label="Comment (optional)"
+        label={t("review.commentOptional")}
         value={comment}
         maxLength={2000}
         onChange={(e) => setComment(e.target.value)}
@@ -144,7 +255,7 @@ export function AddDetectionForm({
       ) : null}
       <div className={styles.buttons}>
         <Button type="submit" busy={add.isPending}>
-          Add detection
+          {t("review.addDetectionSubmit")}
         </Button>
       </div>
     </form>

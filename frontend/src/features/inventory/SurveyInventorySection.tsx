@@ -5,65 +5,79 @@ import type { Survey } from "../../api/types";
 import { Badge, StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { SelectField } from "../../components/Fields";
+import { useI18n } from "../../i18n/I18nProvider";
 import { can } from "../../lib/permissions";
-import { dateTime } from "../common/format";
 import { PagedTable, Section } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
 
 import { CreateItemForm } from "./CreateItemForm";
 import styles from "./inventory.module.css";
 import { useSurveyInventory, type Item, type ItemStatus } from "./queries";
-import { amount, isMockTaxonomy, labelOf, REUSE, words } from "./vocabulary";
+import { amount, categoryLabel, isMockTaxonomy, reuseLabel, words } from "./vocabulary";
 
 /** True when the survey's inventory can no longer change (D-028: a completed survey freezes it). */
 export const isFrozen = (survey: Pick<Survey, "status">): boolean => survey.status === "completed";
 
 export function FrozenNotice() {
+  const { t } = useI18n();
   return (
     <p className={styles.notice} role="note">
-      <strong>Frozen</strong>
-      This survey is completed, so its inventory is frozen: no new items, edits, evidence,
-      confirmations or withdrawals.
+      <strong>{t("inventory.frozenTitle")}</strong>
+      {t("inventory.frozenBody")}
     </p>
   );
 }
 
 function ItemsTable({ surveyId, status }: { surveyId: string; status: ItemStatus | undefined }) {
   const { orgId } = useOrg();
+  const { t, formatDateTime } = useI18n();
   const items = useSurveyInventory(orgId, surveyId, status);
+  const statusDisplay = status
+    ? status === "draft"
+      ? t("inventory.statusDraft")
+      : status === "confirmed"
+        ? t("inventory.statusConfirmed")
+        : t("inventory.statusWithdrawn")
+    : "";
   return (
     <PagedTable<Item>
       query={items}
-      caption="Inventory items"
+      caption={t("inventory.itemsCaption")}
       rowKey={(i) => i.id}
       empty={{
-        title: status ? `No ${status} items` : "No inventory items yet",
-        text: "Items are recorded from reviewed detections or entered manually.",
+        title: status
+          ? t("inventory.noStatusItems", { status: statusDisplay.toLowerCase() })
+          : t("inventory.noItemsYet"),
+        text: t("inventory.emptyRecordedText"),
       }}
       columns={[
         {
-          header: "Component",
+          header: t("inventory.colComponent"),
           cell: (i) => (
             <span className={styles.choiceText}>
-              <Link to={`/orgs/${orgId}/inventory-items/${i.id}`}>{words(i.category)}</Link>
+              <Link to={`/orgs/${orgId}/inventory-items/${i.id}`}>
+                {categoryLabel(i.category, t)}
+              </Link>
               {i.subcategory ? <span className={styles.meta}>{words(i.subcategory)}</span> : null}
             </span>
           ),
         },
-        { header: "Quantity", cell: (i) => amount(i.quantity, i.unit) },
+        { header: t("inventory.quantityLabel"), cell: (i) => amount(i.quantity, i.unit) },
         {
-          header: "Basis",
+          header: t("inventory.colBasis"),
           cell: (i) => (
             <span className={styles.choiceBadges}>
-              {i.category_basis === "ai_reviewed" ? "Reviewed detection" : "Manual"}
+              {i.category_basis === "ai_reviewed"
+                ? t("inventory.basisReviewed")
+                : t("inventory.basisManual")}
               {isMockTaxonomy(i.taxonomy_id) ? <Badge tone="mock">MOCK TAXONOMY</Badge> : null}
             </span>
           ),
         },
-        { header: "Reuse", cell: (i) => labelOf(REUSE, i.reuse_potential) },
-        { header: "Status", cell: (i) => <StatusBadge status={i.status} /> },
-        { header: "Evidence", cell: (i) => String(i.evidence_count) },
-        { header: "Created", cell: (i) => dateTime(i.created_at) },
+        { header: t("inventory.colReuse"), cell: (i) => reuseLabel(i.reuse_potential, t) },
+        { header: t("inventory.colStatus"), cell: (i) => <StatusBadge status={i.status} /> },
+        { header: t("inventory.colEvidence"), cell: (i) => String(i.evidence_count) },
+        { header: t("inventory.colCreated"), cell: (i) => formatDateTime(i.created_at) },
       ]}
     />
   );
@@ -72,6 +86,7 @@ function ItemsTable({ surveyId, status }: { surveyId: string; status: ItemStatus
 /** A survey's component inventory: its items, and a form to record one while it is open. */
 export function SurveyInventorySection({ survey }: { survey: Survey }) {
   const { membership } = useOrg();
+  const { t } = useI18n();
   const [creating, setCreating] = useState(false);
   const [status, setStatus] = useState<ItemStatus | "">("");
   const frozen = isFrozen(survey);
@@ -85,11 +100,11 @@ export function SurveyInventorySection({ survey }: { survey: Survey }) {
   return (
     <div id="inventory" ref={anchor}>
       <Section
-        title="Component inventory"
-        note="Reusable and recoverable components recorded in this survey. Draft items must be confirmed or withdrawn before the survey can be completed."
+        title={t("inventory.sectionTitle")}
+        note={t("inventory.sectionNote")}
         actions={
           canWrite && !frozen && !creating ? (
-            <Button onClick={() => setCreating(true)}>New inventory item</Button>
+            <Button onClick={() => setCreating(true)}>{t("inventory.newButton")}</Button>
           ) : null
         }
       >
@@ -99,14 +114,14 @@ export function SurveyInventorySection({ survey }: { survey: Survey }) {
         ) : null}
         <div className={styles.filter}>
           <SelectField
-            label="Show"
+            label={t("inventory.showLabel")}
             value={status}
             onChange={(e) => setStatus(e.target.value as ItemStatus | "")}
           >
-            <option value="">All items</option>
-            <option value="draft">Draft</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="withdrawn">Withdrawn</option>
+            <option value="">{t("inventory.allItems")}</option>
+            <option value="draft">{t("inventory.statusDraft")}</option>
+            <option value="confirmed">{t("inventory.statusConfirmed")}</option>
+            <option value="withdrawn">{t("inventory.statusWithdrawn")}</option>
           </SelectField>
         </div>
         <ItemsTable surveyId={survey.id} status={status || undefined} />

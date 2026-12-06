@@ -34,6 +34,7 @@ def test_kinds() -> None:
     assert {str(k) for k in JobKind} == {
         "media_pending_expiry",
         "media_rendition",
+        "video_frames",
         "inference_chunk",
     }
 

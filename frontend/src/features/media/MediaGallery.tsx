@@ -4,26 +4,30 @@ import type { Media } from "../../api/types";
 import { Badge, toneOf } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { EmptyState, ErrorState, LoadingState } from "../../components/States";
+import { useI18n } from "../../i18n/I18nProvider";
+import { formatTimestampMs } from "../common/format";
 
 import styles from "./media.module.css";
 import { shownState, type Shown } from "./queries";
 
-/** The DOM id of a photograph's tile, so the viewer can give focus back to it. */
+/** The DOM id of a media tile, so the viewer can give focus back to it. */
 export const tileId = (mediaId: string) => `photo-tile-${mediaId}`;
 
-/** A photograph can be opened once its preview exists. */
+/** A photograph or extracted video can be opened once its preview/frames exist. */
 export const canOpen = (m: Media) =>
-  m.kind === "image" && shownState(m) === "ready" && Boolean(m.preview_url);
+  shownState(m) === "ready" &&
+  ((m.kind === "image" && Boolean(m.preview_url)) ||
+    (m.kind === "video" && (m.frame_count ?? 0) > 0));
 
-const WHY_NOT: Partial<Record<Shown, string>> = {
-  pending: "Waiting for the upload to finish",
-  processing: "Preview is being prepared",
-  failed: "No preview: processing failed",
-  expired: "Upload window closed",
-  cancelled: "Upload cancelled",
-};
+function visibleDurationMs(ms: number | null | undefined): string | null {
+  if (ms === null || ms === undefined || ms <= 0) return null;
+  return formatTimestampMs(ms);
+}
 
-/** Thumbnails of an inspection's photographs; ready ones open the viewer. */
+/**
+ * Thumbnails of an inspection's uploaded photographs and videos; child frames extracted
+ * from a video open seamlessly via their parent video tile inside the Workbench.
+ */
 export function MediaGallery({
   query,
   label,
@@ -37,28 +41,64 @@ export function MediaGallery({
   selectedId?: string | null | undefined;
   onOpen: (media: Media) => void;
 }) {
+  const { t, formatNumber } = useI18n();
+  const whyNot: Partial<Record<Shown, string>> = {
+    pending: t("media.shownStates.waitingUpload"),
+    processing: t("media.shownStates.preparingPreview"),
+    failed: t("media.shownStates.processingFailed"),
+    expired: t("media.shownStates.uploadClosed"),
+    cancelled: t("media.shownStates.uploadCancelled"),
+  };
+
   if (query.isPending) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  const items = query.data.pages.flatMap((p) => p.items);
-  if (items.length === 0) return <EmptyState title="Nothing attached yet" />;
+  const allItems = query.data.pages.flatMap((p) => p.items);
+  // Child frames live inside their parent video's timeline in the Workbench, keeping the gallery clean.
+  const topLevel = allItems.filter((m) => !m.parent_media_id);
+  if (topLevel.length === 0) return <EmptyState title={t("media.nothingAttached")} />;
+
   return (
     <>
       <ul className={styles.gallery} aria-label={label}>
-        {items.map((m) => {
+        {topLevel.map((m) => {
           const shown = shownState(m);
-          const name = m.original_filename ?? "Photograph";
+          const isVideo = m.kind === "video";
+          const name =
+            m.original_filename ?? (isVideo ? t("media.videoFallback") : t("media.photoFallback"));
+          const dur = isVideo ? visibleDurationMs(m.duration_ms) : null;
+          const isSelected =
+            selectedId === m.id ||
+            allItems.some((c) => c.id === selectedId && c.parent_media_id === m.id);
+          const statusWord =
+            isVideo && shown === "processing"
+              ? t("media.shownStates.extracting")
+              : stateText[shown];
+
           const body = (
             <>
               <span className={styles.thumb}>
                 {m.thumbnail_url && shown === "ready" ? (
                   <img src={m.thumbnail_url} alt="" loading="lazy" />
                 ) : (
-                  <span className={styles.noThumb}>{WHY_NOT[shown] ?? "No preview"}</span>
+                  <span className={styles.noThumb}>
+                    {isVideo && shown === "processing"
+                      ? t("media.shownStates.extractingEllipsis")
+                      : (whyNot[shown] ?? t("media.shownStates.noPreview"))}
+                  </span>
                 )}
               </span>
               <span className={styles.tileMeta}>
                 <span className={styles.tileName}>{name}</span>
-                <Badge tone={toneOf(shown)}>{stateText[shown]}</Badge>
+                {isVideo ? <Badge tone="info">{t("media.videoBadge")}</Badge> : null}
+                <Badge tone={toneOf(shown)}>{statusWord}</Badge>
+                {isVideo && shown === "ready" ? (
+                  <span className={styles.videoMeta}>
+                    {dur ? `${dur} · ` : ""}
+                    {m.frame_count === 1
+                      ? t("media.framesCount", { count: formatNumber(1) })
+                      : t("media.framesCountPlural", { count: formatNumber(m.frame_count ?? 0) })}
+                  </span>
+                ) : null}
               </span>
             </>
           );
@@ -69,8 +109,8 @@ export function MediaGallery({
                   type="button"
                   id={tileId(m.id)}
                   className={styles.tileButton}
-                  aria-label={`Open ${name}`}
-                  aria-current={selectedId === m.id ? "true" : undefined}
+                  aria-label={t("media.openMediaAria", { name })}
+                  aria-current={isSelected ? "true" : undefined}
                   onClick={() => onOpen(m)}
                 >
                   {body}
@@ -89,7 +129,7 @@ export function MediaGallery({
             busy={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}
           >
-            Load more
+            {t("common.loadMore")}
           </Button>
         </div>
       ) : null}

@@ -39,6 +39,18 @@ export function useRecentModelRuns(orgId: string) {
   });
 }
 
+export function useRecentInspections(orgId: string) {
+  return useQuery({
+    queryKey: orgKey(orgId, "inspections", "recent", DASHBOARD_LIMIT),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/orgs/{org_id}/inspections", {
+          params: { path: { org_id: orgId }, query: { limit: DASHBOARD_LIMIT } },
+        }),
+      ),
+  });
+}
+
 export function useLoadsByStatus(orgId: string, status: Load["status"]) {
   return useQuery({
     queryKey: orgKey(orgId, "loads", "dashboard", "status", status, COUNT_LIMIT),

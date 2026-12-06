@@ -151,7 +151,7 @@ INFERENCE_TABLES = {  # revision 0006
     "human_review",
 }
 INVENTORY_TABLES = {"component_inventory_item", "component_evidence"}  # revision 0007
-HEAD = "0009"
+HEAD = "0012"
 
 
 def pg_function_def(snap: dict[str, list[tuple[Any, ...]]], name: str) -> str:
@@ -237,7 +237,15 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     command.upgrade(cfg, "0008")
     at_0008 = snapshot(db)
 
-    # Head (0009): registration auth_event and auth_throttle CHECKs extended.
+    # Revision 0009: registration auth_event and auth_throttle CHECKs extended.
+    command.upgrade(cfg, "0009")
+    at_0009 = snapshot(db)
+
+    # Revision 0011: human_review supports 'uncertain' decision.
+    command.upgrade(cfg, "0011")
+    at_0011 = snapshot(db)
+
+    # Head (0012): child video frames and video_frames job kind.
     command.upgrade(cfg, "head")
     first = snapshot(db)
     assert _tables(first) == (
@@ -259,7 +267,11 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     } == {"SELECT", "INSERT"}
     job_checks = {r[1]: r[2] for r in first["constraints"] if r[0] == "core.job"}
     assert "'inference_chunk'" in job_checks["job_kind_check"]
+    assert "'video_frames'" in job_checks["job_kind_check"]
     assert "model_run_chunk_id" in job_checks["job_target_matches_kind"]
+    media_checks = {r[1]: r[2] for r in first["constraints"] if r[0] == "core.media_asset"}
+    assert "media_asset_frame_fields_complete" in media_checks
+    assert "media_asset_frame_is_image" in media_checks
     grants = {(r[0], r[1], r[2]) for r in first["table_grants"]}
     for table in ("prediction", "human_review"):  # append-only: no UPDATE or DELETE
         assert {p for t, g, p in grants if t == table and g == APP_ROLE} == {"SELECT", "INSERT"}
@@ -303,6 +315,10 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     )
 
     # Downgrade one revision at a time: exactly the earlier catalogs again.
+    command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0011
+    command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0009
     command.downgrade(cfg, "-1")
     assert snapshot(db) == at_0008
     command.downgrade(cfg, "-1")
@@ -448,7 +464,7 @@ def test_migration_0009_downgrade_fails_safely_with_registration_events(
 ) -> None:
     db = migration_test_database
     cfg = alembic_config(db.migrator_url)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0009")
 
     async def _insert_reg_event() -> None:
         conn = await _connect(db.migrator_url)
@@ -460,3 +476,61 @@ def test_migration_0009_downgrade_fails_safely_with_registration_events(
     asyncio.run(_insert_reg_event())
     with pytest.raises(Exception, match="auth_event_event_check"):
         command.downgrade(cfg, "-1")
+
+
+def test_migration_0011_uncertain_review_roundtrip(
+    migration_test_database: TestDatabase,
+) -> None:
+    db = migration_test_database
+    cfg = alembic_config(db.migrator_url)
+    command.upgrade(cfg, "head")
+
+    async def _check_constraint() -> str | None:
+        conn = await _connect(db.migrator_url)
+        try:
+            return await conn.fetchval(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                "WHERE conrelid = 'core.human_review'::regclass "
+                "AND conname = 'human_review_decision_check'"
+            )
+        finally:
+            await conn.close()
+
+    cdef = asyncio.run(_check_constraint())
+    assert cdef is not None
+    assert "uncertain" in cdef
+
+    # Empty table downgrades cleanly 0011 -> 0009 -> 0011.
+    command.downgrade(cfg, "0009")
+    downgraded = asyncio.run(_check_constraint())
+    assert downgraded is not None
+    assert "uncertain" not in downgraded
+    command.upgrade(cfg, "0011")
+    restored = asyncio.run(_check_constraint())
+    assert restored is not None
+    assert "uncertain" in restored
+
+
+def test_migration_0012_video_frames_roundtrip(
+    migration_test_database: TestDatabase,
+) -> None:
+    db = migration_test_database
+    cfg = alembic_config(db.migrator_url)
+    command.upgrade(cfg, "head")
+
+    async def _cols() -> set[str]:
+        conn = await _connect(db.migrator_url)
+        try:
+            rows = await conn.fetch(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = 'core' AND table_name = 'media_asset'"
+            )
+            return {str(r[0]) for r in rows}
+        finally:
+            await conn.close()
+
+    assert {"parent_media_id", "frame_index", "frame_timestamp_ms"} <= asyncio.run(_cols())
+    command.downgrade(cfg, "0011")
+    assert not ({"parent_media_id", "frame_index", "frame_timestamp_ms"} & asyncio.run(_cols()))
+    command.upgrade(cfg, "head")
+    assert {"parent_media_id", "frame_index", "frame_timestamp_ms"} <= asyncio.run(_cols())

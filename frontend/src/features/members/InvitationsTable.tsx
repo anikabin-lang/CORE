@@ -4,17 +4,17 @@ import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { DataTable } from "../../components/DataTable";
 import { useToast } from "../../components/Toasts";
-import { dateTime } from "../common/format";
+import { useI18n } from "../../i18n/I18nProvider";
 import { ActionError } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
 
 import styles from "./members.module.css";
 import { invitationStatus, useRevokeInvitation, type Invitation } from "./queries";
-import { roleLabel } from "./roles";
 
 /** Open and expired invitations can be revoked; accepted and revoked ones are final. */
 function RevokeInvitation({ invitation }: { invitation: Invitation }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const toast = useToast();
   const revoke = useRevokeInvitation(orgId);
   const [confirming, setConfirming] = useState(false);
@@ -22,7 +22,7 @@ function RevokeInvitation({ invitation }: { invitation: Invitation }) {
   const confirm = async () => {
     try {
       await revoke.mutateAsync(invitation.id);
-      toast.push("info", `Invitation for ${invitation.email} revoked.`);
+      toast.push("info", t("members.inviteRevokedToast", { email: invitation.email }));
       setConfirming(false);
     } catch {
       // shown inline below
@@ -33,9 +33,9 @@ function RevokeInvitation({ invitation }: { invitation: Invitation }) {
     <div>
       {confirming ? (
         <div className={styles.rowActions}>
-          <p className={styles.warning}>The link stops working immediately.</p>
+          <p className={styles.warning}>{t("members.inviteLinkStopsNote")}</p>
           <Button variant="danger" busy={revoke.isPending} onClick={() => void confirm()}>
-            Confirm revoke
+            {t("members.confirmRevokeBtn")}
           </Button>
           <Button
             variant="secondary"
@@ -44,12 +44,15 @@ function RevokeInvitation({ invitation }: { invitation: Invitation }) {
               revoke.reset();
             }}
           >
-            Cancel
+            {t("common.cancel")}
           </Button>
         </div>
       ) : (
         <Button variant="secondary" onClick={() => setConfirming(true)}>
-          Revoke<span className="visually-hidden"> invitation for {invitation.email}</span>
+          {t("members.revokeButton")}
+          <span className="visually-hidden">
+            {t("members.revokeInviteSr", { email: invitation.email })}
+          </span>
         </Button>
       )}
       <ActionError error={revoke.error} />
@@ -58,32 +61,36 @@ function RevokeInvitation({ invitation }: { invitation: Invitation }) {
 }
 
 export function InvitationsTable({ invitations }: { invitations: Invitation[] }) {
+  const { t, localizeRole, formatDateTime } = useI18n();
   const now = new Date();
   return (
     <DataTable
-      caption="Invitations"
+      caption={t("members.sectionInvitations")}
       rows={invitations}
       rowKey={(i) => i.id}
       columns={[
-        { header: "Email", cell: (i) => i.email },
-        { header: "Role", cell: (i) => roleLabel(i.role) },
-        { header: "Status", cell: (i) => <StatusBadge status={invitationStatus(i, now)} /> },
+        { header: t("members.emailShort"), cell: (i) => i.email },
+        { header: t("members.roleLabel"), cell: (i) => localizeRole(i.role) },
         {
-          header: "Sent",
-          cell: (i) => <span className={styles.mono}>{dateTime(i.created_at)}</span>,
+          header: t("members.statusCol"),
+          cell: (i) => <StatusBadge status={invitationStatus(i, now)} />,
         },
         {
-          header: "Expires",
-          cell: (i) => <span className={styles.mono}>{dateTime(i.expires_at)}</span>,
+          header: t("members.sentCol"),
+          cell: (i) => <span className={styles.mono}>{formatDateTime(i.created_at)}</span>,
         },
         {
-          header: "Actions",
+          header: t("members.expiresCol"),
+          cell: (i) => <span className={styles.mono}>{formatDateTime(i.expires_at)}</span>,
+        },
+        {
+          header: t("members.actionsCol"),
           cell: (i) => {
             const status = invitationStatus(i, now);
             return status === "open" || status === "expired" ? (
               <RevokeInvitation invitation={i} />
             ) : (
-              <span aria-label="No actions">—</span>
+              <span aria-label={t("members.noActions")}>{t("common.noneDash")}</span>
             );
           },
         },

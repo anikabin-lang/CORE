@@ -19,7 +19,7 @@ from app.modules.inference.contract import TaskName
 RunStatus = Literal["queued", "running", "succeeded", "partially_succeeded", "failed", "cancelled"]
 InputStatus = Literal["pending", "succeeded", "failed", "cancelled"]
 PredictionType = Literal["instance", "region", "composition"]
-ReviewStatus = Literal["unreviewed", "accepted", "corrected", "rejected"]
+ReviewStatus = Literal["unreviewed", "accepted", "corrected", "uncertain", "rejected"]
 
 
 class ModelRunCreate(Strict):
@@ -101,6 +101,8 @@ class MaskOut(BaseModel):
     format: Literal["png"]
     width: int
     height: int
+    pixel_count: int | None = None
+    extent: dict[str, float] | None = None
     url: str | None  # short-lived signed GET (null without object storage)
 
 

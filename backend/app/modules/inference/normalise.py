@@ -93,6 +93,25 @@ class _ItemInvalid(Exception):
     pass
 
 
+def mask_telemetry(png: bytes) -> tuple[int, dict[str, float] | None]:
+    """Deterministically count foreground mask pixels and normalised class extent from PNG bytes."""
+    with Image.open(io.BytesIO(png), formats=["PNG"]) as image:
+        width, height = image.size
+        counts = image.histogram()
+        pixel_count = int(sum(counts[1:]))
+        bbox = image.getbbox()
+    if bbox is None or width <= 0 or height <= 0:
+        return pixel_count, None
+    left, top, right, bottom = bbox
+    extent = {
+        "x": round(left / width, 6),
+        "y": round(top / height, 6),
+        "w": round((right - left) / width, 6),
+        "h": round((bottom - top) / height, 6),
+    }
+    return pixel_count, extent
+
+
 def decoded_png(mask: PngMask, width: int, height: int) -> bytes:
     """The service's mask, accepted only as a two-valued L-mode PNG of the rendition's size."""
     if (mask.width, mask.height) != (width, height):
@@ -176,6 +195,7 @@ def _item_predictions(
         else:
             png = mask_png(mask, ref.width, ref.height)
         key = f"{mask_prefix}masks/{ref.media_id}/{index}.png"
+        pixel_count, extent = mask_telemetry(png)
         masks[key] = png
         return {
             "key": key,
@@ -183,6 +203,8 @@ def _item_predictions(
             "width": ref.width,
             "height": ref.height,
             "sha256": hashlib.sha256(png).hexdigest(),
+            "pixel_count": pixel_count,
+            "extent": extent,
         }
 
     if (item.instances and "instance" not in tasks) or (item.regions and "region" not in tasks):

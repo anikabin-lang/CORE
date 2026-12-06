@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-GB">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,9 +16,15 @@
       /* Workspace pages open straight in the chosen theme and palette (D-041); the Shell keeps
          these in step once it mounts, and clears them on the landing page and login. */
       (function () {
+        var h = document.documentElement;
+        try {
+          var lang = localStorage.getItem("core.language");
+          h.lang = lang === "hi" ? "hi" : "en";
+        } catch (e) {
+          h.lang = "en";
+        }
         var p = location.pathname;
         if (p !== "/" && p.indexOf("/orgs/") !== 0) return;
-        var h = document.documentElement;
         var get = function (k, ok, d) {
           try {
             var v = localStorage.getItem(k);

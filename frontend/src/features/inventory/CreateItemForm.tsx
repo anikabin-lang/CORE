@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import { Badge } from "../../components/Badge";
 import { SelectField, TextAreaField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toasts";
+import { tStandalone, useI18n } from "../../i18n/I18nProvider";
 import { blank } from "../common/format";
 import { applyServerError, FormCard, FormError, FormGrid } from "../common/ui";
 import { useOrg } from "../organizations/OrgContext";
@@ -16,72 +17,85 @@ import styles from "./inventory.module.css";
 import { DetectionPicker, type DetectionRef } from "./pickers";
 import { useCreateItem, type ItemCreate } from "./queries";
 import {
-  CONDITIONS,
-  DIMENSION_BASES,
+  categoryLabel,
+  CONDITION_KEYS,
+  conditionLabel,
+  DIMENSION_BASIS_KEYS,
+  dimensionBasisLabel,
   MOCK_COMPONENT_CATEGORIES,
   MOCK_COMPONENT_TAXONOMY,
-  REUSE,
-  UNITS,
-  words,
+  REUSE_KEYS,
+  reuseLabel,
+  UNIT_KEYS,
+  unitLabel,
   type DimensionBasis,
 } from "./vocabulary";
 
 const CODE = /^[a-z][a-z0-9_.-]{0,99}$/;
-const codeField = z
-  .string()
-  .trim()
-  .refine((v) => v === "" || CODE.test(v), "Lower-case letters, digits, '_', '.' or '-'");
-const mm = z
-  .string()
-  .trim()
-  .refine(
-    (v) => v === "" || (/^\d+(\.\d)?$/.test(v) && Number(v) > 0 && Number(v) <= 100000),
-    "Millimetres above 0 and up to 100000, one decimal place",
-  );
 
-export const detailsSchema = z
-  .object({
-    category: z.string(),
-    quantity: z
-      .string()
-      .trim()
-      .refine((v) => /^\d+(\.\d{1,2})?$/.test(v) && Number(v) > 0, "A quantity above 0"),
-    unit: z.enum(["each", "m", "m2"]),
-    condition: z.enum(["good", "fair", "poor", "damaged", "unknown"]),
-    reuse_potential: z.enum([
-      "reusable",
-      "reusable_after_repair",
-      "recyclable_only",
-      "not_recoverable",
-      "undetermined",
-    ]),
-    subcategory: codeField,
-    primary_material: codeField,
-    level: z.string().max(200, "At most 200 characters"),
-    zone_or_room: z.string().max(200, "At most 200 characters"),
-    location_note: z.string().max(1000, "At most 1000 characters"),
-    description: z.string().max(2000, "At most 2000 characters"),
-    width_mm: mm,
-    height_mm: mm,
-    depth_mm: mm,
-    dimension_basis: z.union([
-      z.literal(""),
-      z.enum(["measured", "estimated", "from_drawing", "ai_estimated"]),
-    ]),
-  })
-  .superRefine((v, ctx) => {
-    const hasDimension = [v.width_mm, v.height_mm, v.depth_mm].some((d) => d.trim() !== "");
-    if (hasDimension && v.dimension_basis === "") {
-      ctx.addIssue({
-        code: "custom",
-        path: ["dimension_basis"],
-        message: "Say how the size was found",
-      });
-    }
-    if (!hasDimension && v.dimension_basis !== "") {
-      ctx.addIssue({ code: "custom", path: ["width_mm"], message: "Give at least one dimension" });
-    }
-  });
+export function buildDetailsSchema(t: typeof tStandalone) {
+  const codeField = z
+    .string()
+    .trim()
+    .refine((v) => v === "" || CODE.test(v), t("inventory.codeFormatErr"));
+  const mm = z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === "" || (/^\d+(\.\d)?$/.test(v) && Number(v) > 0 && Number(v) <= 100000),
+      t("inventory.mmFormatErr"),
+    );
+
+  return z
+    .object({
+      category: z.string(),
+      quantity: z
+        .string()
+        .trim()
+        .refine((v) => /^\d+(\.\d{1,2})?$/.test(v) && Number(v) > 0, t("inventory.qtyPositiveErr")),
+      unit: z.enum(["each", "m", "m2"]),
+      condition: z.enum(["good", "fair", "poor", "damaged", "unknown"]),
+      reuse_potential: z.enum([
+        "reusable",
+        "reusable_after_repair",
+        "recyclable_only",
+        "not_recoverable",
+        "undetermined",
+      ]),
+      subcategory: codeField,
+      primary_material: codeField,
+      level: z.string().max(200, t("common.maxChars", { max: 200 })),
+      zone_or_room: z.string().max(200, t("common.maxChars", { max: 200 })),
+      location_note: z.string().max(1000, t("common.maxChars", { max: 1000 })),
+      description: z.string().max(2000, t("common.maxChars", { max: 2000 })),
+      width_mm: mm,
+      height_mm: mm,
+      depth_mm: mm,
+      dimension_basis: z.union([
+        z.literal(""),
+        z.enum(["measured", "estimated", "from_drawing", "ai_estimated"]),
+      ]),
+    })
+    .superRefine((v, ctx) => {
+      const hasDimension = [v.width_mm, v.height_mm, v.depth_mm].some((d) => d.trim() !== "");
+      if (hasDimension && v.dimension_basis === "") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["dimension_basis"],
+          message: t("inventory.sizeBasisRequiredErr"),
+        });
+      }
+      if (!hasDimension && v.dimension_basis !== "") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["width_mm"],
+          message: t("inventory.giveOneDimErr"),
+        });
+      }
+    });
+}
+
+export const detailsSchema = buildDetailsSchema(tStandalone);
 type Values = z.infer<typeof detailsSchema>;
 
 const FIELDS = [
@@ -133,15 +147,17 @@ type Mode = "reviewed_detection" | "manual";
  */
 export function CreateItemForm({ surveyId, onDone }: { surveyId: string; onDone: () => void }) {
   const { orgId } = useOrg();
+  const { t } = useI18n();
   const toast = useToast();
   const navigate = useNavigate();
   const create = useCreateItem(orgId, surveyId);
+  const schema = useMemo(() => buildDetailsSchema(t), [t]);
   const [mode, setMode] = useState<Mode>("reviewed_detection");
   const [detection, setDetection] = useState<DetectionRef | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const group = useId();
   const { register, handleSubmit, setError, formState } = useForm<Values>({
-    resolver: zodResolver(detailsSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       category: "",
       quantity: "1",
@@ -167,20 +183,20 @@ export function CreateItemForm({ surveyId, onDone }: { surveyId: string; onDone:
     let body: ItemCreate;
     if (mode === "manual") {
       if (v.category === "") {
-        setError("category", { message: "Choose the component category" });
+        setError("category", { message: t("inventory.chooseCategoryErr") });
         return;
       }
       body = { source: "manual", category: v.category, ...describe(v) };
     } else {
       if (!detection) {
-        setFormError("Choose a reviewed detection first.");
+        setFormError(t("inventory.chooseDetectionFirstErr"));
         return;
       }
       body = { source: "reviewed_detection", ...detection, ...describe(v) };
     }
     try {
       const item = await create.mutateAsync(body);
-      toast.push("info", "Draft inventory item created.");
+      toast.push("info", t("inventory.draftCreatedToast"));
       void navigate(`/orgs/${orgId}/inventory-items/${item.id}`);
     } catch (e) {
       setFormError(applyServerError(e, setError, FIELDS));
@@ -189,14 +205,14 @@ export function CreateItemForm({ surveyId, onDone }: { surveyId: string; onDone:
 
   return (
     <FormCard
-      title="New inventory item"
+      title={t("inventory.newItemTitle")}
       onSubmit={(e) => void submit(e)}
-      submit="Create draft item"
+      submit={t("inventory.createDraftBtn")}
       busy={create.isPending}
       onCancel={onDone}
     >
       <fieldset className={styles.tabs}>
-        <legend>Recorded from</legend>
+        <legend>{t("inventory.recordedFromLegend")}</legend>
         <label>
           <input
             type="radio"
@@ -204,7 +220,7 @@ export function CreateItemForm({ surveyId, onDone }: { surveyId: string; onDone:
             checked={mode === "reviewed_detection"}
             onChange={() => setMode("reviewed_detection")}
           />
-          A reviewed detection
+          {t("inventory.reviewedDetectionOpt")}
         </label>
         <label>
           <input
@@ -213,32 +229,33 @@ export function CreateItemForm({ surveyId, onDone }: { surveyId: string; onDone:
             checked={mode === "manual"}
             onChange={() => setMode("manual")}
           />
-          Manual entry
+          {t("inventory.manualEntryOpt")}
         </label>
       </fieldset>
 
       {mode === "reviewed_detection" ? (
         <>
-          <p className={styles.notice}>
-            Only a component detection whose current review is accepted or corrected, or a component
-            a reviewer added, can support an item. Its category and photograph come from the
-            detection. A detection can support one active item; if it is already linked the server
-            says so.
-          </p>
+          <p className={styles.notice}>{t("inventory.detectionNotice")}</p>
           <DetectionPicker surveyId={surveyId} value={detection} onChange={setDetection} />
         </>
       ) : (
         <>
           <p className={styles.notice}>
-            <Badge tone="mock">MOCK TAXONOMY</Badge> Categories come from the provisional taxonomy{" "}
-            {MOCK_COMPONENT_TAXONOMY.id} / {MOCK_COMPONENT_TAXONOMY.version}. Add photographs from
-            the item page after it is created.
+            <Badge tone="mock">MOCK TAXONOMY</Badge>{" "}
+            {t("inventory.mockTaxonomyNotice", {
+              id: MOCK_COMPONENT_TAXONOMY.id,
+              version: MOCK_COMPONENT_TAXONOMY.version,
+            })}
           </p>
-          <SelectField label="Category" error={err.category?.message} {...register("category")}>
-            <option value="">Choose a category</option>
+          <SelectField
+            label={t("inventory.categoryLabel")}
+            error={err.category?.message}
+            {...register("category")}
+          >
+            <option value="">{t("inventory.chooseCategoryOpt")}</option>
             {MOCK_COMPONENT_CATEGORIES.map((c) => (
               <option key={c} value={c}>
-                {words(c)}
+                {categoryLabel(c, t)}
               </option>
             ))}
           </SelectField>
@@ -247,86 +264,90 @@ export function CreateItemForm({ surveyId, onDone }: { surveyId: string; onDone:
 
       <FormGrid>
         <TextField
-          label="Quantity"
+          label={t("inventory.quantityLabel")}
           inputMode="decimal"
           error={err.quantity?.message}
           {...register("quantity")}
         />
-        <SelectField label="Unit" {...register("unit")}>
-          {UNITS.map(([v, l]) => (
+        <SelectField label={t("inventory.unitLabel")} {...register("unit")}>
+          {UNIT_KEYS.map((v) => (
             <option key={v} value={v}>
-              {l}
+              {unitLabel(v, t)}
             </option>
           ))}
         </SelectField>
-        <SelectField label="Condition" {...register("condition")}>
-          {CONDITIONS.map(([v, l]) => (
+        <SelectField label={t("inventory.conditionLabel")} {...register("condition")}>
+          {CONDITION_KEYS.map((v) => (
             <option key={v} value={v}>
-              {l}
+              {conditionLabel(v, t)}
             </option>
           ))}
         </SelectField>
-        <SelectField label="Reuse potential" {...register("reuse_potential")}>
-          {REUSE.map(([v, l]) => (
+        <SelectField label={t("inventory.reuseLabel")} {...register("reuse_potential")}>
+          {REUSE_KEYS.map((v) => (
             <option key={v} value={v}>
-              {l}
+              {reuseLabel(v, t)}
             </option>
           ))}
         </SelectField>
         <TextField
-          label="Subcategory code"
+          label={t("inventory.subcatCodeLabel")}
           error={err.subcategory?.message}
           {...register("subcategory")}
         />
         <TextField
-          label="Primary material code"
+          label={t("inventory.primaryMaterialCodeLabel")}
           error={err.primary_material?.message}
           {...register("primary_material")}
         />
-        <TextField label="Level" error={err.level?.message} {...register("level")} />
         <TextField
-          label="Zone or room"
+          label={t("inventory.levelLabel")}
+          error={err.level?.message}
+          {...register("level")}
+        />
+        <TextField
+          label={t("inventory.zoneLabel")}
           error={err.zone_or_room?.message}
           {...register("zone_or_room")}
         />
         <TextField
-          label="Width (mm)"
+          label={t("inventory.widthMmLabel")}
           inputMode="decimal"
           error={err.width_mm?.message}
           {...register("width_mm")}
         />
         <TextField
-          label="Height (mm)"
+          label={t("inventory.heightMmLabel")}
           inputMode="decimal"
           error={err.height_mm?.message}
           {...register("height_mm")}
         />
         <TextField
-          label="Depth (mm)"
+          label={t("inventory.depthMmLabel")}
           inputMode="decimal"
           error={err.depth_mm?.message}
           {...register("depth_mm")}
         />
         <SelectField
-          label="Size basis"
+          label={t("inventory.sizeBasisLabel")}
           error={err.dimension_basis?.message}
           {...register("dimension_basis")}
         >
-          <option value="">No dimensions</option>
-          {DIMENSION_BASES.map(([v, l]) => (
+          <option value="">{t("inventory.noDimensionsOpt")}</option>
+          {DIMENSION_BASIS_KEYS.map((v) => (
             <option key={v} value={v}>
-              {l}
+              {dimensionBasisLabel(v, t)}
             </option>
           ))}
         </SelectField>
       </FormGrid>
       <TextAreaField
-        label="Location note"
+        label={t("inventory.locationNoteLabel")}
         error={err.location_note?.message}
         {...register("location_note")}
       />
       <TextAreaField
-        label="Description"
+        label={t("inventory.descriptionLabel")}
         error={err.description?.message}
         {...register("description")}
       />

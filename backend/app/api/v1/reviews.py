@@ -33,7 +33,7 @@ Reviews = Annotated[ReviewService, Depends(review_service)]
 @router.post(
     "/predictions/{prediction_id}/reviews",
     status_code=status.HTTP_201_CREATED,
-    summary="Accept, correct or reject a prediction",
+    summary="Accept, correct, mark uncertain or reject a prediction",
 )
 async def review_prediction(
     prediction_id: uuid.UUID,

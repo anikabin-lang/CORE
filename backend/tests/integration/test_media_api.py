@@ -374,13 +374,16 @@ async def test_multipart_upload(
     done = await media.complete(a.ctx, item.media_asset_id, MediaComplete(sha256=sha(data)))
     assert (done.status, done.processing_status, done.byte_size) == (
         "uploaded",
-        "not_applicable",
+        "queued",
         len(data),
     )
     assert await storage.multipart_uploads_for(key) == []
     assert (await storage.measure(key, len(data))).sha256.hex() == sha(data)
-    # Video: stored as is, no rendition job.
-    assert await jobs_for(app_db, a, item.media_asset_id) == [("media_pending_expiry", "queued")]
+    # Video: queues a video_frames extraction job alongside expiry.
+    assert set(await jobs_for(app_db, a, item.media_asset_id)) == {
+        ("media_pending_expiry", "queued"),
+        ("video_frames", "queued"),
+    }
 
 
 # -------------------------------------------------------------- verification

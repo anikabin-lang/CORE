@@ -48,7 +48,11 @@ def build_handlers(
     from app.modules.inference.handler import InferenceChunkHandler
     from app.modules.inference.http import HttpInferenceClient
     from app.modules.inference.mock import MockInferenceClient
-    from app.modules.media.handlers import PendingExpiryHandler, RenditionHandler
+    from app.modules.media.handlers import (
+        PendingExpiryHandler,
+        RenditionHandler,
+        VideoFramesHandler,
+    )
 
     if storage is None:
         return {}
@@ -63,5 +67,6 @@ def build_handlers(
     return {
         JobKind.MEDIA_PENDING_EXPIRY: PendingExpiryHandler(db, storage),
         JobKind.MEDIA_RENDITION: RenditionHandler(db, storage, settings),
+        JobKind.VIDEO_FRAMES: VideoFramesHandler(db, storage, settings),
         JobKind.INFERENCE_CHUNK: InferenceChunkHandler(db, storage, settings, client),
     }

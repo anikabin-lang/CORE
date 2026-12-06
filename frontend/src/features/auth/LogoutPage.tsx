@@ -3,11 +3,13 @@ import { Navigate, useNavigate } from "react-router";
 
 import { useOutsideWorkspace } from "../../app/appearance";
 import { LoadingState } from "../../components/States";
+import { useI18n } from "../../i18n/I18nProvider";
 
 import { useLogout, useMe } from "./queries";
 
 export function LogoutPage() {
   useOutsideWorkspace();
+  const { t } = useI18n();
   const me = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
@@ -26,7 +28,7 @@ export function LogoutPage() {
   }
   return (
     <main aria-busy="true">
-      <LoadingState label="Signing out…" />
+      <LoadingState label={t("auth.signingOut")} />
     </main>
   );
 }
