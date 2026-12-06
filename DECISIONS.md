@@ -673,3 +673,17 @@ CORE's initial product and active MVP focus exclusively on **After-demolition (`
 - **Why:** the product is a data-heavy workspace; the dashboard is where its value is. The overview added about 4,900 lines, three runtime dependencies and 2 MB of assets that every deployment and test run had to carry, and the WebGL canvas could not be audited for contrast.
 - **Kept:** the colour and theme dock, the workspace design (D-040 and later), and every API and contract.
 - **Consequence:** the earlier decisions above remain in the log as history; their `/overview` route no longer exists.
+
+### D-050 — The model service is the only source of predictions; the trained head is committed
+
+**Accepted** · shared · 2026-12-07
+
+**Supersedes** D-027 (the labelled mock inference adapter) and the "mock AI output must be labelled" rule of D-005. The earlier entries remain in the log as history.
+
+- **What changed:** the mock adapter and its fixtures are removed from the application. The worker always calls the model service at `INFERENCE_URL`; every run is stored with `adapter = "http"` and every run and prediction with `source = "live"`. Migration `0013` replaces the checks that allowed `mock` (added `NOT VALID`, so rows an old development database may hold are not rewritten). The interface no longer has a MOCK DATA badge.
+- **Why:** the model is real and its weights exist. A separate path that returned hand-written results was only ever a stand-in, and keeping it beside the real one invited results being mistaken for model output.
+- **Tests:** a deterministic double, `FakeInferenceClient` (`backend/tests/support/`), lets the backend tests run without PyTorch. It is not importable from `app/` and is never started by the application.
+- **Model files:** the trained linear head (`head.safetensors`, 14,012 bytes), `model.json` and `SHA256SUMS` are in `ml/model/core-seg-e2-seed123-repro-v1.0/`, marked `-text` in `.gitattributes` so their bytes and hashes survive any checkout. The 88 MB DINOv2-S backbone stays out of Git: `python -m serving` fetches it from its pinned revision at start-up and verifies its SHA-256.
+- **Inventory categories:** the manual component category list (previously the "mock taxonomy") is renamed `component-categories` / `1`. It is a list a person picks from, not model output.
+- **Consequence:** a deployment needs the model service (PyTorch, about 88 MB of weights, enough memory) or analyses fail with a clear error; there is no fallback that fabricates results.
+

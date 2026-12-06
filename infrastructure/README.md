@@ -17,6 +17,6 @@ sh infrastructure/scripts/check-local-env.sh
 ```
 
 - The S3 service can be swapped (e.g. for Garage) by changing only the `s3` service in Compose. Application code and scripts only see the `S3_*` variables.
-- The API, worker and Dockerfiles are added in later Phase 1.1 tasks. The AI inference service is **not** in the default stack; the backend uses the mock adapter unless `INFERENCE_ADAPTER=http`.
+- The API, worker and Dockerfiles are added in later Phase 1.1 tasks. The AI inference service is **not** in the default stack; run it with `python -m serving` from `ml/`.
 - Local workflow and Windows instructions: [`docs/04-development/LOCAL_SETUP.md`](../docs/04-development/LOCAL_SETUP.md)
 - Environments and hosting: [`docs/02-architecture/DEPLOYMENT.md`](../docs/02-architecture/DEPLOYMENT.md)

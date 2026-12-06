@@ -1,8 +1,8 @@
 name: e2e
 
-# Real browser, real API, worker, PostgreSQL and object storage. Only the AI is the
-# backend's labelled mock adapter. Runs the main user journey and the accessibility
-# audit (axe-core, WCAG 2.2 AA + best practice) on every page.
+# Real browser, real API, worker, PostgreSQL, object storage and the real model service
+# (frozen DINOv2 with the committed trained head). Runs the main user journey and the
+# accessibility audit (axe-core, WCAG 2.2 AA + best practice) on every page.
 
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
   browser:
     name: browser journeys and accessibility audit
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       POSTGRES_DB: core_e2e_test
       S3_BUCKET: core-ci-e2e
@@ -115,6 +115,28 @@ jobs:
           uv run python -m app.admin.bootstrap
           uv run alembic -c ../database/alembic.ini upgrade head
           uv run ../infrastructure/s3/init_bucket.py
+
+      # The model service: CPU PyTorch, the committed 14 KB head, and the pinned DINOv2
+      # backbone (88 MB), which the service downloads once and verifies by SHA-256.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/core-data
+          key: dinov2-small-ed25f3a31f01632728cabb09d1542f84ab7b0056
+
+      - name: Start the model service
+        working-directory: ml
+        run: |
+          uv venv "$RUNNER_TEMP/serve-venv" --python 3.14
+          uv pip install --python "$RUNNER_TEMP/serve-venv/bin/python"             --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu \
+            -r serving/requirements.txt
+          mkdir -p "$RUNNER_TEMP/core-data"
+          CORE_DATA_ROOT="$RUNNER_TEMP/core-data" nohup "$RUNNER_TEMP/serve-venv/bin/python" -m serving             > "$RUNNER_TEMP/serving.log" 2>&1 &
+          for _ in $(seq 1 300); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8100/v1/health; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/serving.log"
+          exit 1
 
       - name: Start the API and the worker
         working-directory: backend

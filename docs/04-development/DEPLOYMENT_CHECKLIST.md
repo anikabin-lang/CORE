@@ -34,4 +34,4 @@ CSRF cookies stay first-party and no CORS is needed (see `docs/02-architecture/D
 
 - The Docker image build and the container entrypoint have **not been run yet**: the build machine had no working Docker daemon. The `image` job in `.github/workflows/backend.yml` builds the image on every push, so the first CI run is the first test.
 - Integration tests were last run on the source repository before the hardening changes and before the self-registration commits (migration `0009`); they run in CI on this repository.
-- The live AI service. A hosted demo uses the **mock** inference adapter, and the interface labels its output **MOCK DATA**. The real model runs locally, see `ml/README.md`.
+- The model service. Every analysis needs `ml/serving` running with PyTorch and the DINOv2 backbone (about 88 MB, fetched and hash-checked at start-up) on a host with enough memory; without it, analyses fail with a clear error. See `ml/README.md`.

@@ -25,7 +25,7 @@ The frontend and API are served from **one origin** (`/` for static files, `/api
 
 ## 3. Local (Phase 1.1)
 
-`infrastructure/docker-compose.yml` (Compose project `core-local`) runs `postgres` (PostgreSQL 18), `s3` (SeaweedFS) and the one-shot `s3-init`, which sets up the bucket and CORS. An `s3-tools` container is available for checks. `api` and `worker` are added in later Phase 1.1 tasks. Vite runs on the host. Mailpit is optional; invitation emails can go to the console. The inference service is **not** part of the default local stack. The backend uses the mock adapter unless `INFERENCE_ADAPTER=http` and `INFERENCE_URL` are set. See `docs/04-development/LOCAL_SETUP.md`.
+`infrastructure/docker-compose.yml` (Compose project `core-local`) runs `postgres` (PostgreSQL 18), `s3` (SeaweedFS) and the one-shot `s3-init`, which sets up the bucket and CORS. An `s3-tools` container is available for checks. `api` and `worker` are added in later Phase 1.1 tasks. Vite runs on the host. Mailpit is optional; invitation emails can go to the console. The inference service is **not** part of the default local stack. Analyses need `ml/serving` running; the API and worker reach it at `INFERENCE_URL`. See `docs/04-development/LOCAL_SETUP.md`.
 
 ## 4. Hosting options (decision deferred to Phase 3)
 
@@ -47,7 +47,7 @@ S3_ENDPOINT_URL  S3_PUBLIC_ENDPOINT_URL  S3_INTERNAL_ENDPOINT_URL  S3_ADDRESSING
 S3_BUCKET  S3_REGION  S3_ACCESS_KEY_ID  S3_SECRET_ACCESS_KEY  S3_CORS_ALLOWED_ORIGINS
 SESSION_SECRET  SESSION_IDLE_MINUTES  SESSION_MAX_DAYS  SESSION_COOKIE_SECURE
 PUBLIC_APP_URL  PUBLIC_REGISTRATION_ENABLED (default false; D-047)  TRUSTED_PROXY_CIDRS (default empty, D-047)
-INFERENCE_ADAPTER=mock|http  INFERENCE_URL  INFERENCE_API_TOKEN  INFERENCE_TIMEOUT_S
+INFERENCE_URL  INFERENCE_API_TOKEN  INFERENCE_TIMEOUT_S
 INFERENCE_MEDIA_URL_TTL_S  INFERENCE_CHUNK_SIZE  INFERENCE_RENDITION_MAX_PX
 JOB_LEASE_SECONDS  JOB_MAX_ATTEMPTS
 MEDIA_MAX_IMAGE_MB  MEDIA_MAX_VIDEO_MB

@@ -113,7 +113,7 @@ Idempotency-Key: …
   "media_asset_ids": ["…", "…"],
   "tasks": ["region", "composition"] }
 
-202 → ModelRun { id, inspection_id, context, status: "queued", tasks, source: "mock" | "live", queued_at }
+202 → ModelRun { id, inspection_id, context, status: "queued", tasks, source: "live", queued_at }
 ```
 
 Only `incoming_load` (after-demolition) inspections support AI model runs. Clients do not choose a model; the backend picks the configured default for the context and tasks (`incoming_load_materials`), splits the run into chunks, and tracks progress asynchronously.
@@ -134,7 +134,7 @@ The client polls every 2–3 s while the status is `queued` or `running`. Server
 
 ```http
 GET /api/v1/orgs/{org_id}/model-runs/{id}/predictions?media_asset_id=…
-200 → { "source": "live" | "mock",
+200 → { "source": "live",
         "taxonomy_version": "v0",
         "items": [
           { "id": "…", "type": "detection", "media_asset_id": "…", "label": "concrete",
@@ -171,7 +171,7 @@ POST /api/v1/orgs/{org_id}/predictions/{id}/reviews
 
 > **Update 2026-12-05 (D-046, Proposed):** schemas, a taxonomy and a first local service now exist in `contracts/inference/v1` as `1.0-draft.2` (optional region confidence, `png_base64` masks). Where they differ from the sketches below, the schema files describe what runs. D-020 and D-021 remain open.
 >
-> **Status: draft, pending Anika's agreement.** Accepted decision D-004 (the application uses only normalised types defined in `contracts/inference/v1`) is unchanged. How to mark the draft is open (D-021): keep `v1/` with `contract_version: "1.0-draft.N"` (recommended), or introduce `v0/` and amend D-004. No schemas or taxonomies exist yet. The application-side proposals for the items below are recorded here so the mock adapter can implement them. They become the contract only once Anika agrees.
+> **Status: draft, pending Anika's agreement.** Accepted decision D-004 (the application uses only normalised types defined in `contracts/inference/v1`) is unchanged. How to mark the draft is open (D-021): keep `v1/` with `contract_version: "1.0-draft.N"` (recommended), or introduce `v0/` and amend D-004. No schemas or taxonomies exist yet. The application-side proposals for the items below are recorded here so the service can implement them. They become the contract only once Anika agrees.
 
 | Topic | Application proposal (pending) |
 |---|---|
@@ -248,6 +248,6 @@ The worker turns each detection or segment into a `Prediction` row. It decodes m
 - The taxonomy is versioned separately (`taxonomy_version`) and owned by the AI workstream. The application stores labels as strings and loads display names and colours from the taxonomy file.
 - Changing either needs a schema update in `contracts/` and a `DECISIONS.md` entry.
 
-### 4.5 Mock adapter
+### 4.5 Test double
 
-`MockInferenceClient` returns deterministic, schema-valid results seeded by `media_id`, with `model.name = "mock"`. The run is stored with `source = "mock"`. The frontend shows a **MOCK DATA** badge on any run or prediction where `source == "mock"`. Mock fixtures live in `contracts/inference/v1/examples/` so the backend mock, the frontend MSW handlers and the AI-side contract tests all use the same examples.
+Tests use `FakeInferenceClient` (`backend/tests/support/`), which returns hand-written, schema-valid results seeded by `media_id`. It is never part of the application: every run and prediction the application stores has `source = "live"` and comes from the model service.

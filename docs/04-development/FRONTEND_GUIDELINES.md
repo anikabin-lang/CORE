@@ -30,7 +30,7 @@ frontend/src/
 │   └── reports/
 ├── components/     shared UI primitives (Button, Table, Form fields, Badge, EmptyState)
 ├── lib/            utilities (formatting units, dates, taxonomy colours)
-└── mocks/          MSW handlers + fixtures (from contracts/inference/v1/examples)
+└── test/           MSW handlers + fixtures for tests (from contracts/inference/v1/examples)
 ```
 
 Each feature contains its routes, components, queries (`useLoads`, `useCreateLoad`) and tests. Features may import from `components/`, `lib/` and `api/`, but not from other features' internals.
@@ -62,11 +62,11 @@ Each feature contains its routes, components, queries (`useLoads`, `useCreateLoa
 - Label colours and display names come from the taxonomy file, not from hard-coded label lists.
 - **No model-specific logic.** The UI only knows `detection`, `segmentation` and `composition`.
 
-## 5. Mock data rules
+## 5. Test data rules
 
-- MSW handlers use fixtures copied or imported from `contracts/inference/v1/examples/`.
-- Any run or prediction with `source: "mock"` shows a yellow **MOCK DATA** badge. When the whole app runs on MSW (`VITE_USE_MSW=true`), a fixed banner says so.
-- Never ship MSW in production builds (only import it when `import.meta.env.DEV` is set).
+- MSW handlers (tests only) use fixtures copied or imported from `contracts/inference/v1/examples/`.
+- The application shows only what the API returns: every run and prediction comes from the model service.
+- Never ship MSW in production builds.
 
 ## 6. Conventions
 

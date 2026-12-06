@@ -14,8 +14,9 @@ Human reviews are separate, append-only rows. Predictions are never edited.
 
 ## 2. Model package
 
-`core-seg-e2-seed123-repro` `v1.0`, at `$CORE_DATA_ROOT/models/core-seg-e2-seed123-repro-v1.0/`
-(outside Git): `head.safetensors`, `model.json`, `SHA256SUMS`.
+`core-seg-e2-seed123-repro` `v1.0`, at `ml/model/core-seg-e2-seed123-repro-v1.0/` in this repository
+(`head.safetensors`, `model.json`, `SHA256SUMS`, 23 KB in all). The DINOv2-S backbone it names is not in Git; the service
+fetches it from its pinned revision into `$CORE_DATA_ROOT` at start-up and verifies its SHA-256.
 
 | Item | Value |
 |---|---|
@@ -42,19 +43,19 @@ cd ml
 CORE_DATA_ROOT=/path/to/core-data python -m serving
 
 # 2. API and worker, from backend/
-INFERENCE_ADAPTER=http uv run python -m app
-INFERENCE_ADAPTER=http uv run python -m app.worker
+uv run python -m app
+uv run python -m app.worker
 
 # 3. frontend, from frontend/
 pnpm dev            # http://localhost:5173
 ```
 
-Set `INFERENCE_ADAPTER` for **both** the API and the worker. Then: an incoming load → New inspection →
+Set `INFERENCE_URL` for **both** the API and the worker if the service is not on port 8100. Then: an incoming load → New inspection →
 Add photos → Start model run → open a photograph.
 
 | Setting | Default |
 |---|---|
-| `CORE_MODEL_DIR` | `$CORE_DATA_ROOT/models/core-seg-e2-seed123-repro-v1.0` |
+| `CORE_MODEL_DIR` | `ml/model/core-seg-e2-seed123-repro-v1.0` (in this repository) |
 | `CORE_INFERENCE_STATE_DIR` | `$CORE_DATA_ROOT/runtime/inference` |
 | `CORE_INFERENCE_MEDIA_ORIGINS` | port 8333 on `127.0.0.1` and `localhost` |
 | `CORE_INFERENCE_PORT` | `8100` |

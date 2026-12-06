@@ -43,17 +43,16 @@ class InferenceClient(Protocol):
     async def infer(self, request: InferenceRequest) -> InferenceResult: ...
     async def models(self) -> list[ModelInfo]: ...
 
-class MockInferenceClient: ...   # deterministic, schema-valid, source="mock"
 class HttpInferenceClient: ...   # talks to contracts/inference/v1 over HTTP
 ```
 
-- The adapter is selected by `INFERENCE_ADAPTER`. Domain code depends only on the protocol.
+- The service is at `INFERENCE_URL`. Domain code depends only on the protocol.
 - `InferenceRequest` and `InferenceResult` Pydantic models are **generated** from `contracts/inference/v1/*.schema.json` (`datamodel-code-generator`), never hand-written.
-- The client sends `request_id` = chunk ID, `request_fingerprint` and `attempt_id` = execution ID. It handles both `200` (sync) and `202` followed by `GET /v1/inferences/{request_id}` (`DATA_FLOW.md` §5). The exact service behaviour is **pending Anika's agreement**. Until then, `MockInferenceClient` implements the proposed behaviour exactly, including fingerprint conflicts and replays.
+- The client sends `request_id` = chunk ID, `request_fingerprint` and `attempt_id` = execution ID. It handles both `200` (sync) and `202` followed by `GET /v1/inferences/{request_id}` (`DATA_FLOW.md` §5). The exact service behaviour is **pending Anika's agreement**. `ml/serving` implements the contract behaviour, including fingerprint conflicts and replays, and the test fake implements the same behaviour.
 - The worker validates every result against the schema and the declared taxonomy. It writes the raw result and masks under its execution prefix (no transaction open), then normalises the result into `prediction` rows in the finalise transaction.
 - Timeouts and whole-request transient errors are retried at the job level (maximum 3 attempts, exponential backoff). Per-item errors are recorded on `model_run_input`.
 
-> **Task 08 (D-027):** the inference worker (`app/modules/inference/handler.py`) follows this flow with the **mock** adapter (`mock.py`) behind the `InferenceClient` protocol (`client.py`). Draft wire types live in `contract.py`, mock fixtures in `mock_fixtures/`, and results are turned into predictions by the pure `normalise.py`. Lock order is job → chunk → run. A handler may implement `FailureAware.on_failed`, called in the same transaction that fails its job for good.
+> **Task 08 (D-027):** the inference worker (`app/modules/inference/handler.py`) follows this flow with the HTTP adapter (`http.py`) behind the `InferenceClient` protocol (`client.py`). Draft wire types live in `contract.py`, the test fake and its fixtures in `backend/tests/support/`, and results are turned into predictions by the pure `normalise.py`. Lock order is job → chunk → run. A handler may implement `FailureAware.on_failed`, called in the same transaction that fails its job for good.
 
 ## 5. Job worker
 

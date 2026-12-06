@@ -106,7 +106,7 @@ The backend reads the PostgreSQL settings from `infrastructure/.env`, so no seco
 
 **Upgrading to migration `0007` (component inventory, Task 09):** run the plain bootstrap, then `alembic upgrade head`. Nothing else is needed.
 
-**Upgrading to migration `0006` (model runs, Task 08):** run the plain bootstrap, then `alembic upgrade head`. The migration recreates `core.claim_next_job`, so `core_migrator` must still be a member of `core_job_claimer` (see `0004`). Inference is **mock** only: nothing needs configuring, but the worker's mock service fetches renditions through `S3_ENDPOINT_URL`, so it must be reachable from the host.
+**Upgrading to migration `0006` (model runs, Task 08):** run the plain bootstrap, then `alembic upgrade head`. The migration recreates `core.claim_next_job`, so `core_migrator` must still be a member of `core_job_claimer` (see `0004`). Inference needs the model service (section 6), which fetches renditions through `S3_ENDPOINT_URL`, so that must be reachable from the host.
 
 **Upgrading to migration `0005` (media uploads, Task 07):** run the plain bootstrap, then `alembic upgrade head`, as for every migration. Nothing else is needed.
 
@@ -135,12 +135,11 @@ The backend reads the PostgreSQL settings from `infrastructure/.env`, so no seco
 | `MEDIA_PREVIEW_MAX_PX`, `MEDIA_THUMBNAIL_MAX_PX`, `MEDIA_JPEG_QUALITY` | `2048`, `512`, `85` | Renditions |
 | `MEDIA_MAX_IMAGE_PIXELS` | `100000000` | Larger images fail with `image_too_large` |
 | `S3_MAX_CONCURRENCY` | `8` | Concurrent S3 calls per process |
-| `INFERENCE_ADAPTER` | `mock` | Only `mock` exists (D-027) |
+| `INFERENCE_URL` | `http://127.0.0.1:8100` | The model service (`ml/serving`) |
 | `INFERENCE_CHUNK_SIZE`, `INFERENCE_MAX_MEDIA_PER_RUN` | `8`, `200` | Media per inference request; media per run |
 | `INFERENCE_MIN_CONFIDENCE` | `0.25` | Sent as a request option (part of the fingerprint) |
 | `INFERENCE_MEDIA_URL_TTL_S` | `3600` | Lifetime of the signed rendition URLs sent to the service; re-signed on every dispatch |
 | `INFERENCE_POLL_INTERVAL_S`, `INFERENCE_POLL_TIMEOUT_S` | `1.0`, `60` | Polling for a result inside one job attempt |
-| `MOCK_INFERENCE_RETENTION_S`, `MOCK_INFERENCE_ASYNC` | `604800` (7 days), `true` | Mock service retention; answer `202` then `GET`, or answer at once |
 
 **Media tests** use the bucket `<S3_BUCKET>-test` (`core-local-test`) on the Compose S3 server, which they create and empty. To use another bucket, set `CORE_TEST_S3_BUCKET`; its name must end in `-test`. They never touch `core-local`. Without the S3 server they are skipped locally, and they fail in CI.
 
@@ -150,11 +149,10 @@ To sign in locally, either enable `PUBLIC_REGISTRATION_ENABLED=true` in `infrast
 
 Later Phase 1.1 tasks add the seed and the frontend (`pnpm install`, `pnpm gen:api`, `pnpm dev` on http://localhost:5173 proxying `/api` → `:8000`, Task 10).
 
-## 6. Connecting to the local inference service (optional)
+## 6. The model service
 
 ```bash
-INFERENCE_ADAPTER=http                 # for the API and the worker; the default is the labelled mock
-INFERENCE_URL=http://127.0.0.1:8100
+INFERENCE_URL=http://127.0.0.1:8100    # for the API and the worker
 ```
 
 The service runs on the host (`python -m serving` from `ml/`) and fetches media through URLs signed for `S3_ENDPOINT_URL`. It needs the model package outside Git. Full steps: [`INFERENCE_SERVICE.md`](../03-ai-and-data/INFERENCE_SERVICE.md). Run `alembic upgrade head` first (migration `0008`). An inference container on the Compose network is not built yet.

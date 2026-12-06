@@ -22,7 +22,7 @@ Don't edit another workstream's paths unless the task requires a shared change. 
 
 - AI predictions cannot be changed once written. Human decisions are stored in `HumanReview` (D-003).
 - The application only uses the versioned inference contract in `contracts/inference/`. It never depends on model internals (D-004).
-- Mock AI output must be labelled: `source: "mock"` in data and a visible **MOCK DATA** label in the UI (D-005).
+- Every prediction comes from the model service (`source: "live"`). The application ships no simulated AI output; the only test double, `FakeInferenceClient`, lives under `backend/tests/` (D-050).
 - Every tenant-owned query must be scoped by `organization_id` (D-011).
 - Keep the UI plain and functional. Don't add 3D, decorative animation or a final visual identity until the roadmap says so.
 

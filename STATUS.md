@@ -7,7 +7,7 @@
 - **Accounts and tenancy:** public self-registration (D-047), organisations, invitations and roles, PostgreSQL row-level security, sessions, CSRF, throttling.
 - **Loads:** incoming loads with a declared origin, append-only weighbridge records and corrections.
 - **Inspections and media:** a guided start flow, photograph and video upload straight to storage (multipart for large files), server-side validation and re-encoding, FFmpeg frame extraction for video.
-- **AI:** the inference seam with a labelled mock adapter and a real adapter for the local segmentation service (`ml/serving`, contract `1.0-draft.2`, D-046 **Proposed**); predictions are write-once.
+- **AI:** the inference seam and the segmentation service (`ml/serving`, contract `1.0-draft.2`; the 14 KB trained head is in `ml/model/`, the DINOv2 backbone is fetched at start-up; D-046 **Proposed**, D-050); predictions are write-once.
 - **Review:** accept, correct, reject or mark uncertain, as separate records.
 - **Interface:** React workspace with a dashboard, a review workbench, English and Hindi; signing in lands on the dashboard.
 - **Quality gates:** backend, frontend, browser, security and CodeQL workflows (see `docs/04-development/TESTING.md`).

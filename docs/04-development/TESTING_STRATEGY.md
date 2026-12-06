@@ -6,12 +6,12 @@
 
 | Layer | Where | Tools | What |
 |---|---|---|---|
-| Backend unit | `backend/tests/unit/` | pytest | Services with fakes, permission mapping, schema validation, mock adapter determinism |
+| Backend unit | `backend/tests/unit/` | pytest | Services with fakes, permission mapping, schema validation, fake inference client determinism |
 | Infrastructure | `infrastructure/scripts/check-local-env.sh` | POSIX sh + boto3 | PostgreSQL 18, S3 compatibility (presign, CORS, multipart, internal/public endpoints), image architectures |
 | Backend integration | `backend/tests/integration/` | pytest + real Postgres 18 + S3 (Compose or CI service) | Repositories, migrations, API endpoints through FastAPI's `TestClient` (Starlette 1.10 uses `httpx2` as its transport; `httpx` with TestClient is deprecated), worker job lifecycle |
 | Frontend unit/component | `frontend/src/**/*.test.tsx` | Vitest + Testing Library + MSW | Forms, tables, overlay coordinate maths, review interactions |
 | Contract | `tests/contract/` | pytest + jsonschema | `contracts/inference/v1/examples/*` validate against the schemas; backend normalisation accepts every example; OpenAPI snapshot diff |
-| End-to-end | `tests/e2e/` | Playwright | Key journeys against the Compose stack with the mock adapter |
+| End-to-end | `tests/e2e/` | Playwright | Key journeys against the Compose stack with the real model service |
 
 The database is never mocked in integration tests. Postgres-specific behaviour (SKIP LOCKED, jsonb, constraints) has to be tested for real.
 
@@ -34,7 +34,7 @@ The database is never mocked in integration tests. Postgres-specific behaviour (
   - **Renditions:** upright, sRGB, metadata-free preview and thumbnail; GPS only with `store_gps`; HEIC; PNG with alpha; documents `not_applicable`; unreadable images fail without retry; storage errors retry and exhausted attempts read as `failed`; a stale worker's output is never recorded.
 
   The test bucket is `<S3_BUCKET>-test` (or `CORE_TEST_S3_BUCKET`). A guard (`tests/teststorage.py`) refuses any name without the `-test` suffix or equal to `S3_BUCKET`, and empties the bucket at the start of each session. Mutation check (2026-12-03): completion ignoring the locked status fails the race test, and expiry deleting regardless of status fails two expiry tests.
-- **Model runs, mock inference and reviews** (Task 08; `test_inference_runs.py`, `test_inference_db.py`, `test_inference_api.py`, unit `test_inference.py`; real PostgreSQL as `core_app` and real SeaweedFS, mock inference only): freezing of membership, rendition hash and size; idempotent create; nothing left after a failed create; closed inspections; end-to-end results with masks; crash after submit without repeated inference; refreshed URLs with an unchanged fingerprint; fingerprint mismatch; integrity mismatch of one input; transient retry, exhaustion, reconciliation of a lapsed last lease; stale-execution fencing; duplicate delivery; partial success; user retry; cancellation (queued, after a chunk, finished, racing the worker); append-only predictions and reviews; cross-organisation isolation and permissions; accepted, corrected, rejected and added reviews. Every integration test also cancels the jobs it leaves behind (`conftest._cancel_leftover_jobs`), so a backoff or lease cannot expire inside a later test.
+- **Model runs, inference (test fake) and reviews** (Task 08; `test_inference_runs.py`, `test_inference_db.py`, `test_inference_api.py`, unit `test_inference.py`; real PostgreSQL as `core_app` and real SeaweedFS, mock inference only): freezing of membership, rendition hash and size; idempotent create; nothing left after a failed create; closed inspections; end-to-end results with masks; crash after submit without repeated inference; refreshed URLs with an unchanged fingerprint; fingerprint mismatch; integrity mismatch of one input; transient retry, exhaustion, reconciliation of a lapsed last lease; stale-execution fencing; duplicate delivery; partial success; user retry; cancellation (queued, after a chunk, finished, racing the worker); append-only predictions and reviews; cross-organisation isolation and permissions; accepted, corrected, rejected and added reviews. Every integration test also cancels the jobs it leaves behind (`conftest._cancel_leftover_jobs`), so a backoff or lease cannot expire inside a later test.
 - **Prediction immutability:** no code path updates a `prediction`, and reviews append.
 - **Job and model-run lifecycle** (`DATA_FLOW.md` §4–6):
   - job claim, heartbeat, lease expiry and reclaim (old execution `lost`), attempts exhausted;
@@ -47,14 +47,14 @@ The database is never mocked in integration tests. Postgres-specific behaviour (
   - a repeated request with refreshed URLs is replayed, not re-run;
   - typed job targets: the `CHECK` constraint rejects a mismatched kind and target.
 - **Component inventory** (Task 09; `test_inventory_db.py`, `test_inventory_api.py`, plus RLS table sets in `test_rls.py`): only accepted or corrected current reviews (and `added` reviews) support an item; raw, rejected, superseded and unreviewed predictions, regions and other surveys' media are refused by the service and by PostgreSQL; one detection, one active item (also under concurrency); several photographs per item; cross-organisation references rejected; edit, confirm and withdraw rules and permissions (viewer and operator read only); audit events; predictions and reviews byte-identical afterwards; drafts block survey completion, withdrawn ones do not, the completed survey is frozen; a deterministic and a repeated race between completion and item creation. Reads of a model run never write (`test_inference_runs.py`).
-- **Mock labelling:** mock runs persist `source="mock"`, and the UI renders the badge.
+- **Provenance:** runs and predictions persist `source="live"`; only the model service produces them.
 - **Upload flow:** intent → PUT → complete, rejecting wrong type or size or a missing object.
 - **Migrations:** `alembic upgrade head` on an empty database, and `downgrade -1` and back up for the latest migration.
 
 ## 3. E2E journeys (Phase 1.1 for 1–2)
 
-1. **Post-demolition:** log in → create a load with origin and weighbridge values → start an inspection → upload two images → run AI (mock) → see boxes and masks → accept one prediction, correct one, reject one.
-2. **Pre-demolition:** create project → building → survey → inspection by floor → upload → run AI (mock) → review → create an inventory item from reviewed detections → confirm → export CSV.
+1. **Post-demolition:** log in → create a load with origin and weighbridge values → start an inspection → upload two images → run AI → see boxes and masks → accept one prediction, correct one, reject one.
+2. **Pre-demolition:** create project → building → survey → inspection by floor → upload → run AI → review → create an inventory item from reviewed detections → confirm → export CSV.
 3. Load composition, predicted vs reviewed (Phase 2).
 4. Issue a material passport (Phase 3) → print view.
 

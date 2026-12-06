@@ -41,7 +41,7 @@ flowchart LR
 |---|---|---|
 | Web client | UI, forms, upload, inspection viewer, review, reports | Application |
 | API service | Auth, tenancy, domain CRUD, validation, presigning, audit, OpenAPI | Application |
-| Job worker | Claims jobs (inference chunks, media renditions, expiry) through `core.claim_next_job`, calls the inference adapter, normalises and persists predictions. **Task 06:** the loop, leases, heartbeats, fencing, retries and graceful shutdown exist (`uv run python -m app.worker`, as `core_app`); **Task 07:** media expiry and rendition handlers; **Task 08:** the inference chunk handler with the **mock** adapter, fenced finalisation of predictions and masks (D-027) | Application |
+| Job worker | Claims jobs (inference chunks, media renditions, expiry) through `core.claim_next_job`, calls the inference adapter, normalises and persists predictions. **Task 06:** the loop, leases, heartbeats, fencing, retries and graceful shutdown exist (`uv run python -m app.worker`, as `core_app`); **Task 07:** media expiry and rendition handlers; **Task 08:** the inference chunk handler, fenced finalisation of predictions and masks (D-027) | Application |
 | PostgreSQL | System of record | Application |
 | Object storage | Original media, thumbnails, mask images, exports | Application (bucket layout); AI reads |
 | Inference service | Runs models and returns contract-shaped results | AI |
@@ -77,7 +77,7 @@ Later modules (Phase 4+) slot in the same way: `processing/`, `quality/`, `dispa
 | Concern | Choice | Why |
 |---|---|---|
 | Shape | Modular monolith + worker | Two-person team, so one deployable unit is simpler |
-| Inference coupling | Adapter interface (`InferenceClient`) with `MockInferenceClient` and `HttpInferenceClient` | Frontend and domain code never see model specifics |
+| Inference coupling | Adapter interface (`InferenceClient`) implemented by `HttpInferenceClient` (tests use a fake) | Frontend and domain code never see model specifics |
 | Async work | Postgres-backed queue: `job` + `job_execution`, typed targets, SECURITY DEFINER claim owned by a NOLOGIN role with narrow RLS policies, execution id as fencing token (D-010, D-025) | No Redis or broker; inference is minutes-scale, not high throughput |
 | Media transfer | Presigned URLs (D-009) | Keeps large files off the API |
 | Tenancy | `organization_id` on all tenant rows, composite tenant FKs, forced RLS with transaction-local context (D-011) | Defence in depth that is cheap to add now and hard to retrofit later |

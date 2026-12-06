@@ -10,9 +10,10 @@
 | `experiments/grouped_cv.py` | Grouped cross-validation of E2 ([report](../docs/03-ai-and-data/CORE_GROUPED_CV_E2_REPORT_v0.1.md)). Its analysis script also needs SciPy (used: 1.18.1) |
 | `experiments/e5.py`, `experiments/e5_decision.py` | E5 head comparison and its preregistered decision rule ([report](../docs/03-ai-and-data/CORE_E5_COMPARISON_REPORT_v0.1.md): rejected) |
 | `inference/` | Packaged-model inference: predictor (masks, overlays, uncalibrated confidence, JSON), rendering, package builder. See the [model card](../docs/03-ai-and-data/CORE_MATERIAL_SEGMENTATION_MODEL_CARD.md) |
+| `model/` | The model package the service loads by default: `head.safetensors` (14,012 bytes), `model.json`, `SHA256SUMS` |
 | `tests/` | Synthetic unit tests: `python -m unittest discover -s ml/tests -v` (run without `-I`; set `CORE_DATA_ROOT` to include the real-checkpoint smoke test) |
 
-Planned: model code, training and evaluation runners, and the inference service. The inference service must implement [`contracts/inference/`](../contracts/). Model weights, caches and run outputs are never committed. They live under `$CORE_DATA_ROOT` (see `.gitignore`).
+Planned: model code, training and evaluation runners, and the inference service. The inference service must implement [`contracts/inference/`](../contracts/). The trained linear head of the model the application uses (14 KB) is committed in [`model/`](model/core-seg-e2-seed123-repro-v1.0/), byte for byte (`.gitattributes` marks it `-text`) with its `model.json` and `SHA256SUMS`. The frozen DINOv2-S backbone (88 MB) is not: `python -m serving` fetches it from its pinned revision into `$CORE_DATA_ROOT` and checks its SHA-256. Caches, run outputs and every other weights file are never committed (see `.gitignore`).
 
 ## Local inference service
 

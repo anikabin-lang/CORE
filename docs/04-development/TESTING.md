@@ -18,7 +18,7 @@
 - A photo that fails the media policy (type, size, decodability) is refused (`tests/unit/test_media.py`).
 - Repeated wrong passwords lock the account, even for the right password afterwards, and unknown accounts are throttled the same way (`tests/integration/test_auth.py`).
 - Registration is rate limited per IP, answers a duplicate e-mail with a neutral `409`, and rolls back atomically on error (`tests/integration/test_registration.py`).
-- The mock and live inference adapters cannot be mixed within one run (`inference_adapter_changed`).
+- A run is answered only by the adapter it was created for (`inference_adapter_changed`).
 - Every response carries the security headers, and large responses are compressed without losing them (`tests/unit/test_security_headers.py`).
 
 ## Coverage
