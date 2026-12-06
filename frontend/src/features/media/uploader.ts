@@ -574,9 +574,10 @@ async function attempt(ctx: Context, job: Job, now: () => number, st: Attempts):
   checkAborted(ctx);
   const instr = (await instructionsFor(ctx, job.batch, st.force))[job.index];
   st.force = true;
+  // Remember the asset even if the user cancelled meanwhile, so the server can still be told.
+  if (instr) job.mediaId = instr.media_asset_id;
   checkAborted(ctx);
   if (!instr) throw new TransferFailed(tStandalone("media.errors.noInstructions"), false);
-  job.mediaId = instr.media_asset_id;
   ctx.report({ mediaId: instr.media_asset_id });
   if ((await ensureStored(ctx, job, instr, now, st)) === "retry") return "retry";
   return finish(ctx, job, instr.media_asset_id, st);
