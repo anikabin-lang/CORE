@@ -111,46 +111,73 @@ export function buildDecodedMask(
   };
 }
 
-async function decodePngFromUrl(url: string): Promise<DecodedMask | null> {
-  if (typeof document === "undefined" || typeof fetch !== "function") return null;
-  let response: Response;
+async function fetchMaskBlob(url: string): Promise<Blob | null> {
   try {
-    response = await fetch(url, { credentials: "same-origin" });
+    const response = await fetch(url, { credentials: "same-origin" });
+    return response.ok ? await response.blob() : null;
   } catch {
     return null;
   }
-  if (!response.ok) return null;
-  const blob = await response.blob();
+}
+
+const canObjectUrl = () => typeof URL !== "undefined" && typeof URL.createObjectURL === "function";
+
+function releaseObjectUrl(objectUrl: string | null) {
+  if (objectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("Mask image load failed"));
+    el.src = src;
+  });
+}
+
+/**
+ * Draw the mask image onto the canvas with whichever decoder exists. Returns the bitmap to close
+ * afterwards (if one was made), or "unsupported" when the browser has no way to decode it.
+ */
+async function drawMask(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  blob: Blob,
+  objectUrl: string | null,
+): Promise<ImageBitmap | null | "unsupported"> {
+  if (typeof createImageBitmap === "function") {
+    const bitmap = await createImageBitmap(blob);
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    ctx.drawImage(bitmap, 0, 0);
+    return bitmap;
+  }
+  if (!objectUrl) return "unsupported";
+  const img = await loadImage(objectUrl);
+  canvas.width = img.naturalWidth || img.width;
+  canvas.height = img.naturalHeight || img.height;
+  ctx.drawImage(img, 0, 0);
+  return null;
+}
+
+async function decodePngFromUrl(url: string): Promise<DecodedMask | null> {
+  if (typeof document === "undefined" || typeof fetch !== "function") return null;
+  const blob = await fetchMaskBlob(url);
+  if (!blob) return null;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
 
   let bitmap: ImageBitmap | null = null;
-  let objectUrl: string | null = null;
+  const objectUrl = canObjectUrl() ? URL.createObjectURL(blob) : null;
   try {
-    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-      objectUrl = URL.createObjectURL(blob);
-    }
-    if (typeof createImageBitmap === "function") {
-      bitmap = await createImageBitmap(blob);
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      ctx.drawImage(bitmap, 0, 0);
-    } else if (objectUrl) {
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const el = new Image();
-        el.onload = () => resolve(el);
-        el.onerror = () => reject(new Error("Mask image load failed"));
-        el.src = objectUrl!;
-      });
-      canvas.width = img.naturalWidth || img.width;
-      canvas.height = img.naturalHeight || img.height;
-      ctx.drawImage(img, 0, 0);
-    } else {
-      return null;
-    }
+    const drawn = await drawMask(canvas, ctx, blob, objectUrl);
+    if (drawn === "unsupported") return null;
+    bitmap = drawn;
     if (canvas.width <= 0 || canvas.height <= 0) {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      releaseObjectUrl(objectUrl);
       return null;
     }
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -158,9 +185,7 @@ async function decodePngFromUrl(url: string): Promise<DecodedMask | null> {
     decoded.objectUrl = objectUrl;
     return decoded;
   } catch {
-    if (objectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
-      URL.revokeObjectURL(objectUrl);
-    }
+    releaseObjectUrl(objectUrl);
     return null;
   } finally {
     bitmap?.close?.();
@@ -290,6 +315,32 @@ function hitWeight(p: Prediction, decoded: DecodedMask | undefined): number {
   return isContainer * 10 + fraction;
 }
 
+/** True when the pixel under the point is part of the decoded mask. */
+function maskContains(decoded: DecodedMask, u: number, v: number): boolean {
+  const px = Math.min(decoded.width - 1, Math.max(0, Math.floor(u * decoded.width)));
+  const py = Math.min(decoded.height - 1, Math.max(0, Math.floor(v * decoded.height)));
+  return (decoded.alpha[py * decoded.width + px] ?? 0) > 0;
+}
+
+/** True when the point is inside the prediction's outline or box (the corrected one, if any). */
+function shapeContains(p: Prediction, u: number, v: number): boolean {
+  const corrected =
+    p.current_review?.decision === "corrected" ? p.current_review.corrected_payload : null;
+  const polygons = asPolygons(corrected?.["polygons"]) ?? asPolygons(p.polygons);
+  if (polygons?.some((poly) => pointInPolygon(u, v, poly))) return true;
+  const box = asBox(corrected?.["bbox"]) ?? asBox(p.bbox);
+  return Boolean(box && u >= box.x && u <= box.x + box.w && v >= box.y && v <= box.y + box.h);
+}
+
+/** How "deep" a hit is for ordering (smaller regions win), or null when the point misses. */
+function hitWeightAt(p: Prediction, u: number, v: number, decoded: DecodedMask | undefined) {
+  if (p.type === "composition" || p.review_status === "rejected") return null;
+  if (decoded && decoded.width > 0 && decoded.height > 0) {
+    return maskContains(decoded, u, v) ? hitWeight(p, decoded) : null;
+  }
+  return shapeContains(p, u, v) ? hitWeight(p, undefined) : null;
+}
+
 /**
  * Given normalised photograph coordinates (u, v in [0, 1]), return matching
  * active predictions ordered from most specific material region to broad container.
@@ -302,32 +353,10 @@ export function hitTestPredictions(
 ): Prediction[] {
   if (u < 0 || u > 1 || v < 0 || v > 1) return [];
   const hits: { prediction: Prediction; weight: number; index: number }[] = [];
-
   predictions.forEach((p, index) => {
-    if (p.type === "composition" || p.review_status === "rejected") return;
-    const decoded = decodedMasks.get(p.id);
-    if (decoded && decoded.width > 0 && decoded.height > 0) {
-      const px = Math.min(decoded.width - 1, Math.max(0, Math.floor(u * decoded.width)));
-      const py = Math.min(decoded.height - 1, Math.max(0, Math.floor(v * decoded.height)));
-      if ((decoded.alpha[py * decoded.width + px] ?? 0) > 0) {
-        hits.push({ prediction: p, weight: hitWeight(p, decoded), index });
-      }
-      return;
-    }
-
-    const corrected =
-      p.current_review?.decision === "corrected" ? p.current_review.corrected_payload : null;
-    const polygons = asPolygons(corrected?.["polygons"]) ?? asPolygons(p.polygons);
-    if (polygons && polygons.some((poly) => pointInPolygon(u, v, poly))) {
-      hits.push({ prediction: p, weight: hitWeight(p, undefined), index });
-      return;
-    }
-    const box = asBox(corrected?.["bbox"]) ?? asBox(p.bbox);
-    if (box && u >= box.x && u <= box.x + box.w && v >= box.y && v <= box.y + box.h) {
-      hits.push({ prediction: p, weight: hitWeight(p, undefined), index });
-    }
+    const weight = hitWeightAt(p, u, v, decodedMasks.get(p.id));
+    if (weight !== null) hits.push({ prediction: p, weight, index });
   });
-
   hits.sort((a, b) => a.weight - b.weight || a.index - b.index);
   return hits.map((h) => h.prediction);
 }

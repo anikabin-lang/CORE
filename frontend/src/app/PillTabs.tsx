@@ -18,6 +18,56 @@ export interface Tab {
 /** Primary tabs stay visible; secondary records move into More on desktop screens (CSS decides when). */
 const FOLD = 3;
 
+interface Measure {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  boxWidth: number;
+  boxHeight: number;
+}
+
+/** The element the pill sits under: the current tab, or the More button when it is folded away. */
+function tabElement(box: HTMLElement, id: string | null, more: HTMLElement | null) {
+  const el = id ? box.querySelector<HTMLElement>(`[data-tab="${CSS.escape(id)}"]`) : null;
+  return el && !el.offsetWidth ? more : el;
+}
+
+function measure(box: HTMLElement, el: HTMLElement): Measure | null {
+  if (!el.offsetWidth) return null;
+  return {
+    left: el.offsetLeft,
+    top: el.offsetTop,
+    width: el.offsetWidth,
+    height: el.offsetHeight,
+    boxWidth: box.scrollWidth,
+    boxHeight: box.offsetHeight,
+  };
+}
+
+/** Where the pill goes and how it travels: it stretches toward the direction it moves. */
+function applyPill(p: HTMLElement, m: Measure, previousLeft: number | null, animated: boolean) {
+  const moving = animated && previousLeft !== null;
+  const right = previousLeft !== null && m.left > previousLeft;
+  const [lead, trail] = right ? ["0.55s", "0.36s"] : ["0.36s", "0.55s"];
+  p.style.setProperty("--dl", moving ? lead : "0s");
+  p.style.setProperty("--dr", moving ? trail : "0s");
+  p.style.setProperty("--el", right ? "var(--in-out)" : "var(--calm)");
+  p.style.setProperty("--er", right ? "var(--calm)" : "var(--in-out)");
+  p.style.setProperty("--l", `${m.left}px`);
+  p.style.setProperty("--r", `${m.boxWidth - (m.left + m.width)}px`);
+  p.style.setProperty("--t", `${m.top}px`);
+  p.style.setProperty("--b", `${m.boxHeight - (m.top + m.height)}px`);
+  p.style.opacity = "1";
+}
+
+/** When the tab strip scrolls sideways, keep the current tab in the middle. */
+function centreInScroller(scroller: HTMLElement | null, m: Measure, animated: boolean) {
+  if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+  const left = Math.max(0, m.left - (scroller.clientWidth - m.width) / 2);
+  scroller.scrollTo({ left, behavior: animated ? "smooth" : "auto" });
+}
+
 /**
  * Corbel's ink tabs: one dark pill sits behind the current tab and, on a move, its two edges
  * travel on their own (the leading edge first), so it stretches toward the new tab instead of
@@ -42,50 +92,17 @@ export function PillTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
     let rafId = 0;
 
     const place = (animated: boolean) => {
-      // Phase 1: Pure layout reads before any DOM style writes to avoid forced reflow.
-      let el = currentId
-        ? box.querySelector<HTMLElement>(`[data-tab="${CSS.escape(currentId)}"]`)
-        : null;
-      if (el && !el.offsetWidth) el = moreRef.current; // folded into More
-      const targetWidth = el ? el.offsetWidth : 0;
-      if (!el || !targetWidth) {
+      // Layout reads first, then style writes, so the browser reflows once.
+      const el = tabElement(box, currentId, moreRef.current);
+      const m = el ? measure(box, el) : null;
+      if (!m) {
         p.style.opacity = "0";
         last.current = null;
         return;
       }
-
-      const left = el.offsetLeft;
-      const top = el.offsetTop;
-      const elHeight = el.offsetHeight;
-      const boxWidth = box.scrollWidth;
-      const boxHeight = box.offsetHeight;
-      const scroller = box.parentElement;
-      const scrollerScrollWidth = scroller ? scroller.scrollWidth : 0;
-      const scrollerClientWidth = scroller ? scroller.clientWidth : 0;
-
-      // Phase 2: Computed values + pure DOM writes without interleaved layout reads.
-      const rightEdge = boxWidth - (left + targetWidth);
-      const movingRight = last.current !== null && left > last.current;
-      const moving = animated && last.current !== null;
-      const scrollTarget =
-        scroller && scrollerScrollWidth > scrollerClientWidth
-          ? Math.max(0, left - (scrollerClientWidth - targetWidth) / 2)
-          : null;
-
-      p.style.setProperty("--dl", moving ? (movingRight ? "0.55s" : "0.36s") : "0s");
-      p.style.setProperty("--dr", moving ? (movingRight ? "0.36s" : "0.55s") : "0s");
-      p.style.setProperty("--el", movingRight ? "var(--in-out)" : "var(--calm)");
-      p.style.setProperty("--er", movingRight ? "var(--calm)" : "var(--in-out)");
-      p.style.setProperty("--l", `${left}px`);
-      p.style.setProperty("--r", `${rightEdge}px`);
-      p.style.setProperty("--t", `${top}px`);
-      p.style.setProperty("--b", `${boxHeight - (top + elHeight)}px`);
-      p.style.opacity = "1";
-      last.current = left;
-
-      if (scroller && scrollTarget !== null) {
-        scroller.scrollTo({ left: scrollTarget, behavior: animated ? "smooth" : "auto" });
-      }
+      applyPill(p, m, last.current, animated);
+      last.current = m.left;
+      centreInScroller(box.parentElement, m, animated);
     };
 
     place(true);

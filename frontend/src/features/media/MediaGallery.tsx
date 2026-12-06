@@ -24,6 +24,85 @@ function visibleDurationMs(ms: number | null | undefined): string | null {
   return formatTimestampMs(ms);
 }
 
+/** One tile: the preview (or why there is none), the name, the kind and the state. */
+function Tile({
+  media: m,
+  selected,
+  stateText,
+  onOpen,
+}: {
+  media: Media;
+  selected: boolean;
+  stateText: Record<Shown, string>;
+  onOpen: (media: Media) => void;
+}) {
+  const { t, formatNumber } = useI18n();
+  const shown = shownState(m);
+  const isVideo = m.kind === "video";
+  const extracting = isVideo && shown === "processing";
+  const name =
+    m.original_filename ?? (isVideo ? t("media.videoFallback") : t("media.photoFallback"));
+  const dur = isVideo ? visibleDurationMs(m.duration_ms) : null;
+  const whyNot: Partial<Record<Shown, string>> = {
+    pending: t("media.shownStates.waitingUpload"),
+    processing: t("media.shownStates.preparingPreview"),
+    failed: t("media.shownStates.processingFailed"),
+    expired: t("media.shownStates.uploadClosed"),
+    cancelled: t("media.shownStates.uploadCancelled"),
+  };
+  const frames =
+    m.frame_count === 1
+      ? t("media.framesCount", { count: formatNumber(1) })
+      : t("media.framesCountPlural", { count: formatNumber(m.frame_count ?? 0) });
+
+  const body = (
+    <>
+      <span className={styles.thumb}>
+        {m.thumbnail_url && shown === "ready" ? (
+          <img src={m.thumbnail_url} alt="" loading="lazy" decoding="async" />
+        ) : (
+          <span className={styles.noThumb}>
+            {extracting
+              ? t("media.shownStates.extractingEllipsis")
+              : (whyNot[shown] ?? t("media.shownStates.noPreview"))}
+          </span>
+        )}
+      </span>
+      <span className={styles.tileMeta}>
+        <span className={styles.tileName}>{name}</span>
+        {isVideo ? <Badge tone="info">{t("media.videoBadge")}</Badge> : null}
+        <Badge tone={toneOf(shown)}>
+          {extracting ? t("media.shownStates.extracting") : stateText[shown]}
+        </Badge>
+        {isVideo && shown === "ready" ? (
+          <span className={styles.videoMeta}>
+            {dur ? `${dur} · ` : ""}
+            {frames}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+  return (
+    <li className={styles.tile}>
+      {canOpen(m) ? (
+        <button
+          type="button"
+          id={tileId(m.id)}
+          className={styles.tileButton}
+          aria-label={t("media.openMediaAria", { name })}
+          aria-current={selected ? "true" : undefined}
+          onClick={() => onOpen(m)}
+        >
+          {body}
+        </button>
+      ) : (
+        <div className={styles.tileStatic}>{body}</div>
+      )}
+    </li>
+  );
+}
+
 /**
  * Thumbnails of an inspection's uploaded photographs and videos; child frames extracted
  * from a video open seamlessly via their parent video tile inside the Workbench.
@@ -41,14 +120,7 @@ export function MediaGallery({
   selectedId?: string | null | undefined;
   onOpen: (media: Media) => void;
 }) {
-  const { t, formatNumber } = useI18n();
-  const whyNot: Partial<Record<Shown, string>> = {
-    pending: t("media.shownStates.waitingUpload"),
-    processing: t("media.shownStates.preparingPreview"),
-    failed: t("media.shownStates.processingFailed"),
-    expired: t("media.shownStates.uploadClosed"),
-    cancelled: t("media.shownStates.uploadCancelled"),
-  };
+  const { t } = useI18n();
 
   if (query.isPending) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
@@ -60,67 +132,18 @@ export function MediaGallery({
   return (
     <>
       <ul className={styles.gallery} aria-label={label}>
-        {topLevel.map((m) => {
-          const shown = shownState(m);
-          const isVideo = m.kind === "video";
-          const name =
-            m.original_filename ?? (isVideo ? t("media.videoFallback") : t("media.photoFallback"));
-          const dur = isVideo ? visibleDurationMs(m.duration_ms) : null;
-          const isSelected =
-            selectedId === m.id ||
-            allItems.some((c) => c.id === selectedId && c.parent_media_id === m.id);
-          const statusWord =
-            isVideo && shown === "processing"
-              ? t("media.shownStates.extracting")
-              : stateText[shown];
-
-          const body = (
-            <>
-              <span className={styles.thumb}>
-                {m.thumbnail_url && shown === "ready" ? (
-                  <img src={m.thumbnail_url} alt="" loading="lazy" decoding="async" />
-                ) : (
-                  <span className={styles.noThumb}>
-                    {isVideo && shown === "processing"
-                      ? t("media.shownStates.extractingEllipsis")
-                      : (whyNot[shown] ?? t("media.shownStates.noPreview"))}
-                  </span>
-                )}
-              </span>
-              <span className={styles.tileMeta}>
-                <span className={styles.tileName}>{name}</span>
-                {isVideo ? <Badge tone="info">{t("media.videoBadge")}</Badge> : null}
-                <Badge tone={toneOf(shown)}>{statusWord}</Badge>
-                {isVideo && shown === "ready" ? (
-                  <span className={styles.videoMeta}>
-                    {dur ? `${dur} · ` : ""}
-                    {m.frame_count === 1
-                      ? t("media.framesCount", { count: formatNumber(1) })
-                      : t("media.framesCountPlural", { count: formatNumber(m.frame_count ?? 0) })}
-                  </span>
-                ) : null}
-              </span>
-            </>
-          );
-          return (
-            <li key={m.id} className={styles.tile}>
-              {canOpen(m) ? (
-                <button
-                  type="button"
-                  id={tileId(m.id)}
-                  className={styles.tileButton}
-                  aria-label={t("media.openMediaAria", { name })}
-                  aria-current={isSelected ? "true" : undefined}
-                  onClick={() => onOpen(m)}
-                >
-                  {body}
-                </button>
-              ) : (
-                <div className={styles.tileStatic}>{body}</div>
-              )}
-            </li>
-          );
-        })}
+        {topLevel.map((m) => (
+          <Tile
+            key={m.id}
+            media={m}
+            selected={
+              selectedId === m.id ||
+              allItems.some((c) => c.id === selectedId && c.parent_media_id === m.id)
+            }
+            stateText={stateText}
+            onOpen={onOpen}
+          />
+        ))}
       </ul>
       {query.hasNextPage ? (
         <div className={styles.more}>
