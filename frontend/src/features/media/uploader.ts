@@ -355,6 +355,73 @@ async function putOnce(
   return ctx.transport({ ...request, signal: ctx.signal, onProgress });
 }
 
+const succeeded = (status: number) => status >= 200 && status < 300;
+
+/** One PUT of the whole file. 412 means storage already holds it. */
+async function putWhole(ctx: Context, job: Job, instr: UploadInstructions, url: string) {
+  ctx.report({ phase: "uploading", loaded: 0 });
+  const status = await putOnce(
+    ctx,
+    { url, headers: instr.headers ?? {}, body: job.file },
+    (loaded) => ctx.report({ loaded }),
+  );
+  if (succeeded(status) || status === 412) return;
+  if (status === 403) throw new UrlsStale();
+  throw new TransferFailed(tStandalone("media.errors.storageRefusedUpload", { status }), true);
+}
+
+type Part = NonNullable<UploadInstructions["parts"]>[number];
+
+/** One part of a multipart upload; resumes at the first part not yet confirmed. */
+async function putPart(
+  ctx: Context,
+  job: Job,
+  instr: UploadInstructions,
+  part: Part,
+  start: number,
+  done: number,
+) {
+  ctx.report({ phase: "uploading", loaded: done });
+  const status = await putOnce(
+    ctx,
+    {
+      url: part.upload_url,
+      headers: instr.headers ?? {},
+      body: job.file.slice(start, start + part.byte_size),
+    },
+    (loaded) => ctx.report({ loaded: done + loaded }),
+  );
+  if (status === 403) throw new UrlsStale();
+  if (!succeeded(status)) {
+    throw new TransferFailed(
+      tStandalone("media.errors.storageRefusedPart", { part: part.part_number, status }),
+      true,
+    );
+  }
+  job.completedParts.add(part.part_number);
+  ctx.report({ loaded: done + part.byte_size });
+}
+
+async function putParts(
+  ctx: Context,
+  job: Job,
+  instr: UploadInstructions,
+  parts: Part[],
+  now: () => number,
+) {
+  let offset = 0;
+  let done = 0;
+  for (const part of parts) {
+    const start = offset;
+    offset += part.byte_size;
+    if (!job.completedParts.has(part.part_number)) {
+      if (expired(instr, now)) throw new UrlsStale();
+      await putPart(ctx, job, instr, part, start, done);
+    }
+    done += part.byte_size;
+  }
+}
+
 /** Send the bytes the instructions describe. Resolves when storage holds them. */
 async function transfer(
   ctx: Context,
@@ -362,67 +429,20 @@ async function transfer(
   instr: UploadInstructions,
   now: () => number,
 ): Promise<void> {
-  const { file } = job;
-  if (instr.method === "PUT" && instr.upload_url) {
-    ctx.report({ phase: "uploading", loaded: 0 });
-    const status = await putOnce(
-      ctx,
-      { url: instr.upload_url, headers: instr.headers ?? {}, body: file },
-      (loaded) => ctx.report({ loaded }),
-    );
-    if ((status >= 200 && status < 300) || status === 412) return;
-    if (status === 403) throw new UrlsStale();
-    throw new TransferFailed(tStandalone("media.errors.storageRefusedUpload", { status }), true);
-  }
-  if (instr.method === "multipart" && instr.parts) {
-    let offset = 0;
-    let done = 0;
-    for (const part of instr.parts) {
-      const start = offset;
-      offset += part.byte_size;
-      if (job.completedParts.has(part.part_number)) {
-        done += part.byte_size;
-        continue;
-      }
-      if (expired(instr, now)) throw new UrlsStale();
-      ctx.report({ phase: "uploading", loaded: done });
-      const status = await putOnce(
-        ctx,
-        {
-          url: part.upload_url,
-          headers: instr.headers ?? {},
-          body: file.slice(start, start + part.byte_size),
-        },
-        (loaded) => ctx.report({ loaded: done + loaded }),
-      );
-      if (status === 403) throw new UrlsStale();
-      if (status < 200 || status >= 300) {
-        throw new TransferFailed(
-          tStandalone("media.errors.storageRefusedPart", { part: part.part_number, status }),
-          true,
-        );
-      }
-      job.completedParts.add(part.part_number);
-      done += part.byte_size;
-      ctx.report({ loaded: done });
-    }
-    return;
-  }
+  if (instr.method === "PUT" && instr.upload_url)
+    return putWhole(ctx, job, instr, instr.upload_url);
+  if (instr.method === "multipart" && instr.parts)
+    return putParts(ctx, job, instr, instr.parts, now);
   throw new Closed("expired");
 }
 
-function settle(ctx: Context, media: Media): Phase {
+function settle(media: Media): Phase {
   if (media.status === "uploaded") {
-    return media.processing_status === "queued"
-      ? "processing"
-      : media.processing_status === "failed"
-        ? "failed"
-        : "ready";
+    if (media.processing_status === "queued") return "processing";
+    return media.processing_status === "failed" ? "failed" : "ready";
   }
-  if (media.status === "rejected") return "failed";
   if (media.status === "expired") return "expired";
   if (media.status === "cancelled") return "cancelled";
-  void ctx;
   return "failed";
 }
 
@@ -470,6 +490,129 @@ async function watchProcessing(ctx: Context, mediaId: string): Promise<Media | n
   return null;
 }
 
+/** Progress of one upload across its retries: what has been tried so far. */
+interface Attempts {
+  refreshes: number;
+  completeTries: number;
+  force: boolean;
+}
+
+type Step = "retry" | "done";
+
+/** What the upload's closing phase is, for an asset the server has already settled. */
+function closedPhase(status: string): Phase {
+  if (status === "cancelled") return "cancelled";
+  return status === "rejected" ? "failed" : "expired";
+}
+
+/** Make sure storage holds the bytes. "retry" means the signed links were stale and must be renewed. */
+async function ensureStored(
+  ctx: Context,
+  job: Job,
+  instr: UploadInstructions,
+  now: () => number,
+  st: Attempts,
+): Promise<Step> {
+  if (instr.status === "pending" && instr.method !== null) {
+    try {
+      await transfer(ctx, job, instr, now);
+      return "done";
+    } catch (e) {
+      if (!(e instanceof UrlsStale)) throw e;
+      if (st.refreshes >= MAX_REFRESHES) {
+        throw new TransferFailed(tStandalone("media.errors.linksRefused"), true);
+      }
+      st.refreshes += 1;
+      return "retry";
+    }
+  }
+  if (instr.status === "pending") throw new Closed("expired");
+  if (instr.status !== "uploaded") throw new Closed(closedPhase(instr.status));
+  return "done";
+}
+
+/** Extra facts about a processed video, only the ones the server reported. */
+function processedFacts(media: Media | null): Partial<UploadItem> {
+  const facts: Partial<UploadItem> = {};
+  if (media?.duration_ms) facts.durationSec = media.duration_ms / 1000;
+  if (media?.frame_count !== null && media?.frame_count !== undefined) {
+    facts.frameCount = media.frame_count;
+  }
+  return facts;
+}
+
+async function awaitProcessing(ctx: Context, job: Job, mediaId: string) {
+  ctx.report({ phase: "processing", loaded: job.file.size });
+  const finished = await watchProcessing(ctx, mediaId);
+  if (finished?.processing_status === "failed") {
+    throw new TransferFailed(rejectionMessage(finished), false);
+  }
+  ctx.report({ phase: finished ? "ready" : "processing", ...processedFacts(finished) });
+}
+
+/** Tell the server the bytes are there, then follow the asset until it is ready or refused. */
+async function finish(ctx: Context, job: Job, mediaId: string, st: Attempts): Promise<Step> {
+  let media: Media;
+  try {
+    media = await complete(ctx, job, mediaId);
+  } catch (e) {
+    if (isApiError(e) && e.code === "upload_incomplete" && st.completeTries < 1) {
+      st.completeTries += 1;
+      job.completedParts.clear();
+      return "retry";
+    }
+    throw e;
+  }
+  const phase = settle(media);
+  if (phase === "failed") throw new TransferFailed(rejectionMessage(media), false);
+  if (phase === "processing") await awaitProcessing(ctx, job, mediaId);
+  else ctx.report({ phase, loaded: job.file.size });
+  return "done";
+}
+
+async function attempt(ctx: Context, job: Job, now: () => number, st: Attempts): Promise<Step> {
+  checkAborted(ctx);
+  const instr = (await instructionsFor(ctx, job.batch, st.force))[job.index];
+  st.force = true;
+  checkAborted(ctx);
+  if (!instr) throw new TransferFailed(tStandalone("media.errors.noInstructions"), false);
+  job.mediaId = instr.media_asset_id;
+  ctx.report({ mediaId: instr.media_asset_id });
+  if ((await ensureStored(ctx, job, instr, now, st)) === "retry") return "retry";
+  return finish(ctx, job, instr.media_asset_id, st);
+}
+
+/** The report for a failed upload; null when it was only cancelled by the user. */
+function failureReport(e: unknown): Partial<UploadItem> | null {
+  if (e instanceof DOMException && e.name === "AbortError") return null;
+  if (e instanceof Closed) {
+    const message =
+      e.phase === "expired"
+        ? "media.errors.windowClosed"
+        : e.phase === "cancelled"
+          ? "media.errors.cancelled"
+          : "media.errors.notAccepted";
+    return { phase: e.phase, error: tStandalone(message), retriable: false };
+  }
+  if (e instanceof TransferFailed)
+    return { phase: "failed", error: e.message, retriable: e.retriable };
+  if (isApiError(e)) {
+    if (e.status === 409 && e.code === "upload_closed") {
+      return {
+        phase: "expired",
+        error: tStandalone("media.errors.alreadyClosed"),
+        retriable: false,
+      };
+    }
+    return { phase: "failed", error: e.message, retriable: e.status >= 500 };
+  }
+  const key =
+    e instanceof TypeError
+      ? "media.errors.connectionInterrupted"
+      : "media.errors.somethingWentWrong";
+  return { phase: "failed", error: tStandalone(key), retriable: e instanceof TypeError };
+}
+
 /**
  * One file, start to finish, resumable: a retry calls this again with the same job and
  * continues from what is known (hash, asset id, finished parts).
@@ -483,119 +626,19 @@ export async function uploadFile(ctx: Context, job: Job): Promise<void> {
       checkAborted(ctx);
     }
     ctx.report({ phase: "requesting", error: "" });
-    let refreshes = 0;
     const cached = job.batch.instructions?.[job.index];
-    let force = job.started === true || (cached !== undefined && expired(cached, now));
+    const st: Attempts = {
+      refreshes: 0,
+      completeTries: 0,
+      force: job.started === true || (cached !== undefined && expired(cached, now)),
+    };
     job.started = true;
-    let completeTries = 0;
-    for (;;) {
-      checkAborted(ctx);
-      const instr = (await instructionsFor(ctx, job.batch, force))[job.index];
-      force = true;
-      if (instr) job.mediaId = instr.media_asset_id;
-      checkAborted(ctx);
-      if (!instr) throw new TransferFailed(tStandalone("media.errors.noInstructions"), false);
-      job.mediaId = instr.media_asset_id;
-      ctx.report({ mediaId: instr.media_asset_id });
-
-      if (instr.status === "pending" && instr.method !== null) {
-        try {
-          await transfer(ctx, job, instr, now);
-        } catch (e) {
-          if (e instanceof UrlsStale && refreshes < MAX_REFRESHES) {
-            refreshes += 1;
-            continue;
-          }
-          if (e instanceof UrlsStale)
-            throw new TransferFailed(tStandalone("media.errors.linksRefused"), true);
-          throw e;
-        }
-      } else if (instr.status === "pending") {
-        throw new Closed("expired");
-      } else if (instr.status !== "uploaded") {
-        throw new Closed(
-          instr.status === "cancelled"
-            ? "cancelled"
-            : instr.status === "rejected"
-              ? "failed"
-              : "expired",
-        );
-      }
-
-      let media: Media;
-      try {
-        media = await complete(ctx, job, instr.media_asset_id);
-      } catch (e) {
-        if (isApiError(e) && e.code === "upload_incomplete" && completeTries < 1) {
-          completeTries += 1;
-          job.completedParts.clear();
-          continue;
-        }
-        throw e;
-      }
-      const phase = settle(ctx, media);
-      if (phase === "failed" && media.status === "rejected") {
-        throw new TransferFailed(rejectionMessage(media), false);
-      }
-      if (phase === "processing") {
-        ctx.report({ phase: "processing", loaded: job.file.size });
-        const finished = await watchProcessing(ctx, instr.media_asset_id);
-        if (finished?.processing_status === "failed") {
-          throw new TransferFailed(rejectionMessage(finished), false);
-        }
-        ctx.report({
-          phase: finished ? "ready" : "processing",
-          ...(finished?.duration_ms ? { durationSec: finished.duration_ms / 1000 } : {}),
-          ...(finished?.frame_count !== null && finished?.frame_count !== undefined
-            ? { frameCount: finished.frame_count }
-            : {}),
-        });
-        return;
-      }
-      if (phase === "failed") {
-        throw new TransferFailed(rejectionMessage(media), false);
-      }
-      ctx.report({ phase, loaded: job.file.size });
-      return;
+    while ((await attempt(ctx, job, now, st)) === "retry") {
+      /* the signed links or the part list were stale: ask again */
     }
   } catch (e) {
-    if (e instanceof DOMException && e.name === "AbortError") return;
-    if (e instanceof Closed) {
-      ctx.report({
-        phase: e.phase,
-        error:
-          e.phase === "expired"
-            ? tStandalone("media.errors.windowClosed")
-            : e.phase === "cancelled"
-              ? tStandalone("media.errors.cancelled")
-              : tStandalone("media.errors.notAccepted"),
-        retriable: false,
-      });
-    } else if (e instanceof TransferFailed) {
-      ctx.report({ phase: "failed", error: e.message, retriable: e.retriable });
-    } else if (isApiError(e)) {
-      if (e.status === 409 && e.code === "upload_closed") {
-        ctx.report({
-          phase: "expired",
-          error: tStandalone("media.errors.alreadyClosed"),
-          retriable: false,
-        });
-      } else {
-        ctx.report({ phase: "failed", error: e.message, retriable: e.status >= 500 });
-      }
-    } else if (e instanceof TypeError) {
-      ctx.report({
-        phase: "failed",
-        error: tStandalone("media.errors.connectionInterrupted"),
-        retriable: true,
-      });
-    } else {
-      ctx.report({
-        phase: "failed",
-        error: tStandalone("media.errors.somethingWentWrong"),
-        retriable: false,
-      });
-    }
+    const report = failureReport(e);
+    if (report) ctx.report(report);
   }
 }
 
