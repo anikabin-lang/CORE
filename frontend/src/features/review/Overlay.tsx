@@ -156,6 +156,149 @@ function asExtent(raw: unknown): ExtentBox | null {
   return null;
 }
 
+type Translate = ReturnType<typeof useI18n>["t"];
+type PredictionShape = Marked &
+  ReturnType<typeof shapesOf> & { state: OverlayState; label: string | null };
+type AddedShape = ReturnType<typeof addedShape> & { review: Review; mark: string };
+
+const nameOf = (label: string | null | undefined, t: Translate) =>
+  classOf(label, t)?.name ?? humanLabel(label);
+
+/** The coloured class masks, one transparent layer per prediction that has a mask. */
+function MaskLayers({
+  shapes,
+  decodedMasks,
+  maskOpacity,
+  selectedId,
+}: {
+  shapes: PredictionShape[];
+  decodedMasks: Map<string, DecodedMask> | undefined;
+  maskOpacity: number | undefined;
+  selectedId: string | null;
+}) {
+  const { orgId } = useOrg();
+  const { t } = useI18n();
+  const hasSelection = selectedId !== null;
+  return (
+    <>
+      {shapes.map(({ item, state, label }) => {
+        const decoded = decodedMasks?.get(item.id);
+        const url = decoded?.objectUrl ?? (item.mask ? maskSourceUrl(orgId, item) : null);
+        if (!url) return null;
+        const isSelected = item.id === selectedId;
+        const opacity = effectiveMaskOpacity(maskOpacity, state, isSelected, hasSelection);
+        return (
+          <div
+            key={`mask-${item.id}`}
+            data-label={label ?? undefined}
+            data-prediction-id={item.id}
+            data-selected={isSelected ? "true" : undefined}
+            data-dimmed={hasSelection && !isSelected ? "true" : undefined}
+            className={`${styles.mask} ${styles[`mask_${state}`]} ${isSelected ? styles.maskSelected : ""}`}
+            style={maskStyle(url, classOf(label, t), opacity)}
+            aria-hidden="true"
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/** The outline of each prediction, with the corrected outline drawn solid over the original. */
+function PredictionOutlines({ shapes }: { shapes: PredictionShape[] }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {shapes.map(({ item, state, box, polygons, correctedBox, correctedPolygons, label }) => {
+        const name = nameOf(label, t);
+        const changed = Boolean(correctedBox || correctedPolygons);
+        return (
+          <g key={item.id}>
+            <Shape
+              box={box}
+              polygons={polygons}
+              variant={state}
+              faint={changed}
+              label={t("review.shapeStateSr", { name, state: shortStatusLabel(state, t) })}
+            />
+            {changed ? (
+              <Shape
+                box={correctedBox}
+                polygons={correctedPolygons}
+                variant="corrected"
+                label={t("review.shapeCorrectedSr", { name })}
+              />
+            ) : null}
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+/** The box around the selected material, unless it already has an outline or fills the photo. */
+function selectedExtentOf(
+  prediction: Prediction | null,
+  decodedMasks: Map<string, DecodedMask> | undefined,
+): ExtentBox | null {
+  if (!prediction || prediction.polygons || prediction.bbox) return null;
+  const extent = decodedMasks?.get(prediction.id)?.extent ?? asExtent(prediction.mask?.extent);
+  if (!extent || extent.w <= 0 || extent.h <= 0) return null;
+  return extent.w * extent.h < 0.88 ? extent : null;
+}
+
+function Rect({ box, className, label }: { box: Box; className?: string; label?: string }) {
+  return (
+    <rect
+      x={box.x * 100}
+      y={box.y * 100}
+      width={box.w * 100}
+      height={box.h * 100}
+      className={className}
+      aria-label={label}
+    />
+  );
+}
+
+/** The numbered markers on top of every outline. */
+function Markers({ shapes, added }: { shapes: PredictionShape[]; added: AddedShape[] }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {shapes.map(
+        ({ item, mark, state, box, polygons, correctedBox, correctedPolygons, label }) => {
+          const at = anchor(correctedBox ?? box, correctedPolygons ?? polygons);
+          if (!at) return null;
+          const name = nameOf(label, t);
+          return (
+            <Marker
+              key={`m-${item.id}`}
+              at={at}
+              text={mark}
+              variant={state}
+              label={t("review.detectionMarkerAria", { mark, name })}
+            />
+          );
+        },
+      )}
+      {added.map(({ review, mark, box, polygons }) => {
+        const at = anchor(box, polygons);
+        if (!at) return null;
+        const name = nameOf(review.corrected_label, t);
+        return (
+          <Marker
+            key={`m-${review.id}`}
+            at={at}
+            text={mark}
+            variant="added"
+            label={t("review.addedMarkerAria", { mark, name })}
+          />
+        );
+      })}
+    </>
+  );
+}
+
 /** Draw every prediction and added detection over the photograph in normalised coordinates. */
 export function Overlay({
   predictions,
@@ -174,164 +317,54 @@ export function Overlay({
   decodedMasks?: Map<string, DecodedMask>;
   showHighlights?: boolean;
 }) {
-  const { orgId } = useOrg();
   const { t } = useI18n();
-  const hasSelection = selectedPredictionId !== null;
-  const shapes = predictions.map((m) => ({
+  const shapes: PredictionShape[] = predictions.map((m) => ({
     ...m,
     state: stateOf(m.item),
     ...shapesOf(m.item),
     label: currentLabel(m.item),
   }));
-  const selectedPrediction = hasSelection
-    ? (predictions.find((m) => m.item.id === selectedPredictionId)?.item ?? null)
-    : null;
-  const selectedExtent: ExtentBox | null = selectedPrediction
-    ? (decodedMasks?.get(selectedPrediction.id)?.extent ??
-      asExtent(selectedPrediction.mask?.extent))
-    : null;
-  const showSelectedExtent =
-    showHighlights &&
-    selectedExtent !== null &&
-    selectedExtent.w > 0 &&
-    selectedExtent.h > 0 &&
-    selectedExtent.w * selectedExtent.h < 0.88 &&
-    !selectedPrediction?.polygons &&
-    !selectedPrediction?.bbox;
-
-  const addedShapes = added
-    .map((r, i) => ({
-      review: r,
-      mark: `+${i + 1}`,
-      ...addedShape(r),
-    }))
+  const addedShapes: AddedShape[] = added
+    .map((r, i) => ({ review: r, mark: `+${i + 1}`, ...addedShape(r) }))
     .filter((a) => a.box || a.polygons);
+  const selected = predictions.find((m) => m.item.id === selectedPredictionId)?.item ?? null;
+  const extent = showHighlights ? selectedExtentOf(selected, decodedMasks) : null;
 
   return (
     <div className={styles.overlay}>
-      {showHighlights
-        ? shapes.map(({ item, state, label }) => {
-            const decoded = decodedMasks?.get(item.id);
-            const url = decoded?.objectUrl ?? (item.mask ? maskSourceUrl(orgId, item) : null);
-            if (!url) return null;
-            const isSelected = item.id === selectedPredictionId;
-            const opacity = effectiveMaskOpacity(maskOpacity, state, isSelected, hasSelection);
-            const cls = classOf(label, t);
-            return (
-              <div
-                key={`mask-${item.id}`}
-                data-label={label ?? undefined}
-                data-prediction-id={item.id}
-                data-selected={isSelected ? "true" : undefined}
-                data-dimmed={hasSelection && !isSelected ? "true" : undefined}
-                className={`${styles.mask} ${styles[`mask_${state}`]} ${isSelected ? styles.maskSelected : ""}`}
-                style={maskStyle(url, cls, opacity)}
-                aria-hidden="true"
-              />
-            );
-          })
-        : null}
+      {showHighlights ? (
+        <MaskLayers
+          shapes={shapes}
+          decodedMasks={decodedMasks}
+          maskOpacity={maskOpacity}
+          selectedId={selectedPredictionId}
+        />
+      ) : null}
 
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.svg}>
-        {showHighlights
-          ? shapes.map(({ item, state, box, polygons, correctedBox, correctedPolygons, label }) => {
-              const name = classOf(label, t)?.name ?? humanLabel(label);
-              const changed = Boolean(correctedBox || correctedPolygons);
-              return (
-                <g key={item.id}>
-                  <Shape
-                    box={box}
-                    polygons={polygons}
-                    variant={state}
-                    faint={changed}
-                    label={t("review.shapeStateSr", {
-                      name,
-                      state: shortStatusLabel(state, t),
-                    })}
-                  />
-                  {changed ? (
-                    <Shape
-                      box={correctedBox}
-                      polygons={correctedPolygons}
-                      variant="corrected"
-                      label={t("review.shapeCorrectedSr", { name })}
-                    />
-                  ) : null}
-                </g>
-              );
-            })
-          : null}
-
-        {showSelectedExtent && selectedExtent ? (
-          <rect
-            x={selectedExtent.x * 100}
-            y={selectedExtent.y * 100}
-            width={selectedExtent.w * 100}
-            height={selectedExtent.h * 100}
+        {showHighlights ? <PredictionOutlines shapes={shapes} /> : null}
+        {extent ? (
+          <Rect
+            box={extent}
             className={styles.extentOutline}
-            aria-label={t("review.selectedExtentAria")}
+            label={t("review.selectedExtentAria")}
           />
         ) : null}
-
         {showHighlights
-          ? addedShapes.map(({ review, box, polygons }) => {
-              const name =
-                classOf(review.corrected_label, t)?.name ?? humanLabel(review.corrected_label);
-              return (
-                <Shape
-                  key={review.id}
-                  box={box}
-                  polygons={polygons}
-                  variant="added"
-                  label={t("review.shapeAddedSr", { name })}
-                />
-              );
-            })
+          ? addedShapes.map(({ review, box, polygons }) => (
+              <Shape
+                key={review.id}
+                box={box}
+                polygons={polygons}
+                variant="added"
+                label={t("review.shapeAddedSr", { name: nameOf(review.corrected_label, t) })}
+              />
+            ))
           : null}
-        {draft ? (
-          <rect
-            x={draft.x * 100}
-            y={draft.y * 100}
-            width={draft.w * 100}
-            height={draft.h * 100}
-            className={styles.draft}
-          />
-        ) : null}
+        {draft ? <Rect box={draft} className={styles.draft} /> : null}
       </svg>
 
-      {showHighlights
-        ? shapes.map(
-            ({ item, mark, state, box, polygons, correctedBox, correctedPolygons, label }) => {
-              const at = anchor(correctedBox ?? box, correctedPolygons ?? polygons);
-              const name = classOf(label, t)?.name ?? humanLabel(label);
-              return at ? (
-                <Marker
-                  key={`m-${item.id}`}
-                  at={at}
-                  text={mark}
-                  variant={state}
-                  label={t("review.detectionMarkerAria", { mark, name })}
-                />
-              ) : null;
-            },
-          )
-        : null}
-      {showHighlights
-        ? addedShapes.map(({ review, mark, box, polygons }) => {
-            const at = anchor(box, polygons);
-            const name =
-              classOf(review.corrected_label, t)?.name ?? humanLabel(review.corrected_label);
-            return at ? (
-              <Marker
-                key={`m-${review.id}`}
-                at={at}
-                text={mark}
-                variant="added"
-                label={t("review.addedMarkerAria", { mark, name })}
-              />
-            ) : null;
-          })
-        : null}
+      {showHighlights ? <Markers shapes={shapes} added={addedShapes} /> : null}
     </div>
   );
 }
