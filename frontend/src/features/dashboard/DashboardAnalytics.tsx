@@ -162,6 +162,277 @@ export interface DashboardAnalyticsProps {
   activeFailed: boolean;
 }
 
+type Series = ReturnType<typeof shape>;
+type Translate = ReturnType<typeof useI18n>["t"];
+
+interface Tallies {
+  received: Tally | undefined;
+  inspecting: Tally | undefined;
+  reviewed: Tally | undefined;
+  accepted: Tally | undefined;
+  rejected: Tally | undefined;
+  open: Tally | undefined;
+  done: Tally | undefined;
+  planned: Tally | undefined;
+  active: Tally | undefined;
+  completed: Tally | undefined;
+}
+
+/** Share of inspections that are done, when both counts are exact and there is something to show. */
+function doneShare(open: Tally | undefined, done: Tally | undefined): number | null {
+  if (!open || !done || open.more || done.more) return null;
+  const total = open.n + done.n;
+  return total > 0 ? done.n / total : null;
+}
+
+function StatTiles({
+  base,
+  tallies,
+  series,
+  timelineFailed,
+  openFailed,
+  reviewedFailed,
+  activeFailed,
+}: {
+  base: string;
+  tallies: Tallies;
+  series: Series | null;
+  timelineFailed: boolean;
+  openFailed: boolean;
+  reviewedFailed: boolean;
+  activeFailed: boolean;
+}) {
+  const { t } = useI18n();
+  const ringShare = doneShare(tallies.open, tallies.done);
+  return (
+    <section aria-label={t("dashboard.keyFiguresAria")} className={styles.tiles}>
+      <Tile
+        tone="sky"
+        i={0}
+        title={t("dashboard.tileWaitingTitle")}
+        note={t("dashboard.tileWaitingNote")}
+        value={tallies.reviewed}
+        failed={reviewedFailed}
+        sub={t("dashboard.tileWaitingSub", {
+          received: tallyText(tallies.received),
+          inspecting: tallyText(tallies.inspecting),
+        })}
+        more={{ to: `${base}/loads?status=reviewed`, label: t("dashboard.tileWaitingLink") }}
+      >
+        <MiniBars
+          values={[tallies.received?.n ?? 0, tallies.inspecting?.n ?? 0, tallies.reviewed?.n ?? 0]}
+        />
+      </Tile>
+      <Tile
+        tone="mint"
+        i={1}
+        title={t("dashboard.tileOpenInspectionsTitle")}
+        note={t("dashboard.tileOpenInspectionsNote")}
+        value={tallies.open}
+        failed={openFailed}
+        sub={t("dashboard.tileOpenInspectionsSub", { done: tallyText(tallies.done) })}
+        more={{
+          to: `${base}/inspections?status=open`,
+          label: t("dashboard.tileOpenInspectionsLink"),
+        }}
+      >
+        {ringShare !== null ? <MiniRing share={ringShare} /> : null}
+      </Tile>
+      <Tile
+        tone="lemon"
+        i={2}
+        title={t("dashboard.tileActiveProjectsTitle")}
+        note={t("dashboard.tileActiveProjectsNote")}
+        value={tallies.active}
+        failed={activeFailed}
+        sub={t("dashboard.tileActiveProjectsSub", {
+          planned: tallyText(tallies.planned),
+          completed: tallyText(tallies.completed),
+        })}
+        more={{
+          to: `${base}/projects?status=active`,
+          label: t("dashboard.tileActiveProjectsLink"),
+        }}
+      >
+        <MiniBars
+          values={[tallies.planned?.n ?? 0, tallies.completed?.n ?? 0, tallies.active?.n ?? 0]}
+        />
+      </Tile>
+      <Tile
+        tone="coral"
+        i={3}
+        title={t("dashboard.tileReceived28Title")}
+        note={t("dashboard.tileReceived28Note")}
+        value={series?.last28}
+        failed={timelineFailed}
+        sub={t("dashboard.tileReceived28Sub")}
+        more={{ to: `${base}/loads`, label: t("dashboard.tileReceived28Link") }}
+      >
+        {series ? <Spark values={series.weeks.map((w) => w.count)} /> : null}
+      </Tile>
+    </section>
+  );
+}
+
+function AcceptancePane({
+  base,
+  accepted,
+  rejected,
+}: {
+  base: string;
+  accepted: Tally | undefined;
+  rejected: Tally | undefined;
+}) {
+  const { t, formatNumber } = useI18n();
+  const gauge = acceptance(accepted, rejected, t, formatNumber);
+  return (
+    <section
+      className={`${styles.pane} ${styles.callout} ${styles.span4}`}
+      aria-label={t("dashboard.acceptanceTitle")}
+    >
+      <header className={styles.paneHead}>
+        <h2>{t("dashboard.acceptanceTitle")}</h2>
+        <span className={styles.paneNote}>{t("dashboard.decidedLoads")}</span>
+      </header>
+      <Gauge
+        rate={gauge.rate}
+        label={
+          gauge.rate === null
+            ? t("dashboard.acceptanceNotShown")
+            : t("dashboard.acceptanceGaugeLabel", { pct: Math.round(gauge.rate * 100) })
+        }
+      />
+      <p className={styles.calloutNote}>{gauge.note}</p>
+      <Link to={`${base}/loads?status=reviewed`} className={styles.calloutLink}>
+        {t("dashboard.reviewWaitingLink")} <ArrowRight size={14} aria-hidden="true" />
+      </Link>
+    </section>
+  );
+}
+
+function weeklyNote(t: Translate, series: Series | null, count: string): string {
+  if (!series) return t("dashboard.weeklyFallback", { weeks: WEEKS });
+  const key = series.partial ? "dashboard.weeklySummaryPartial" : "dashboard.weeklySummaryExact";
+  return t(key, { count, weeks: WEEKS });
+}
+
+/** A chart pane that shows a spinner, an error line, or the chart. */
+function PaneBody({
+  state,
+  children,
+}: {
+  state: "loading" | "error" | "ready";
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  if (state === "loading") return <LoadingState />;
+  if (state === "error") return <p className={styles.quiet}>{t("dashboard.weeklyLoadError")}</p>;
+  return <>{children}</>;
+}
+
+function WeeklyPane({
+  timeline,
+  series,
+}: {
+  timeline: { isPending: boolean; isError: boolean };
+  series: Series | null;
+}) {
+  const { t, formatNumber } = useI18n();
+  const total = series ? series.weeks.reduce((sum, w) => sum + w.count, 0) : 0;
+  let state: "loading" | "error" | "ready" = "ready";
+  if (timeline.isPending) state = "loading";
+  else if (timeline.isError) state = "error";
+  return (
+    <section className={`${styles.pane} ${styles.span8}`} aria-label={t("dashboard.weeklyTitle")}>
+      <header className={styles.paneHead}>
+        <h2>{t("dashboard.weeklyTitle")}</h2>
+        <span className={styles.paneNote}>{weeklyNote(t, series, formatNumber(total))}</span>
+      </header>
+      <PaneBody state={state}>{series ? <WeeklyColumns weeks={series.weeks} /> : null}</PaneBody>
+    </section>
+  );
+}
+
+function HeatmapPane({
+  timeline,
+  series,
+}: {
+  timeline: { isError: boolean; data: Timeline | undefined };
+  series: Series | null;
+}) {
+  const { t, formatNumber } = useI18n();
+  let state: "loading" | "error" | "ready" = "loading";
+  if (series) state = "ready";
+  else if (timeline.isError) state = "error";
+  return (
+    <section className={`${styles.pane} ${styles.span7}`} aria-label={t("dashboard.heatmapTitle")}>
+      <header className={styles.paneHead}>
+        <h2>{t("dashboard.heatmapTitle")}</h2>
+        <span className={styles.paneNote}>
+          {t("dashboard.heatmapSub", { weeks: WEEKS })}
+          {series?.partial
+            ? t("dashboard.heatmapSubPartial", {
+                count: formatNumber(timeline.data?.loads.length ?? 0),
+              })
+            : ""}
+        </span>
+      </header>
+      <PaneBody state={state}>{series ? <Heatmap cells={series.cells} /> : null}</PaneBody>
+    </section>
+  );
+}
+
+interface OriginQuery {
+  data: Parameters<typeof tally>[0];
+  isError: boolean;
+}
+
+function OriginsPane({
+  own,
+  external,
+  unknown,
+}: {
+  own: OriginQuery;
+  external: OriginQuery;
+  unknown: OriginQuery;
+}) {
+  const { t, formatNumber } = useI18n();
+  const origins = [
+    { kind: "own_project" as const, label: t("dashboard.originsOwn"), q: own },
+    { kind: "external" as const, label: t("dashboard.originsExternal"), q: external },
+    { kind: "unknown" as const, label: t("dashboard.originsUnknown"), q: unknown },
+  ];
+  const tallies = origins.map((o) => tally(o.q.data));
+  const ready = tallies.filter((x): x is Tally => x !== undefined);
+  const complete = ready.length === tallies.length;
+  const sum = ready.reduce((acc, x) => acc + x.n, 0);
+  const anyMore = ready.some((x) => x.more);
+  return (
+    <section className={`${styles.pane} ${styles.span5}`} aria-label={t("dashboard.originsTitle")}>
+      <header className={styles.paneHead}>
+        <h2>{t("dashboard.originsTitle")}</h2>
+        <span className={styles.paneNote}>{t("dashboard.originsNote")}</span>
+      </header>
+      {origins.some((o) => o.q.isError) ? (
+        <p className={styles.quiet}>{t("dashboard.originsError")}</p>
+      ) : complete ? (
+        <Donut
+          total={`${formatNumber(sum)}${anyMore ? "+" : ""}`}
+          exact={!anyMore}
+          parts={origins.map((o, i) => ({
+            label: o.label,
+            value: ready[i]!.n,
+            text: tallyText(ready[i]),
+            colour: ORIGIN_COLOURS[o.kind],
+          }))}
+        />
+      ) : (
+        <LoadingState />
+      )}
+    </section>
+  );
+}
+
 /**
  * Lazy-loaded Facility Overview analytics section: fetches chart-only counts and renders
  * tiles, gauge, weekly arrival columns, activity heatmap, and origin breakdown asynchronously
@@ -177,8 +448,6 @@ export function DashboardAnalytics({
   activeTally,
   activeFailed,
 }: DashboardAnalyticsProps) {
-  const { t, formatNumber } = useI18n();
-
   const received = useLoadsByStatus(orgId, "received");
   const inspecting = useLoadsByStatus(orgId, "inspecting");
   const accepted = useLoadsByStatus(orgId, "accepted");
@@ -191,7 +460,7 @@ export function DashboardAnalytics({
   const unknown = useLoadsByOrigin(orgId, "unknown");
   const timeline = useLoadTimeline(orgId);
 
-  const tallies = {
+  const tallies: Tallies = {
     received: tally(received.data),
     inspecting: tally(inspecting.data),
     reviewed: reviewedTally,
@@ -203,203 +472,24 @@ export function DashboardAnalytics({
     active: activeTally,
     completed: tally(completed.data),
   };
-
   const series = timeline.data ? shape(timeline.data) : null;
-  const gauge = acceptance(tallies.accepted, tallies.rejected, t, formatNumber);
-  const ringShare =
-    tallies.open &&
-    tallies.done &&
-    !tallies.open.more &&
-    !tallies.done.more &&
-    tallies.open.n + tallies.done.n > 0
-      ? tallies.done.n / (tallies.open.n + tallies.done.n)
-      : null;
-
-  const origins = [
-    { kind: "own_project" as const, label: t("dashboard.originsOwn"), q: own },
-    { kind: "external" as const, label: t("dashboard.originsExternal"), q: external },
-    { kind: "unknown" as const, label: t("dashboard.originsUnknown"), q: unknown },
-  ];
-  const originTallies = origins.map((o) => tally(o.q.data));
-  const originsReady = originTallies.every(Boolean);
 
   return (
     <div className={styles.analyticsBody}>
-      <section aria-label={t("dashboard.keyFiguresAria")} className={styles.tiles}>
-        <Tile
-          tone="sky"
-          i={0}
-          title={t("dashboard.tileWaitingTitle")}
-          note={t("dashboard.tileWaitingNote")}
-          value={tallies.reviewed}
-          failed={reviewedFailed}
-          sub={t("dashboard.tileWaitingSub", {
-            received: tallyText(tallies.received),
-            inspecting: tallyText(tallies.inspecting),
-          })}
-          more={{ to: `${base}/loads?status=reviewed`, label: t("dashboard.tileWaitingLink") }}
-        >
-          <MiniBars
-            values={[
-              tallies.received?.n ?? 0,
-              tallies.inspecting?.n ?? 0,
-              tallies.reviewed?.n ?? 0,
-            ]}
-          />
-        </Tile>
-        <Tile
-          tone="mint"
-          i={1}
-          title={t("dashboard.tileOpenInspectionsTitle")}
-          note={t("dashboard.tileOpenInspectionsNote")}
-          value={tallies.open}
-          failed={openFailed}
-          sub={t("dashboard.tileOpenInspectionsSub", { done: tallyText(tallies.done) })}
-          more={{
-            to: `${base}/inspections?status=open`,
-            label: t("dashboard.tileOpenInspectionsLink"),
-          }}
-        >
-          {ringShare !== null ? <MiniRing share={ringShare} /> : null}
-        </Tile>
-        <Tile
-          tone="lemon"
-          i={2}
-          title={t("dashboard.tileActiveProjectsTitle")}
-          note={t("dashboard.tileActiveProjectsNote")}
-          value={tallies.active}
-          failed={activeFailed}
-          sub={t("dashboard.tileActiveProjectsSub", {
-            planned: tallyText(tallies.planned),
-            completed: tallyText(tallies.completed),
-          })}
-          more={{
-            to: `${base}/projects?status=active`,
-            label: t("dashboard.tileActiveProjectsLink"),
-          }}
-        >
-          <MiniBars
-            values={[tallies.planned?.n ?? 0, tallies.completed?.n ?? 0, tallies.active?.n ?? 0]}
-          />
-        </Tile>
-        <Tile
-          tone="coral"
-          i={3}
-          title={t("dashboard.tileReceived28Title")}
-          note={t("dashboard.tileReceived28Note")}
-          value={series?.last28}
-          failed={timeline.isError}
-          sub={t("dashboard.tileReceived28Sub")}
-          more={{ to: `${base}/loads`, label: t("dashboard.tileReceived28Link") }}
-        >
-          {series ? <Spark values={series.weeks.map((w) => w.count)} /> : null}
-        </Tile>
-      </section>
-
+      <StatTiles
+        base={base}
+        tallies={tallies}
+        series={series}
+        timelineFailed={timeline.isError}
+        openFailed={openFailed}
+        reviewedFailed={reviewedFailed}
+        activeFailed={activeFailed}
+      />
       <div className={styles.board}>
-        <section
-          className={`${styles.pane} ${styles.callout} ${styles.span4}`}
-          aria-label={t("dashboard.acceptanceTitle")}
-        >
-          <header className={styles.paneHead}>
-            <h2>{t("dashboard.acceptanceTitle")}</h2>
-            <span className={styles.paneNote}>{t("dashboard.decidedLoads")}</span>
-          </header>
-          <Gauge
-            rate={gauge.rate}
-            label={
-              gauge.rate === null
-                ? t("dashboard.acceptanceNotShown")
-                : t("dashboard.acceptanceGaugeLabel", { pct: Math.round(gauge.rate * 100) })
-            }
-          />
-          <p className={styles.calloutNote}>{gauge.note}</p>
-          <Link to={`${base}/loads?status=reviewed`} className={styles.calloutLink}>
-            {t("dashboard.reviewWaitingLink")} <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        </section>
-
-        <section
-          className={`${styles.pane} ${styles.span8}`}
-          aria-label={t("dashboard.weeklyTitle")}
-        >
-          <header className={styles.paneHead}>
-            <h2>{t("dashboard.weeklyTitle")}</h2>
-            <span className={styles.paneNote}>
-              {series
-                ? series.partial
-                  ? t("dashboard.weeklySummaryPartial", {
-                      count: formatNumber(series.weeks.reduce((s, w) => s + w.count, 0)),
-                      weeks: WEEKS,
-                    })
-                  : t("dashboard.weeklySummaryExact", {
-                      count: formatNumber(series.weeks.reduce((s, w) => s + w.count, 0)),
-                      weeks: WEEKS,
-                    })
-                : t("dashboard.weeklyFallback", { weeks: WEEKS })}
-            </span>
-          </header>
-          {timeline.isPending ? (
-            <LoadingState />
-          ) : timeline.isError ? (
-            <p className={styles.quiet}>{t("dashboard.weeklyLoadError")}</p>
-          ) : series ? (
-            <WeeklyColumns weeks={series.weeks} />
-          ) : null}
-        </section>
-
-        <section
-          className={`${styles.pane} ${styles.span7}`}
-          aria-label={t("dashboard.heatmapTitle")}
-        >
-          <header className={styles.paneHead}>
-            <h2>{t("dashboard.heatmapTitle")}</h2>
-            <span className={styles.paneNote}>
-              {t("dashboard.heatmapSub", { weeks: WEEKS })}
-              {series?.partial
-                ? t("dashboard.heatmapSubPartial", {
-                    count: formatNumber(timeline.data?.loads.length ?? 0),
-                  })
-                : ""}
-            </span>
-          </header>
-          {series ? (
-            <Heatmap cells={series.cells} />
-          ) : timeline.isError ? (
-            <p className={styles.quiet}>{t("dashboard.weeklyLoadError")}</p>
-          ) : (
-            <LoadingState />
-          )}
-        </section>
-
-        <section
-          className={`${styles.pane} ${styles.span5}`}
-          aria-label={t("dashboard.originsTitle")}
-        >
-          <header className={styles.paneHead}>
-            <h2>{t("dashboard.originsTitle")}</h2>
-            <span className={styles.paneNote}>{t("dashboard.originsNote")}</span>
-          </header>
-          {origins.some((o) => o.q.isError) ? (
-            <p className={styles.quiet}>{t("dashboard.originsError")}</p>
-          ) : originsReady ? (
-            <Donut
-              total={(() => {
-                const n = originTallies.reduce((a, x) => a + x!.n, 0);
-                return `${formatNumber(n)}${originTallies.some((x) => x!.more) ? "+" : ""}`;
-              })()}
-              exact={originTallies.every((x) => !x!.more)}
-              parts={origins.map((o, i) => ({
-                label: o.label,
-                value: originTallies[i]!.n,
-                text: tallyText(originTallies[i]),
-                colour: ORIGIN_COLOURS[o.kind],
-              }))}
-            />
-          ) : (
-            <LoadingState />
-          )}
-        </section>
+        <AcceptancePane base={base} accepted={tallies.accepted} rejected={tallies.rejected} />
+        <WeeklyPane timeline={timeline} series={series} />
+        <HeatmapPane timeline={timeline} series={series} />
+        <OriginsPane own={own} external={external} unknown={unknown} />
       </div>
     </div>
   );
