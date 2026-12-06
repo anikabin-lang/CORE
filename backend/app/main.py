@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api import health
 from app.api.deps import csrf_protect
@@ -32,10 +33,12 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.request_context import RequestContextMiddleware
 from app.core.security import PasswordHashing
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.storage import ObjectStorage
 from app.modules.identity.service import IdentityService
 
 API_PREFIX = "/api/v1"
+GZIP_MIN_BYTES = 1024
 log = get_logger("app.main")
 
 
@@ -83,6 +86,12 @@ def create_app(settings: Settings | None = None, *, email: EmailSender | None = 
     app.state.identity = None
     app.state.storage = None
 
+    # Innermost, so the headers below are added to the final (possibly compressed) response.
+    # Small bodies (tokens, health checks) stay uncompressed.
+    app.add_middleware(GZipMiddleware, minimum_size=GZIP_MIN_BYTES)
+    app.add_middleware(
+        SecurityHeadersMiddleware, hsts=settings.app_env in ("staging", "production")
+    )
     app.add_middleware(RequestContextMiddleware)
     register_error_handlers(app)
     app.include_router(health.router)

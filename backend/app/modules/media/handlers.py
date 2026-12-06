@@ -33,10 +33,12 @@ from __future__ import annotations
 import hashlib
 import tempfile
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import anyio
+from sqlalchemy import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
@@ -243,17 +245,9 @@ class VideoFramesHandler:
         with tempfile.TemporaryDirectory(prefix="core-video-") as tmp:
             tmp_dir = Path(tmp)
             src_path = tmp_dir / f"source.{ext}"
-            try:
-                size, digest = await self.storage.download_to_file(
-                    row["storage_key"], src_path, row["byte_size"]
-                )
-            except ObjectMissing:
-                return self._outcome(c, "failed", "original_missing")
-            except StorageError as exc:
-                raise _storage_error(exc) from None
-
-            if size != row["byte_size"] or digest != bytes(row["sha256"]):
-                return self._outcome(c, "failed", "original_integrity_mismatch")
+            failed = await self._fetch_original(c, row, src_path)
+            if failed is not None:
+                return failed
 
             try:
                 probe = await anyio.to_thread.run_sync(
@@ -287,49 +281,7 @@ class VideoFramesHandler:
         except StorageError as exc:
             raise _storage_error(exc) from None
 
-        stem = Path(row["original_filename"] or "video").stem[:180] or "video"
-        frame_records: list[dict[str, Any]] = []
-        for frame in extracted:
-            frame_id = uuid.uuid7()
-            orig_key = original_key(c.org_id, frame_id, "jpg")
-            prefix = rendition_prefix(c.org_id, frame_id, c.execution_id)
-            preview_key = prefix + "preview.jpg"
-            thumb_key = prefix + "thumbnail.jpg"
-            preview = frame.rendered.preview
-            thumb = frame.rendered.thumbnail
-            try:
-                await self.storage.put_bytes(orig_key, preview.data, "image/jpeg")
-                await self.storage.put_bytes(preview_key, preview.data, "image/jpeg")
-                await self.storage.put_bytes(thumb_key, thumb.data, "image/jpeg")
-            except StorageError as exc:
-                raise _storage_error(exc) from None
-            total_s = frame.timestamp_ms // 1000
-            mins, secs = divmod(total_s, 60)
-            frame_name = f"{stem}_f{frame.frame_index + 1:02d}_{mins:02d}m{secs:02d}s.jpg"[:255]
-            frame_records.append(
-                {
-                    "id": frame_id,
-                    "inspection_id": row["inspection_id"],
-                    "storage_key": orig_key,
-                    "original_filename": frame_name,
-                    "byte_size": len(preview.data),
-                    "sha256": preview.sha256,
-                    "width": frame.rendered.width,
-                    "height": frame.rendered.height,
-                    "rendition_key": preview_key,
-                    "rendition_sha256": preview.sha256,
-                    "rendition_width": preview.width,
-                    "rendition_height": preview.height,
-                    "rendition_version": RENDITION_VERSION,
-                    "thumbnail_key": thumb_key,
-                    "thumbnail_sha256": thumb.sha256,
-                    "thumbnail_width": thumb.width,
-                    "thumbnail_height": thumb.height,
-                    "frame_index": frame.frame_index,
-                    "frame_timestamp_ms": frame.timestamp_ms,
-                    "uploaded_by": row["uploaded_by"],
-                }
-            )
+        frame_records = await self._store_frames(c, row, extracted)
 
         parent_values = {
             "width": probe.width,
@@ -365,6 +317,68 @@ class VideoFramesHandler:
                 )
 
         return apply
+
+    async def _fetch_original(self, c: Claim, row: RowMapping, src_path: Path) -> Apply | None:
+        """Download the original and check it; an outcome to apply if it is missing or altered."""
+        try:
+            size, digest = await self.storage.download_to_file(
+                row["storage_key"], src_path, row["byte_size"]
+            )
+        except ObjectMissing:
+            return self._outcome(c, "failed", "original_missing")
+        except StorageError as exc:
+            raise _storage_error(exc) from None
+        if size != row["byte_size"] or digest != bytes(row["sha256"]):
+            return self._outcome(c, "failed", "original_integrity_mismatch")
+        return None
+
+    async def _store_frames(
+        self, c: Claim, row: RowMapping, extracted: Sequence[Any]
+    ) -> list[dict[str, Any]]:
+        """Write each extracted frame to storage (outside the DB transaction) and return its row."""
+        stem = Path(row["original_filename"] or "video").stem[:180] or "video"
+        records: list[dict[str, Any]] = []
+        for frame in extracted:
+            frame_id = uuid.uuid7()
+            orig_key = original_key(c.org_id, frame_id, "jpg")
+            prefix = rendition_prefix(c.org_id, frame_id, c.execution_id)
+            preview_key = prefix + "preview.jpg"
+            thumb_key = prefix + "thumbnail.jpg"
+            preview = frame.rendered.preview
+            thumb = frame.rendered.thumbnail
+            try:
+                await self.storage.put_bytes(orig_key, preview.data, "image/jpeg")
+                await self.storage.put_bytes(preview_key, preview.data, "image/jpeg")
+                await self.storage.put_bytes(thumb_key, thumb.data, "image/jpeg")
+            except StorageError as exc:
+                raise _storage_error(exc) from None
+            mins, secs = divmod(frame.timestamp_ms // 1000, 60)
+            frame_name = f"{stem}_f{frame.frame_index + 1:02d}_{mins:02d}m{secs:02d}s.jpg"[:255]
+            records.append(
+                {
+                    "id": frame_id,
+                    "inspection_id": row["inspection_id"],
+                    "storage_key": orig_key,
+                    "original_filename": frame_name,
+                    "byte_size": len(preview.data),
+                    "sha256": preview.sha256,
+                    "width": frame.rendered.width,
+                    "height": frame.rendered.height,
+                    "rendition_key": preview_key,
+                    "rendition_sha256": preview.sha256,
+                    "rendition_width": preview.width,
+                    "rendition_height": preview.height,
+                    "rendition_version": RENDITION_VERSION,
+                    "thumbnail_key": thumb_key,
+                    "thumbnail_sha256": thumb.sha256,
+                    "thumbnail_width": thumb.width,
+                    "thumbnail_height": thumb.height,
+                    "frame_index": frame.frame_index,
+                    "frame_timestamp_ms": frame.timestamp_ms,
+                    "uploaded_by": row["uploaded_by"],
+                }
+            )
+        return records
 
     def _outcome(self, c: Claim, status: str, code: str | None) -> Apply:
         media_id = _asset(c)

@@ -43,6 +43,7 @@ from app.core.storage import (
     ObjectMissing,
     ObjectStorage,
     StorageError,
+    StoredObject,
     UploadMissing,
 )
 from app.core.tenancy import TenantContext, tenant_session
@@ -109,6 +110,19 @@ class _Verdict:
 
 def _invalid(field: str, message: str) -> ValidationFailed:
     return ValidationFailed(errors=[{"field": field, "message": message}])
+
+
+def _rejection_reason(row: RowMapping, measured: StoredObject, claimed: bytes) -> str | None:
+    """Why the stored object does not match the upload intent (None: it matches)."""
+    if measured.size != row["byte_size"]:
+        return "size_mismatch"
+    if measured.content_type != row["content_type"]:
+        return "content_type_mismatch"
+    if sniff(measured.head) != row["content_type"]:
+        return "content_mismatch"
+    if measured.sha256 != claimed:
+        return "checksum_mismatch"
+    return None
 
 
 def _closed(status: str, rejection_code: str | None) -> AppError:
@@ -405,15 +419,7 @@ class MediaService:
         except StorageError as exc:
             log.warning("media.storage_error", media_id=str(row["id"]), error=str(exc))
             raise StorageUnavailable("Object storage is unavailable.") from exc
-        rejection = None
-        if measured.size != row["byte_size"]:
-            rejection = "size_mismatch"
-        elif measured.content_type != row["content_type"]:
-            rejection = "content_type_mismatch"
-        elif sniff(measured.head) != row["content_type"]:
-            rejection = "content_mismatch"
-        elif measured.sha256 != claimed:
-            rejection = "checksum_mismatch"
+        rejection = _rejection_reason(row, measured, claimed)
         if rejection is not None:
             log.warning("media.verification_failed", media_id=str(row["id"]), reason=rejection)
         return _Verdict(measured.sha256, rejection)

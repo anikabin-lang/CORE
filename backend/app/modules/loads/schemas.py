@@ -85,6 +85,13 @@ class WeighbridgeCreate(Strict):
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
+        self._check_weights_given()
+        self._check_correction_and_time()
+        self._check_weight_limits()
+        self.kilograms()  # net must come out positive
+        return self
+
+    def _check_weights_given(self) -> None:
         if (self.gross is None) != (self.tare is None):
             raise ValueError("gross and tare are given together")
         if self.gross is None and self.net is None:
@@ -94,19 +101,19 @@ class WeighbridgeCreate(Strict):
                 raise ValueError("tare must be below gross")
             if self.net is not None and self.net != self.gross - self.tare:
                 raise ValueError("net must equal gross - tare")
+
+    def _check_correction_and_time(self) -> None:
         if (self.supersedes_id is None) != (self.correction_reason is None):
             raise ValueError("a correction needs supersedes_id and correction_reason together")
         if self.measured_at.tzinfo is None:
             raise ValueError("measured_at needs a time zone")
-        for value in (self.gross, self.tare, self.net):
-            if value is not None and self._kg(value) > MAX_KG:
-                raise ValueError("weight is too large")
-        if self.unit == "kg":
-            for value in (self.gross, self.tare, self.net):
-                if value is not None and value != value.quantize(Decimal("0.001")):
-                    raise ValueError("kilograms have at most 3 decimals")
-        self.kilograms()  # net must come out positive
-        return self
+
+    def _check_weight_limits(self) -> None:
+        weights = [v for v in (self.gross, self.tare, self.net) if v is not None]
+        if any(self._kg(v) > MAX_KG for v in weights):
+            raise ValueError("weight is too large")
+        if self.unit == "kg" and any(v != v.quantize(Decimal("0.001")) for v in weights):
+            raise ValueError("kilograms have at most 3 decimals")
 
     def _kg(self, value: Decimal) -> Decimal:
         return value * KG_PER_TONNE if self.unit == "t" else value

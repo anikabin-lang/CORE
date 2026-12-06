@@ -172,7 +172,7 @@ class Settings(BaseSettings):
     )
     media_heic_enabled: bool = True
     # Renditions: the preview is the upright, metadata-free JPEG used for
-    # display and (Task 08) inference; its long edge is agreed with Anika.
+    # display and (Task 08) inference; its long edge is still to be decided.
     media_preview_max_px: int = Field(default=2048, ge=64, le=16384)
     media_thumbnail_max_px: int = Field(default=512, ge=32, le=4096)
     media_jpeg_quality: int = Field(default=85, ge=50, le=95)
@@ -189,7 +189,7 @@ class Settings(BaseSettings):
     # signed for S3_ENDPOINT_URL.
     inference_adapter: Literal["mock", "http"] = "mock"
     inference_url: str = Field(default="http://127.0.0.1:8100", pattern=r"^https?://[^\s?#]+$")
-    # Inputs per chunk (one inference request each); to be agreed with Anika.
+    # Inputs per chunk (one inference request each); still to be decided.
     inference_chunk_size: int = Field(default=8, ge=1, le=64)
     inference_max_media_per_run: int = Field(default=200, ge=1, le=1000)
     inference_min_confidence: float = Field(default=0.25, ge=0, le=1)

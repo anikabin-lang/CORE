@@ -100,6 +100,14 @@ def _host_key(url: URL) -> tuple[str, int]:
     return ("localhost" if host in _LOCAL_HOSTS else host, url.port or 5432)
 
 
+def _development_database_names(dev_settings: Settings) -> set[str]:
+    names = {dev_settings.postgres_db}
+    for configured in (dev_settings.database, dev_settings.migration_database):
+        if configured is not None and configured.database:
+            names.add(configured.database)
+    return names
+
+
 def check_test_database(test_db: TestDatabase, dev_settings: Settings) -> None:
     """Raise ``UnsafeTestDatabaseError`` unless ``test_db`` is clearly a test database."""
     urls = {"app": test_db.app_url, "migrator": test_db.migrator_url, "admin": test_db.admin_url}
@@ -115,12 +123,7 @@ def check_test_database(test_db: TestDatabase, dev_settings: Settings) -> None:
     name = test_db.name
     if not name.endswith(TEST_SUFFIX) or name == TEST_SUFFIX:
         raise UnsafeTestDatabaseError(f"test database name must end in {TEST_SUFFIX!r}")
-    dev_names = {dev_settings.postgres_db}
-    if dev_settings.database is not None and dev_settings.database.database:
-        dev_names.add(dev_settings.database.database)
-    if dev_settings.migration_database is not None and dev_settings.migration_database.database:
-        dev_names.add(dev_settings.migration_database.database)
-    if name in dev_names:
+    if name in _development_database_names(dev_settings):
         raise UnsafeTestDatabaseError("the test database resolves to the development database")
     if test_db.app_url.username != APP_ROLE:
         raise UnsafeTestDatabaseError(f"{ENV_APP} must connect as {APP_ROLE}")
