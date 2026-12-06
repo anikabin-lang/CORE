@@ -61,11 +61,112 @@ function ItemCrumbs({ item }: { item: Item }) {
   );
 }
 
-function ItemDetail({ item }: { item: Item }) {
-  const { orgId, membership, me } = useOrg();
+/** "300 × 200 × – mm (measured)", or null when nothing was measured. */
+function sizeText(item: Item, t: ReturnType<typeof useI18n>["t"]): string | null {
+  const parts = [item.width_mm, item.height_mm, item.depth_mm];
+  if (parts.every((p) => p === null)) return null;
+  const shown = parts
+    .map((p) => (p === null ? t("common.noneDash") : String(Number(p))))
+    .join(" × ");
+  const basis = item.dimension_basis ? ` (${dimensionBasisLabel(item.dimension_basis, t)})` : "";
+  return `${shown} mm${basis}`;
+}
+
+function ComponentFacts({ item }: { item: Item }) {
+  const { t } = useI18n();
+  return (
+    <Section title={t("inventory.componentTitle")}>
+      <Facts
+        rows={[
+          [t("inventory.categoryLabel"), categoryLabel(item.category, t)],
+          [t("inventory.subcategoryLabel"), item.subcategory ? words(item.subcategory) : null],
+          [
+            t("inventory.primaryMaterialLabel"),
+            item.primary_material ? words(item.primary_material) : null,
+          ],
+          [t("inventory.quantityLabel"), amount(item.quantity, item.unit)],
+          [t("inventory.conditionLabel"), conditionLabel(item.condition, t)],
+          [t("inventory.reuseLabel"), reuseLabel(item.reuse_potential, t)],
+          [t("inventory.sizeLabel"), sizeText(item, t)],
+          [t("inventory.levelLabel"), item.level],
+          [t("inventory.zoneLabel"), item.zone_or_room],
+          [t("inventory.locationNoteLabel"), item.location_note],
+          [t("inventory.descriptionLabel"), item.description],
+        ]}
+      />
+    </Section>
+  );
+}
+
+function ProvenanceFacts({ item, mockTaxonomy }: { item: Item; mockTaxonomy: boolean }) {
+  const { me } = useOrg();
   const { t, formatDateTime } = useI18n();
-  const survey = useSurvey(orgId, item.survey_id);
+  const byPerson = (at: string, who: string | null | undefined) =>
+    `${formatDateTime(at)} · ${person(who ?? null, me.user.id, t) ?? ""}`;
+  return (
+    <Section
+      title={t("inventory.provenanceTitle")}
+      note={mockTaxonomy ? t("inventory.provenanceMockNote") : undefined}
+    >
+      <Facts
+        rows={[
+          [
+            t("inventory.categoryBasisLabel"),
+            item.category_basis === "ai_reviewed"
+              ? t("inventory.basisReviewed")
+              : t("inventory.basisManual"),
+          ],
+          [t("inventory.taxonomyLabel"), `${item.taxonomy_id} / ${item.taxonomy_version}`],
+          [t("inventory.createdLabel"), byPerson(item.created_at, item.created_by)],
+          [
+            t("inventory.confirmedLabel"),
+            item.confirmed_at ? byPerson(item.confirmed_at, item.confirmed_by) : null,
+          ],
+          [
+            t("inventory.withdrawnLabel"),
+            item.withdrawn_at ? formatDateTime(item.withdrawn_at) : null,
+          ],
+          [t("inventory.withdrawReasonLabel"), item.withdraw_reason],
+          [t("inventory.lastChangedLabel"), formatDateTime(item.updated_at)],
+        ]}
+      />
+    </Section>
+  );
+}
+
+function EvidenceSection({ item, writable }: { item: Item; writable: boolean }) {
+  const { t } = useI18n();
   const [adding, setAdding] = useState(false);
+  const evidence = item.evidence ?? [];
+  return (
+    <Section
+      title={t("inventory.evidenceTitle")}
+      note={t("inventory.evidenceNote")}
+      actions={
+        writable && !adding ? (
+          <Button variant="secondary" onClick={() => setAdding(true)}>
+            {t("inventory.addEvidenceSubmit")}
+          </Button>
+        ) : null
+      }
+    >
+      {adding && writable ? <AddEvidenceForm item={item} onDone={() => setAdding(false)} /> : null}
+      {evidence.length === 0 ? (
+        <EmptyState title={t("inventory.noEvidenceTitle")}>
+          {t("inventory.noEvidenceText")}
+          {item.category_basis === "manual" ? t("inventory.noEvidenceManualExtra") : ""}
+        </EmptyState>
+      ) : (
+        <EvidenceList evidence={evidence} />
+      )}
+    </Section>
+  );
+}
+
+function ItemDetail({ item }: { item: Item }) {
+  const { orgId, membership } = useOrg();
+  const { t } = useI18n();
+  const survey = useSurvey(orgId, item.survey_id);
   const canWrite = can(membership.role, "inventory.write");
   // Until the survey is known, assume frozen: never offer a change the server may refuse.
   const frozen = survey.data ? isFrozen(survey.data) : true;
@@ -77,16 +178,6 @@ function ItemDetail({ item }: { item: Item }) {
     evidence.find((e) => e.prediction_id);
   const prediction = usePrediction(orgId, detection?.prediction_id ?? null);
   const writable = canWrite && !frozen && item.status !== "withdrawn";
-
-  const size = () => {
-    const parts = [item.width_mm, item.height_mm, item.depth_mm];
-    if (parts.every((p) => p === null)) return null;
-    const shown = parts
-      .map((p) => (p === null ? t("common.noneDash") : String(Number(p))))
-      .join(" × ");
-    const basis = item.dimension_basis ? ` (${dimensionBasisLabel(item.dimension_basis, t)})` : "";
-    return `${shown} mm${basis}`;
-  };
 
   return (
     <>
@@ -113,81 +204,9 @@ function ItemDetail({ item }: { item: Item }) {
           <ItemActions item={item} />
         </Section>
       ) : null}
-      <Section title={t("inventory.componentTitle")}>
-        <Facts
-          rows={[
-            [t("inventory.categoryLabel"), categoryLabel(item.category, t)],
-            [t("inventory.subcategoryLabel"), item.subcategory ? words(item.subcategory) : null],
-            [
-              t("inventory.primaryMaterialLabel"),
-              item.primary_material ? words(item.primary_material) : null,
-            ],
-            [t("inventory.quantityLabel"), amount(item.quantity, item.unit)],
-            [t("inventory.conditionLabel"), conditionLabel(item.condition, t)],
-            [t("inventory.reuseLabel"), reuseLabel(item.reuse_potential, t)],
-            [t("inventory.sizeLabel"), size()],
-            [t("inventory.levelLabel"), item.level],
-            [t("inventory.zoneLabel"), item.zone_or_room],
-            [t("inventory.locationNoteLabel"), item.location_note],
-            [t("inventory.descriptionLabel"), item.description],
-          ]}
-        />
-      </Section>
-      <Section
-        title={t("inventory.provenanceTitle")}
-        note={mockTaxonomy ? t("inventory.provenanceMockNote") : undefined}
-      >
-        <Facts
-          rows={[
-            [
-              t("inventory.categoryBasisLabel"),
-              item.category_basis === "ai_reviewed"
-                ? t("inventory.basisReviewed")
-                : t("inventory.basisManual"),
-            ],
-            [t("inventory.taxonomyLabel"), `${item.taxonomy_id} / ${item.taxonomy_version}`],
-            [
-              t("inventory.createdLabel"),
-              `${formatDateTime(item.created_at)} · ${person(item.created_by, me.user.id, t) ?? ""}`,
-            ],
-            [
-              t("inventory.confirmedLabel"),
-              item.confirmed_at
-                ? `${formatDateTime(item.confirmed_at)} · ${person(item.confirmed_by, me.user.id, t) ?? ""}`
-                : null,
-            ],
-            [
-              t("inventory.withdrawnLabel"),
-              item.withdrawn_at ? formatDateTime(item.withdrawn_at) : null,
-            ],
-            [t("inventory.withdrawReasonLabel"), item.withdraw_reason],
-            [t("inventory.lastChangedLabel"), formatDateTime(item.updated_at)],
-          ]}
-        />
-      </Section>
-      <Section
-        title={t("inventory.evidenceTitle")}
-        note={t("inventory.evidenceNote")}
-        actions={
-          writable && !adding ? (
-            <Button variant="secondary" onClick={() => setAdding(true)}>
-              {t("inventory.addEvidenceSubmit")}
-            </Button>
-          ) : null
-        }
-      >
-        {adding && writable ? (
-          <AddEvidenceForm item={item} onDone={() => setAdding(false)} />
-        ) : null}
-        {evidence.length === 0 ? (
-          <EmptyState title={t("inventory.noEvidenceTitle")}>
-            {t("inventory.noEvidenceText")}
-            {item.category_basis === "manual" ? t("inventory.noEvidenceManualExtra") : ""}
-          </EmptyState>
-        ) : (
-          <EvidenceList evidence={evidence} />
-        )}
-      </Section>
+      <ComponentFacts item={item} />
+      <ProvenanceFacts item={item} mockTaxonomy={mockTaxonomy} />
+      <EvidenceSection item={item} writable={writable} />
       <p>
         <Link to={`/orgs/${orgId}/surveys/${item.survey_id}#inventory`}>
           {t("inventory.backToSurvey")}
