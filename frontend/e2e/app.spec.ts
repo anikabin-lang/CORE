@@ -40,60 +40,15 @@ async function expectPageReady(page: Page) {
 test.describe("public pages", () => {
   test.use({ storageState: SIGNED_OUT });
 
-  test("overview: 3D scene, chapters, scrolling and footer", async ({ page }) => {
-    const w = watch(page);
-    await page.goto("/overview");
-    await expect(page.getByRole("link", { name: "CORE home" })).toBeVisible();
-    const canvas = page.locator("canvas").first();
-    await expect(canvas).toBeVisible();
-    const box = await canvas.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThan(300);
-    // the 3D scene is built and rendering (WebGL available), not the fallback
-    await expect(page.locator("[data-status]").first()).toHaveAttribute("data-status", "ready", {
-      timeout: 30_000,
-    });
-    await page.waitForTimeout(1_000);
-    await shot(page, "overview-01-opening");
-
-    // the chapter rail moves the story; the current chapter is marked
-    const rail = page.getByRole("list", { name: "Chapters" });
-    const chapters = rail.getByRole("button");
-    const count = await chapters.count();
-    expect(count).toBeGreaterThan(3);
-    await chapters.nth(2).click();
-    await expect(rail.locator("li").nth(2)).toHaveAttribute("aria-current", "step", {
-      timeout: 10_000,
-    });
-    await page.waitForTimeout(1_500);
-    await shot(page, "overview-02-chapter-3");
-
-    // scroll to the end: the footer and its links
-    await page.keyboard.press("End");
-    await page.mouse.wheel(0, 200_000);
-    const footer = page.locator("footer").last();
-    await footer.scrollIntoViewIfNeeded();
-    await expect(footer).toBeVisible({ timeout: 15_000 });
-    await shot(page, "overview-03-footer");
-    const signInLink = footer.getByRole("link", { name: "Sign in" });
-    await expect(signInLink).toHaveAttribute("href", "/login");
-    await signInLink.click();
-    await page.waitForURL("**/login");
-    await expect(page.getByRole("heading", { name: "Sign in to CORE" })).toBeVisible();
-    w.expectClean();
-  });
-
-  test("signed-out visitors see the public overview at / and reach /login from protected routes", async ({
+  test("signed-out visitors are sent from / and from protected routes to /login", async ({
     page,
   }) => {
     const w = watch(page);
     await page.goto("/");
-    await expect(page.getByRole("link", { name: "Create account" }).first()).toHaveAttribute(
+    await page.waitForURL("**/login");
+    await expect(page.getByRole("link", { name: "Create account" })).toHaveAttribute(
       "href",
       "/register",
-    );
-    await expect(page.getByRole("link", { name: "Sign in" }).first()).toHaveAttribute(
-      "href",
-      "/login",
     );
     await page.goto("/dashboard");
     await page.waitForURL("**/login**");
@@ -102,8 +57,6 @@ test.describe("public pages", () => {
     await page.goto("/no-such-page");
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await shot(page, "not-found");
-    await page.getByRole("link", { name: "The CORE story" }).click();
-    await page.waitForURL("**/overview");
     w.expectClean();
   });
 });
@@ -125,8 +78,6 @@ test.describe("authentication", () => {
 
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL("**/overview");
-    await page.getByRole("link", { name: "Open workspace" }).click();
     await page.waitForURL("**/orgs/**");
     await expectPageReady(page);
     const workspace = page.url();
@@ -168,8 +119,6 @@ test.describe("authentication", () => {
     await page.getByLabel("Email").fill(regEmail);
     await page.getByLabel("Password").fill(regPass);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL("**/overview");
-    await page.getByRole("link", { name: "Open workspace" }).click();
     await page.waitForURL("**/orgs/**");
     await expect(page.getByRole("heading", { name: orgName })).toBeVisible();
     w.expectClean();
@@ -389,14 +338,6 @@ test.describe("layouts", () => {
       await expect(
         page.getByRole("navigation", { name: /navigation/ }).getByRole("link", { name: "Members" }),
       ).toBeAttached();
-      await page.goto("/overview");
-      await expect(page.locator("canvas").first()).toBeVisible();
-      await expect(page.locator("[data-status]").first()).toHaveAttribute("data-status", "ready", {
-        timeout: 30_000,
-      });
-      await page.waitForTimeout(1_000);
-      await expectNoSidewaysScroll(page, "overview");
-      await shot(page, `layout-${size.name}-overview`);
       w.expectClean();
     });
   }

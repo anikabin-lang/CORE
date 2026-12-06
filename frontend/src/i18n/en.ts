@@ -30,7 +30,6 @@ export const en = {
     nothingHereYet: "Nothing here yet",
     more: "More",
     coreHome: "CORE home",
-    coreStory: "The CORE story",
     backToWorkspace: "Back to the workspace",
     reloadPage: "Reload this page",
     somethingWentWrong: "Something went wrong",
@@ -151,7 +150,7 @@ export const en = {
     organisationSelect: "Organisation",
     account: "Account",
     signOut: "Sign out",
-    dockStoryTooltip: "The CORE story",
+    dockAria: "Display options",
     dockPaletteLabel: "Colour",
     dockPaletteNote:
       "Applies straight away, on this device. Status colours keep their meaning in every palette.",
@@ -186,9 +185,7 @@ export const en = {
   auth: {
     checkingSession: "Checking your session…",
     signingOut: "Signing out…",
-    loadingCore: "Loading CORE…",
     aboutCore: "About CORE",
-    coreOverviewLink: "CORE overview",
     workspaceAccess: "Workspace access",
     signInHeading: "Sign in to CORE",
     sessionEndedNotice: "Your session ended. Sign in again to continue.",
@@ -196,7 +193,6 @@ export const en = {
     emailLabel: "Email",
     passwordLabel: "Password",
     signInButton: "Sign in",
-    seeHowItWorks: "See how it works →",
     loginStatement:
       "Every building is a stock of materials. CORE records what comes down and where it goes.",
     needWorkspace: "Need an organisation workspace?",
@@ -211,7 +207,6 @@ export const en = {
     regDisabledTitle: "Public registration is disabled",
     regDisabledBody:
       "Self-registration is turned off for this environment. Sign in with an existing account or open an invitation link from your organisation administrator.",
-    backToOverview: "Back to overview",
     invitedHint: "Joined by invitation? Open the link from your invitation e-mail.",
     emailRequired: "Enter your email address",
     emailInvalid: "Enter a valid email address",
@@ -260,96 +255,6 @@ export const en = {
     invMaxChars: "At most {max} characters",
     invMinPassword: "Use at least {min} characters",
     invGoToSignIn: "Go to sign in",
-  },
-
-  overview: {
-    skipStory: "Skip the story",
-    meta: "Construction Material Intelligence and Recovery.",
-    openWorkspace: "Open the workspace",
-    openWorkspaceShort: "Open workspace",
-    howCoreWorks: "How CORE works",
-    hudTitle: "Illustrative demonstration",
-    hudNote: "Staged geometry, not model output.",
-    chaptersAria: "Chapters",
-    recoveryStreamsAria: "Recovery streams",
-    canvasAria:
-      "Illustrative 3D sequence: the camera comes down from above a city to a construction site, where a tower is demolished into a mountain of debris that is then scanned and separated into recovered materials.",
-    regionPrefix: "Region {num}",
-    awaitingReview: "Proposed · awaiting review",
-    footerWorkspace: "Workspace",
-    footerPlatform: "Platform",
-    footerSurveys: "Inspections and loads",
-    footerReview: "Material review",
-    footerInventory: "Recovery tracking",
-    pipeline: {
-      captured: "Photographs captured",
-      segmented: "Regions segmented",
-      proposed: "Material proposed",
-      reviewed: "Human review",
-    },
-    chapters: {
-      arrival: {
-        title: "Arrival",
-        headline: "Every city is a stock of materials.",
-        lede: "CORE is a construction-material intelligence platform: it records what buildings are made of, and what becomes of that material when they come down.",
-      },
-      site: {
-        title: "Site",
-        headline: "It starts on a working site.",
-        lede: "Sites, projects and buildings are recorded first, so every later photograph, survey and load belongs to a real place and a real structure.",
-      },
-      building: {
-        title: "Planned evolution",
-        headline: "Built from the debris yard back to pre-demolition.",
-        lede: "Today's active platform focuses on incoming demolition debris loads; building surveys before tear-down sit on the future roadmap.",
-      },
-      demolition: {
-        title: "Deconstruction",
-        headline: "Then the whole structure is brought down.",
-        lede: "Facade first, then the frame. A demolition turns an orderly building into one mixed volume of material, and that is where value is usually lost.",
-      },
-      debris: {
-        title: "Debris stock",
-        headline: "What was a building is now a mountain.",
-        lede: "Concrete, steel, timber, glass and fixings, all in one pile. Without a record, it leaves the site as waste.",
-      },
-      scanning: {
-        title: "Scanning",
-        headline: "The debris is photographed and examined.",
-        lede: "Computer vision examines each photograph, outlines the regions it can see and proposes a material for each one.",
-      },
-      identification: {
-        title: "Human review",
-        headline: "Proposals, checked by people.",
-        lede: "Nothing is final until a reviewer accepts, corrects or rejects it. The model’s proposal and the human decision are kept apart, so either can be traced.",
-      },
-      recovery: {
-        title: "Recovery streams",
-        headline: "Recovered by stream, recorded at source.",
-        lede: "Reviewed material is separated: concrete for aggregate, steel for reuse, timber stacked, glazing set aside. Each stream keeps its link to the evidence.",
-      },
-      workspace: {
-        title: "Workspace",
-        headline: "From incoming load to verified record.",
-        lede: "Projects, inspections, incoming loads, AI results and human reviews in one organisation-scoped workspace.",
-      },
-    },
-    kinds: {
-      slab: "Slab fragment",
-      beam: "I-section beam",
-      rubble: "Broken concrete",
-      frame: "Facade frame",
-      rebar: "Reinforcing bar",
-      formwork: "Plywood formwork",
-      glass: "Curtain-wall pane",
-      column: "Steel column",
-    },
-    streams: {
-      concrete: { label: "Concrete", stream: "Crushed aggregate" },
-      steel: { label: "Steel", stream: "Re-melt & reuse" },
-      timber: { label: "Timber", stream: "Reclaimed timber" },
-      glazing: { label: "Glazing", stream: "Cullet & glass" },
-    },
   },
 
   dashboard: {

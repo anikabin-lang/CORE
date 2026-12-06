@@ -23,9 +23,7 @@ type Values = { email: string; password: string };
 /** Only same-origin paths: never follow a redirect to another site. */
 function safeNext(from: unknown): string {
   const path = typeof from === "string" ? from : "";
-  return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/login")
-    ? path
-    : "/overview";
+  return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/login") ? path : "/";
 }
 
 export function LoginPage() {
@@ -47,7 +45,7 @@ export function LoginPage() {
   const { register, handleSubmit, formState } = useForm<Values>({ resolver: zodResolver(schema) });
   const expired = client.getQueryData(expiredKey) === true;
   const state = location.state as { from?: { pathname: string; search: string } } | null;
-  const next = safeNext(state?.from ? `${state.from.pathname}${state.from.search}` : "/overview");
+  const next = safeNext(state?.from ? `${state.from.pathname}${state.from.search}` : "/");
   const registrationEnabled = options.data?.public_registration_enabled ?? false;
 
   if (me.isPending) {
@@ -76,7 +74,7 @@ export function LoginPage() {
             gap: "0.75rem",
           }}
         >
-          <Link to="/overview" className={styles.mark} aria-label={t("auth.coreOverviewLink")}>
+          <Link to="/" className={styles.mark} aria-label={t("common.coreHome")}>
             <BrandMark size={30} />
             CORE
           </Link>
@@ -85,11 +83,6 @@ export function LoginPage() {
         <Blueprint className={styles.drawing} />
         <div>
           <p className={styles.statement}>{t("auth.loginStatement")}</p>
-          <p>
-            <Link to="/overview" className={styles.story}>
-              {t("auth.seeHowItWorks")}
-            </Link>
-          </p>
         </div>
       </section>
       <section className={styles.formPanel} aria-labelledby="login-heading">

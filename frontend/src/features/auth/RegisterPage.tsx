@@ -87,12 +87,7 @@ export function RegisterPage() {
       <StatusScreen
         code={t("auth.regDisabledCode")}
         title={t("auth.regDisabledTitle")}
-        actions={
-          <>
-            <Link to="/login">{t("auth.signInLink")}</Link>
-            <Link to="/">{t("auth.backToOverview")}</Link>
-          </>
-        }
+        actions={<Link to="/login">{t("auth.signInLink")}</Link>}
       >
         <p>{t("auth.regDisabledBody")}</p>
       </StatusScreen>
@@ -116,7 +111,7 @@ export function RegisterPage() {
             gap: "0.75rem",
           }}
         >
-          <Link to="/" className={styles.mark} aria-label={t("auth.coreOverviewLink")}>
+          <Link to="/" className={styles.mark} aria-label={t("common.coreHome")}>
             <BrandMark size={30} />
             CORE
           </Link>
@@ -125,11 +120,6 @@ export function RegisterPage() {
         <Blueprint className={styles.drawing} />
         <div>
           <p className={styles.statement}>{t("auth.loginStatement")}</p>
-          <p>
-            <Link to="/overview" className={styles.story}>
-              {t("auth.seeHowItWorks")}
-            </Link>
-          </p>
         </div>
       </section>
       <section className={styles.formPanel} aria-labelledby="register-heading">

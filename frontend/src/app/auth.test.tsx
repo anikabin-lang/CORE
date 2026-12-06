@@ -47,19 +47,15 @@ describe("login and logout", () => {
       state: { from: { pathname: "//evil.example", search: "" } },
     });
     await signIn();
-    await waitFor(() => expect(router.state.location.pathname).toBe("/overview"));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG_A}`));
   });
 
-  it("lands on the main landing page after signing in and opens the workspace from there", async () => {
+  it("lands on the organisation dashboard after signing in", async () => {
     const backend = new FakeBackend({ signedIn: false });
     const { router } = renderApp(backend, "/login");
     await signIn();
-    await waitFor(() => expect(router.state.location.pathname).toBe("/overview"));
-    const openLink = await screen.findByRole("link", { name: "Open workspace" });
-    expect(openLink).toHaveAttribute("href", "/dashboard");
-    await userEvent.click(openLink);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG_A}`));
     expect(await screen.findByRole("heading", { name: "Alpha" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/orgs/${ORG_A}`);
   });
 
   it("signs out with the session CSRF token, clears the session and returns to login", async () => {
@@ -139,15 +135,11 @@ describe("session expiry", () => {
 });
 
 describe("homepage, self-registration, logout and dashboard", () => {
-  it("shows the CORE overview with Create account and Sign in links when unauthenticated at /", async () => {
-    renderApp(new FakeBackend({ signedIn: false }), "/");
-    expect(
-      await screen.findByRole("heading", { name: /Every city is a stock of materials/i }),
-    ).toBeInTheDocument();
-    const createLinks = await screen.findAllByRole("link", { name: "Create account" });
-    expect(createLinks[0]).toHaveAttribute("href", "/register");
-    const signInLinks = screen.getAllByRole("link", { name: "Sign in" });
-    expect(signInLinks[0]).toHaveAttribute("href", "/login");
+  it("sends signed-out visitors from / to the sign-in page, which links to Create account", async () => {
+    const { router } = renderApp(new FakeBackend({ signedIn: false }), "/");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    const createLink = await screen.findByRole("link", { name: "Create account" });
+    expect(createLink).toHaveAttribute("href", "/register");
   });
 
   it("validates registration inputs before calling the API", async () => {

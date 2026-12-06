@@ -32,10 +32,10 @@ describe("routing and the shell", () => {
     await waitFor(() => expect(other.router.state.location.pathname).toBe(`/orgs/${ORG_A}`));
   });
 
-  it("takes the CORE mark home to the landing page", async () => {
+  it("takes the CORE mark home to the dashboard", async () => {
     renderApp(new FakeBackend(), "/");
     await screen.findByRole("navigation", { name: "Alpha navigation" });
-    expect(screen.getByRole("link", { name: "CORE home" })).toHaveAttribute("href", "/overview");
+    expect(screen.getByRole("link", { name: "CORE home" })).toHaveAttribute("href", "/");
     // Home stays one click away, first in the navigation
     expect(screen.getByRole("link", { name: /^Home/ })).toHaveAttribute("href", `/orgs/${ORG_A}`);
   });
@@ -70,10 +70,10 @@ describe("routing and the shell", () => {
       `/orgs/${ORG_A}/loads`,
     );
     expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-    // the story sits in the tools dock, outside the organisation's navigation
-    const story = screen.getByRole("link", { name: "The CORE story" });
-    expect(nav).not.toContainElement(story);
-    expect(story).toHaveAttribute("href", "/overview");
+    // the display tools sit in their own landmark, outside the organisation's navigation
+    expect(nav).not.toContainElement(
+      screen.getByRole("complementary", { name: "Display options" }),
+    );
     await userEvent.click(within(nav).getByRole("link", { name: "Sites" }));
     expect(await screen.findByRole("heading", { name: "Sites" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Sites" })).toHaveAttribute(
