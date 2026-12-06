@@ -86,14 +86,23 @@ export function clickOnImage(img: HTMLElement, clientX: number, clientY: number)
   return u < 0 || u > 1 || v < 0 || v > 1 ? null : ([u, v] as const);
 }
 
-/** What kinds of overlay the predictions need: class masks, outlines, or region labels. */
-export function describePredictions(predictions: Prediction[]) {
+/**
+ * What the overlay needs: whether a click can hit something (class masks or outlines), and whether
+ * to show the state key (outlines or reviewer additions, but no labelled regions).
+ */
+export function describePredictions(
+  predictions: Prediction[],
+  addedCount: number,
+  highlights: boolean,
+) {
+  const hasMasks = predictions.some((p) => p.mask !== null);
+  const hasShapes = predictions.some(
+    (p) => p.bbox !== null || p.polygons !== null || p.current_review?.corrected_payload != null,
+  );
+  const hasRegions = predictions.some((p) => p.type === "region");
   return {
-    hasMasks: predictions.some((p) => p.mask !== null),
-    hasShapes: predictions.some(
-      (p) => p.bbox !== null || p.polygons !== null || p.current_review?.corrected_payload != null,
-    ),
-    hasRegions: predictions.some((p) => p.type === "region"),
+    interactive: highlights && (hasMasks || hasShapes),
+    showKey: highlights && (hasShapes || addedCount > 0) && !hasRegions,
   };
 }
 

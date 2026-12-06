@@ -61,6 +61,16 @@ export function PhotoViewer(props: PhotoViewerProps) {
   return m ? <LoadedViewer {...props} m={m} /> : null;
 }
 
+function FailedNotice({ failed, video }: { failed: boolean; video: boolean }) {
+  const { t } = useI18n();
+  if (!failed) return null;
+  return (
+    <div className={styles.partialAlert} role="status">
+      {video ? t("review.analysisFailedFrame") : t("review.analysisFailedPhoto")}
+    </div>
+  );
+}
+
 function LoadedViewer({
   m,
   orgId,
@@ -117,7 +127,7 @@ function LoadedViewer({
   const showOverlay = viewMode === "highlights";
   const ordered = orderPredictions(predictions, decodedMasks);
   const marked: Marked[] = ordered.map((item, i) => ({ mark: String(i + 1), item }));
-  const { hasMasks, hasShapes, hasRegions } = describePredictions(predictions);
+  const { interactive, showKey } = describePredictions(predictions, added.length, showOverlay);
   const selected = predictions.find((p) => p.id === selectedId) ?? null;
   const frameTs = video ? formatTimestampMs(m.frame_timestamp_ms) : null;
   const title = pickTitle(
@@ -167,11 +177,7 @@ function LoadedViewer({
           onClose={handleClose}
         />
 
-        {failedInputIds?.has(m.id) ? (
-          <div className={styles.partialAlert} role="status">
-            {video ? t("review.analysisFailedFrame") : t("review.analysisFailedPhoto")}
-          </div>
-        ) : null}
+        <FailedNotice failed={Boolean(failedInputIds?.has(m.id))} video={video} />
 
         <div className={styles.viewerBody}>
           <div className={styles.stageCol}>
@@ -188,7 +194,7 @@ function LoadedViewer({
               title={title}
               zoom={zoom}
               drawing={drawing}
-              interactive={showOverlay && (hasMasks || hasShapes)}
+              interactive={interactive}
               imgRef={stageImgRef}
               onClick={handleStageClick}
               overlay={{
@@ -215,9 +221,7 @@ function LoadedViewer({
               selectedPredictionId={selectedId}
               onSelect={setSelectedId}
             />
-            {showOverlay && (hasShapes || added.length > 0) && !hasRegions ? (
-              <OverlayLegend />
-            ) : null}
+            {showKey ? <OverlayLegend /> : null}
             {photos.length > 1 || video ? (
               <Filmstrip
                 orgId={orgId}

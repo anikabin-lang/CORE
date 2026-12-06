@@ -20,4 +20,10 @@ export default tseslint.config(
       "@typescript-eslint/no-floating-promises": "error",
     },
   },
+  {
+    // No function in the app may grow past 20 branches; tests are exempt.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}", "src/test/**"],
+    rules: { complexity: ["error", 20] },
+  },
 );

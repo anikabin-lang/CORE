@@ -179,7 +179,7 @@ export function StartInspectionPage() {
   const projectMode = useWatch({ control, name: "project_mode" });
   const withWb = useWatch({ control, name: "withWeighbridge" });
   const wbMode = useWatch({ control, name: "mode" });
-  const err = formState.errors;
+  const fieldError = (name: keyof Values) => formState.errors[name]?.message;
 
   if (!canInspect) return <ReadOnlyNotice />;
 
@@ -244,14 +244,14 @@ export function StartInspectionPage() {
                 label={t("start.projectNameLabel")}
                 placeholder={t("start.projectNamePlaceholder")}
                 required
-                error={err.project_name?.message}
+                error={fieldError("project_name")}
                 {...register("project_name")}
               />
               <TextField
                 label={t("start.projectLocationLabel")}
                 placeholder={t("start.projectLocationPlaceholder")}
                 required
-                error={err.location?.message}
+                error={fieldError("location")}
                 {...register("location")}
               />
             </FormGrid>
@@ -269,7 +269,7 @@ export function StartInspectionPage() {
                 <SelectField
                   label={t("start.existingProjectLabel")}
                   required
-                  error={err.project_id?.message}
+                  error={fieldError("project_id")}
                   {...register("project_id")}
                 >
                   <option value="">{t("common.chooseProjectOption")}</option>
@@ -292,25 +292,25 @@ export function StartInspectionPage() {
               <TextField
                 label={t("start.loadRefLabel")}
                 placeholder={t("start.loadRefPlaceholder")}
-                error={err.load_reference?.message}
+                error={fieldError("load_reference")}
                 {...register("load_reference")}
               />
               <TextField
                 label={t("start.vehicleRegLabel")}
                 placeholder={t("start.vehicleRegPlaceholder")}
-                error={err.vehicle_registration?.message}
+                error={fieldError("vehicle_registration")}
                 {...register("vehicle_registration")}
               />
               <TextField
                 label={t("start.levelLabel")}
                 placeholder={t("start.levelPlaceholder")}
-                error={err.level?.message}
+                error={fieldError("level")}
                 {...register("level")}
               />
               <TextField
                 label={t("start.zoneLabel")}
                 placeholder={t("start.zonePlaceholder")}
-                error={err.zone_or_room?.message}
+                error={fieldError("zone_or_room")}
                 {...register("zone_or_room")}
               />
             </FormGrid>
@@ -319,7 +319,9 @@ export function StartInspectionPage() {
               <input type="checkbox" {...register("withWeighbridge")} />
               {t("start.recordWeighbridgeNow")}
             </label>
-            {withWb ? <WeighbridgeFields register={register} errors={err} mode={wbMode} /> : null}
+            {withWb ? (
+              <WeighbridgeFields register={register} errors={formState.errors} mode={wbMode} />
+            ) : null}
           </div>
         </details>
 

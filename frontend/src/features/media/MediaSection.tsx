@@ -24,6 +24,102 @@ const formatDur = (sec: number) => formatTimestampMs(sec * 1000) ?? "00:00";
 const CANCELLABLE: Phase[] = ["queued", "hashing", "requesting", "uploading"];
 const DISMISSIBLE: Phase[] = ["failed", "expired", "cancelled", "ready"];
 
+function UploadHead({ item, phaseLabel }: { item: UploadItem; phaseLabel: string }) {
+  const { t } = useI18n();
+  const video = item.kind === "video";
+  const label =
+    item.phase === "processing" && video ? t("media.phases.processingVideo") : phaseLabel;
+  return (
+    <div className={styles.itemHead}>
+      <strong>{item.name}</strong>
+      {video ? <Badge tone="info">{t("media.videoBadge")}</Badge> : null}
+      <Badge>{label}</Badge>
+      <span className={styles.size}>
+        {formatSize(item.size)}
+        {item.durationSec !== undefined ? ` · ${formatDur(item.durationSec)}` : ""}
+      </span>
+    </div>
+  );
+}
+
+/** Progress, video preview and the outcome of one upload. */
+function UploadDetails({ item }: { item: UploadItem }) {
+  const { t, formatNumber } = useI18n();
+  const video = item.kind === "video";
+  const transferring = item.phase === "uploading" || item.phase === "completing";
+  const extractedHint =
+    item.frameCount === 1
+      ? t("media.extractedReadyHint", { count: formatNumber(1) })
+      : t("media.extractedReadyHintPlural", { count: formatNumber(item.frameCount ?? 0) });
+  return (
+    <>
+      {video && item.previewUrl ? (
+        <video
+          src={item.previewUrl}
+          controls
+          muted
+          playsInline
+          preload="metadata"
+          className={styles.videoPreview}
+          aria-label={t("media.videoPreviewAria", { name: item.name })}
+        />
+      ) : null}
+      {transferring ? (
+        <progress
+          max={item.size}
+          value={Math.min(item.loaded, item.size)}
+          aria-label={t("media.progressAria", { name: item.name })}
+        />
+      ) : null}
+      {video && item.phase === "processing" ? (
+        <p className={styles.videoStatus}>{t("media.extractingHint")}</p>
+      ) : null}
+      {video && item.phase === "ready" && item.frameCount !== undefined ? (
+        <p className={styles.videoStatus}>{extractedHint}</p>
+      ) : null}
+      {item.error ? (
+        <p role="alert" className={styles.itemError}>
+          {item.error}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function UploadActions({
+  item,
+  onCancel,
+  onRetry,
+  onDismiss,
+}: {
+  item: UploadItem;
+  onCancel: () => void;
+  onRetry: () => void;
+  onDismiss: () => void;
+}) {
+  const { t } = useI18n();
+  const name = item.name;
+  return (
+    <div className={styles.itemActions}>
+      {CANCELLABLE.includes(item.phase) ? (
+        <Button variant="secondary" onClick={onCancel}>
+          {t("media.cancelItem", { name })}
+        </Button>
+      ) : null}
+      {item.phase === "failed" && item.retriable ? (
+        <Button variant="secondary" onClick={onRetry}>
+          {t("media.retryItem", { name })}
+        </Button>
+      ) : null}
+      {DISMISSIBLE.includes(item.phase) ? (
+        <Button variant="secondary" onClick={onDismiss}>
+          {t("media.dismissItem", { name })}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /** One file in this session's uploads: its progress, its outcome and what can be done next. */
 function UploadRow({
   item,
@@ -38,76 +134,15 @@ function UploadRow({
   onRetry: () => void;
   onDismiss: () => void;
 }) {
-  const { t, formatNumber } = useI18n();
-  const video = item.kind === "video";
-  const extractedHint =
-    item.frameCount === 1
-      ? t("media.extractedReadyHint", { count: formatNumber(1) })
-      : t("media.extractedReadyHintPlural", { count: formatNumber(item.frameCount ?? 0) });
   return (
     <li className={styles.item}>
-      <div className={styles.itemHead}>
-        <strong>{item.name}</strong>
-        {video ? <Badge tone="info">{t("media.videoBadge")}</Badge> : null}
-        <Badge>
-          {item.phase === "processing" && video ? t("media.phases.processingVideo") : phaseLabel}
-        </Badge>
-        <span className={styles.size}>
-          {formatSize(item.size)}
-          {item.durationSec !== undefined ? ` · ${formatDur(item.durationSec)}` : ""}
-        </span>
-      </div>
-      {video && item.previewUrl ? (
-        <video
-          src={item.previewUrl}
-          controls
-          muted
-          playsInline
-          preload="metadata"
-          className={styles.videoPreview}
-          aria-label={t("media.videoPreviewAria", { name: item.name })}
-        />
-      ) : null}
-      {item.phase === "uploading" || item.phase === "completing" ? (
-        <progress
-          max={item.size}
-          value={Math.min(item.loaded, item.size)}
-          aria-label={t("media.progressAria", { name: item.name })}
-        />
-      ) : null}
-      {item.phase === "processing" && video ? (
-        <p className={styles.videoStatus}>{t("media.extractingHint")}</p>
-      ) : null}
-      {item.phase === "ready" && video && item.frameCount !== undefined ? (
-        <p className={styles.videoStatus}>{extractedHint}</p>
-      ) : null}
-      {item.error ? (
-        <p role="alert" className={styles.itemError}>
-          {item.error}
-        </p>
-      ) : null}
-      <div className={styles.itemActions}>
-        {CANCELLABLE.includes(item.phase) ? (
-          <Button variant="secondary" onClick={onCancel}>
-            {t("media.cancelItem", { name: item.name })}
-          </Button>
-        ) : null}
-        {item.phase === "failed" && item.retriable ? (
-          <Button variant="secondary" onClick={onRetry}>
-            {t("media.retryItem", { name: item.name })}
-          </Button>
-        ) : null}
-        {DISMISSIBLE.includes(item.phase) ? (
-          <Button variant="secondary" onClick={onDismiss}>
-            {t("media.dismissItem", { name: item.name })}
-          </Button>
-        ) : null}
-      </div>
+      <UploadHead item={item} phaseLabel={phaseLabel} />
+      <UploadDetails item={item} />
+      <UploadActions item={item} onCancel={onCancel} onRetry={onRetry} onDismiss={onDismiss} />
     </li>
   );
 }
 
-/** Media of an inspection (photos & videos) or a load (documents), with direct-to-storage uploader. */
 export function MediaSection({
   target,
   canUpload,
