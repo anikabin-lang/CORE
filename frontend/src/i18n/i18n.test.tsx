@@ -198,7 +198,7 @@ describe("Bilingual language switcher & persistence", () => {
     ).toBeInTheDocument();
   });
 
-  it("translates AI Workbench controls, segmentation table, material legend, upload UI, and preserves MOCK DATA badge & numbers", async () => {
+  it("translates AI Workbench controls, segmentation table, material legend, upload UI, and preserves numbers", async () => {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, "hi");
     const b = createSignedInBackend();
 
@@ -248,7 +248,7 @@ describe("Bilingual language switcher & persistence", () => {
     };
 
     const run = {
-      ...modelRun("mock", "run-hi"),
+      ...modelRun("run-hi"),
       inspection_id: "insp-1",
       status: "succeeded",
       tasks: ["region", "composition"],
@@ -284,7 +284,7 @@ describe("Bilingual language switcher & persistence", () => {
         taxonomy: { id: "core-materials-cdwseg", version: "0.1" },
         model: { name: "cdw-segformer", version: "0.1.0" },
         contract_version: "1.0-draft.1",
-        source: "mock",
+        source: "live",
         created_at: T,
         review_status: "unreviewed",
         current_review: null,
@@ -310,7 +310,7 @@ describe("Bilingual language switcher & persistence", () => {
         taxonomy: { id: "core-materials-cdwseg", version: "0.1" },
         model: { name: "cdw-segformer", version: "0.1.0" },
         contract_version: "1.0-draft.1",
-        source: "mock",
+        source: "live",
         created_at: T,
         review_status: "unreviewed",
         current_review: null,
@@ -366,11 +366,10 @@ describe("Bilingual language switcher & persistence", () => {
     expect(screen.getByRole("button", { name: "मूल फोटो" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "AI हाइलाइट्स" })).toBeInTheDocument();
 
-    // Taxonomy & Legend & Table in Hindi, while MOCK DATA badge token (D-005) and percentages stay intact
+    // Taxonomy & Legend & Table in Hindi, while percentages stay intact
     expect(await screen.findByText("42%")).toBeInTheDocument();
     expect(screen.getAllByText("कंक्रीट").length).toBeGreaterThan(0);
     expect(screen.getAllByText("लोहा (धातु)").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("MOCK DATA").length).toBeGreaterThan(0);
 
     // Human review actions in Hindi
     expect(screen.getAllByRole("button", { name: "पुष्टि करें" }).length).toBeGreaterThan(0);

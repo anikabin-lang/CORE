@@ -5,7 +5,6 @@ import { ArrowRight, Plus, ShieldCheck, Truck } from "lucide-react";
 import type { Inspection, Load, Project, Role } from "../../api/types";
 import { StatusBadge } from "../../components/Badge";
 import { DataTable } from "../../components/DataTable";
-import { SourceBadge } from "../../components/MockBadge";
 import { EmptyState, ErrorState, LoadingState } from "../../components/States";
 import { useI18n } from "../../i18n/I18nProvider";
 import { can, type Permission } from "../../lib/permissions";
@@ -245,7 +244,6 @@ function RecentModelRuns({
             <Link to={`${base}/inspections/${run.inspection_id}`}>{t("common.open")}</Link>
           ),
         },
-        { header: t("dashboard.colSource"), cell: (run) => <SourceBadge source={run.source} /> },
       ]}
     />
   );

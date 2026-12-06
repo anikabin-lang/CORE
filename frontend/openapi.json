@@ -2928,10 +2928,7 @@
       "ModelRunOut": {
         "properties": {
           "adapter": {
-            "enum": [
-              "mock",
-              "http"
-            ],
+            "const": "http",
             "title": "Adapter",
             "type": "string"
           },
@@ -3019,10 +3016,7 @@
             "title": "Retry Of Model Run Id"
           },
           "source": {
-            "enum": [
-              "mock",
-              "live"
-            ],
+            "const": "live",
             "title": "Source",
             "type": "string"
           },
@@ -3955,10 +3949,7 @@
             "type": "string"
           },
           "source": {
-            "enum": [
-              "mock",
-              "live"
-            ],
+            "const": "live",
             "title": "Source",
             "type": "string"
           },
@@ -8041,7 +8032,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Start a (mock) model run over an open inspection's media (Idempotency-Key required)",
+        "summary": "Start a model run over an open inspection's media (Idempotency-Key required)",
         "tags": [
           "model-runs"
         ]

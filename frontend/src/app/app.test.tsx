@@ -128,13 +128,13 @@ describe("organisation switching", () => {
 
   it("drops the previous organisation's cached data when switching", async () => {
     const backend = two();
-    backend.runs = [modelRun("mock", "alpha-run")];
+    backend.runs = [modelRun("alpha-run")];
     renderApp(backend, `/orgs/${ORG_A}`);
-    expect(await screen.findByText("MOCK DATA")).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Recent AI analyses" })).toBeInTheDocument();
     backend.runs = [];
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Organisation" }), ORG_B);
     expect(await screen.findByText("No AI analyses yet")).toBeInTheDocument();
-    expect(screen.queryByText("MOCK DATA")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Recent AI analyses" })).not.toBeInTheDocument();
   });
 
   it("refuses an organisation that is not one of the user's memberships, without asking the API", async () => {
@@ -164,22 +164,9 @@ describe("API errors", () => {
     renderApp(backend, "/");
     expect(await screen.findByRole("alert")).toHaveTextContent("The model-run service failed.");
     backend.failRuns = false;
-    backend.runs = [modelRun("live")];
+    backend.runs = [modelRun()];
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("table", { name: "Recent AI analyses" })).toBeInTheDocument();
-    expect(screen.queryByText("MOCK DATA")).not.toBeInTheDocument(); // live data is never badged as mock
-  });
-});
-
-describe("mock data", () => {
-  it("marks mock model runs and only those", async () => {
-    const backend = new FakeBackend();
-    backend.runs = [modelRun("mock", "r1"), modelRun("live", "r2")];
-    renderApp(backend, "/");
-    const table = await screen.findByRole("table", { name: "Recent AI analyses" });
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(within(rows[0]!).getByText("MOCK DATA")).toBeInTheDocument();
-    expect(within(rows[1]!).queryByText("MOCK DATA")).not.toBeInTheDocument();
   });
 });
 

@@ -4,7 +4,7 @@ import { useI18n } from "../i18n/I18nProvider";
 
 import styles from "./Badge.module.css";
 
-export type Tone = "neutral" | "info" | "success" | "warning" | "danger" | "muted" | "mock";
+export type Tone = "neutral" | "info" | "success" | "warning" | "danger" | "muted";
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone }) {
   return (

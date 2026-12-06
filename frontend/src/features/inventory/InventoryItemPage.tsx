@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { Badge, StatusBadge } from "../../components/Badge";
+import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
-import { SourceBadge } from "../../components/MockBadge";
 import { EmptyState } from "../../components/States";
 import { useI18n } from "../../i18n/I18nProvider";
 import { can } from "../../lib/permissions";
@@ -15,14 +14,13 @@ import { useSurvey } from "../surveys/queries";
 import { AddEvidenceForm } from "./AddEvidenceForm";
 import { EvidenceList } from "./EvidenceList";
 import { ItemActions } from "./ItemActions";
-import { useInventoryItem, usePrediction, type Item } from "./queries";
+import { useInventoryItem, type Item } from "./queries";
 import { FrozenNotice, isFrozen } from "./SurveyInventorySection";
 import {
   amount,
   categoryLabel,
   conditionLabel,
   dimensionBasisLabel,
-  isMockTaxonomy,
   person,
   reuseLabel,
   words,
@@ -98,16 +96,13 @@ function ComponentFacts({ item }: { item: Item }) {
   );
 }
 
-function ProvenanceFacts({ item, mockTaxonomy }: { item: Item; mockTaxonomy: boolean }) {
+function ProvenanceFacts({ item }: { item: Item }) {
   const { me } = useOrg();
   const { t, formatDateTime } = useI18n();
   const byPerson = (at: string, who: string | null | undefined) =>
     `${formatDateTime(at)} · ${person(who ?? null, me.user.id, t) ?? ""}`;
   return (
-    <Section
-      title={t("inventory.provenanceTitle")}
-      note={mockTaxonomy ? t("inventory.provenanceMockNote") : undefined}
-    >
+    <Section title={t("inventory.provenanceTitle")}>
       <Facts
         rows={[
           [
@@ -170,13 +165,6 @@ function ItemDetail({ item }: { item: Item }) {
   const canWrite = can(membership.role, "inventory.write");
   // Until the survey is known, assume frozen: never offer a change the server may refuse.
   const frozen = survey.data ? isFrozen(survey.data) : true;
-  const mockTaxonomy = isMockTaxonomy(item.taxonomy_id);
-  const evidence = item.evidence ?? [];
-  // An AI-derived item's category comes from its detection: label it when that was mock output.
-  const detection =
-    evidence.find((e) => e.role === "primary" && e.prediction_id) ??
-    evidence.find((e) => e.prediction_id);
-  const prediction = usePrediction(orgId, detection?.prediction_id ?? null);
   const writable = canWrite && !frozen && item.status !== "withdrawn";
 
   return (
@@ -188,8 +176,6 @@ function ItemDetail({ item }: { item: Item }) {
         badges={
           <>
             <StatusBadge status={item.status} />
-            <SourceBadge source={prediction.data?.source} />
-            {mockTaxonomy ? <Badge tone="mock">MOCK TAXONOMY</Badge> : null}
           </>
         }
         description={
@@ -205,7 +191,7 @@ function ItemDetail({ item }: { item: Item }) {
         </Section>
       ) : null}
       <ComponentFacts item={item} />
-      <ProvenanceFacts item={item} mockTaxonomy={mockTaxonomy} />
+      <ProvenanceFacts item={item} />
       <EvidenceSection item={item} writable={writable} />
       <p>
         <Link to={`/orgs/${orgId}/surveys/${item.survey_id}#inventory`}>

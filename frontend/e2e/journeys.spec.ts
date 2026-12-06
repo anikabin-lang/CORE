@@ -29,8 +29,8 @@ async function photographAndRun(page: Page) {
   await expect(page.getByRole("region", { name: "Photograph viewer" })).toBeVisible({
     timeout: 60_000,
   });
-  // Simulated output is always marked.
-  await expect(page.getByText("MOCK DATA").first()).toBeVisible();
+  // The result comes from the model service.
+  await expect(page.getByText("Live AI").first()).toBeVisible();
   await shot(page, `journey-model-run-${new URL(page.url()).pathname.split("/").pop()}`, true);
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import type { Survey } from "../../api/types";
-import { Badge, StatusBadge } from "../../components/Badge";
+import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { SelectField } from "../../components/Fields";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -13,7 +13,7 @@ import { useOrg } from "../organizations/OrgContext";
 import { CreateItemForm } from "./CreateItemForm";
 import styles from "./inventory.module.css";
 import { useSurveyInventory, type Item, type ItemStatus } from "./queries";
-import { amount, categoryLabel, isMockTaxonomy, reuseLabel, words } from "./vocabulary";
+import { amount, categoryLabel, reuseLabel, words } from "./vocabulary";
 
 /** True when the survey's inventory can no longer change (D-028: a completed survey freezes it). */
 export const isFrozen = (survey: Pick<Survey, "status">): boolean => survey.status === "completed";
@@ -70,7 +70,6 @@ function ItemsTable({ surveyId, status }: { surveyId: string; status: ItemStatus
               {i.category_basis === "ai_reviewed"
                 ? t("inventory.basisReviewed")
                 : t("inventory.basisManual")}
-              {isMockTaxonomy(i.taxonomy_id) ? <Badge tone="mock">MOCK TAXONOMY</Badge> : null}
             </span>
           ),
         },

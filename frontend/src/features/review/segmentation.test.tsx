@@ -73,10 +73,10 @@ test("shows visible-area percentages and model provenance without warning cards"
   expect(onOpacity).toHaveBeenCalledWith(0.8);
 });
 
-test("shows nothing for another taxonomy (the mock)", () => {
-  const mock = region("m", "timber", 0.2, { taxonomy: { id: "mock-materials", version: "0" } });
+test("shows nothing for another taxonomy", () => {
+  const other = region("m", "timber", 0.2, { taxonomy: { id: "other-materials", version: "0" } });
   const { container } = render(
-    <SegmentationSummary predictions={[mock]} opacity={0.5} onOpacity={() => {}} />,
+    <SegmentationSummary predictions={[other]} opacity={0.5} onOpacity={() => {}} />,
   );
   expect(container).toBeEmptyDOMElement();
 });

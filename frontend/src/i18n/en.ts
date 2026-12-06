@@ -87,7 +87,6 @@ export const en = {
     processing: "processing",
     ready: "ready",
     live: "Live AI",
-    mock: "MOCK DATA",
   },
 
   roles: {
@@ -319,12 +318,11 @@ export const en = {
     recentRunsTitle: "Recent AI analyses",
     recentRunsEmptyTitle: "No AI analyses yet",
     recentRunsEmptyBody: "Start an analysis from an inspection to see material highlights here.",
-    recentRunsSub: "the {count} most recent runs · simulated output is marked MOCK DATA",
+    recentRunsSub: "the {count} most recent runs",
     colWorkflow: "Workflow",
     colStatus: "Status",
     colQueued: "Queued",
     colInspection: "Inspection",
-    colSource: "Source",
 
     analyticsAria: "Facility overview and charts",
     sectionOverviewTitle: "Facility overview & charts",
@@ -859,8 +857,6 @@ export const en = {
     locationNoteLabel: "Location note",
     descriptionLabel: "Description",
     provenanceTitle: "Provenance",
-    provenanceMockNote:
-      "The category vocabulary is a provisional mock taxonomy, pending the AI workstream’s published taxonomy.",
     categoryBasisLabel: "Category basis",
     taxonomyLabel: "Taxonomy",
     createdLabel: "Created",
@@ -890,8 +886,8 @@ export const en = {
     manualEntryOpt: "Manual entry",
     detectionNotice:
       "Only a component detection whose current review is accepted or corrected, or a component a reviewer added, can support an item. Its category and photograph come from the detection. A detection can support one active item; if it is already linked the server says so.",
-    mockTaxonomyNotice:
-      "Categories come from the provisional taxonomy {id} / {version}. Add photographs from the item page after it is created.",
+    categoryListNotice:
+      "Categories come from the component category list {id} / {version}. Add photographs from the item page after it is created.",
     chooseCategoryOpt: "Choose a category",
     subcatCodeLabel: "Subcategory code",
     primaryMaterialCodeLabel: "Primary material code",
@@ -1277,8 +1273,6 @@ export const en = {
     boxTop: "Top (y)",
     boxWidth: "Width (w)",
     boxHeight: "Height (h)",
-    mockTooltip:
-      "Simulated output from the mock inference service. It is not real model output and not a human review.",
     technicalHistorySummary: "Technical details & run history ({count})",
     decisions: {
       accepted: "Confirmed",
@@ -1380,8 +1374,6 @@ export const en = {
     dragToOutlineAria: "Drag across the photograph to outline a missed detection",
     selectedPhotoPct: " · {pct}% of photo",
     previewUnavailable: "The preview image is not available.",
-    liveSourceShort: "Live",
-    mockSourceShort: "MOCK",
     markUncertainTitle: "Mark prediction uncertain",
     rejectTitle: "Reject prediction",
     uncertainPlaceholder: "Why is this material unclear?",

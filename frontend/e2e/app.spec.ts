@@ -21,7 +21,7 @@ import {
  * The application around the two journeys (journeys.spec.ts): the public pages, signing in
  * and out, every workspace page, organisation switching and isolation, permissions, the
  * empty, loading and error states, a multipart upload, and three viewport sizes. Real
- * browser, real API, real storage; only the AI is the backend's labelled mock.
+ * browser, real API, real storage, and the real model service.
  */
 test.skip(!DISPOSABLE, NOT_DISPOSABLE);
 

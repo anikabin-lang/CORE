@@ -182,15 +182,15 @@ export class FakeBackend {
   }
 }
 
-export function modelRun(source: "mock" | "live", id = "run-1") {
+export function modelRun(id = "run-1") {
   return {
     id,
     inspection_id: "insp-1",
     context: "incoming_load",
     status: "succeeded",
     tasks: ["region"],
-    source,
-    adapter: source === "mock" ? "mock" : "http",
+    source: "live",
+    adapter: "http",
     progress: { succeeded: 1, failed: 0, cancelled: 0, pending: 0, total: 1 },
     model: {
       name: "m",

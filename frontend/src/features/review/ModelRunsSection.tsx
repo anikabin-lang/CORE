@@ -4,7 +4,6 @@ import type { Media, ModelRun } from "../../api/types";
 import { Badge, StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { DataTable, type Column } from "../../components/DataTable";
-import { SourceBadge } from "../../components/MockBadge";
 import { useI18n } from "../../i18n/I18nProvider";
 import { newIdempotencyKey } from "../media/uploader";
 import { ActionError } from "../common/ui";
@@ -185,7 +184,6 @@ function RunNotice({ run }: { run: ModelRun }) {
         <div className={styles.activeBannerHeader}>
           <StatusBadge status={run.status} />
           <strong>{t("review.analysingHeading")}</strong>
-          {run.source === "mock" ? <SourceBadge source="mock" /> : null}
         </div>
         <ProgressSummary run={run} />
         <p className={styles.small}>{t("review.autoOpenNote")}</p>
@@ -350,11 +348,7 @@ export function TechnicalRunHistory({
         <div className={styles.stack}>
           <span>{r.model.name}</span>
           <span className={styles.mono}>{r.model.version}</span>
-          {r.source === "mock" ? (
-            <SourceBadge source="mock" />
-          ) : (
-            <Badge tone="success">{localizeStatus("live")}</Badge>
-          )}
+          <Badge tone="success">{localizeStatus("live")}</Badge>
         </div>
       ),
     },

@@ -89,7 +89,6 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     processing: "प्रोसेस हो रहा है",
     ready: "तैयार",
     live: "लाइव AI",
-    mock: "MOCK DATA",
   },
 
   roles: {
@@ -317,12 +316,11 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     recentRunsTitle: "ताज़ा AI विश्लेषण",
     recentRunsEmptyTitle: "अभी कोई AI विश्लेषण नहीं",
     recentRunsEmptyBody: "सामग्री की पहचान देखने के लिए किसी निरीक्षण से AI जांच शुरू करें।",
-    recentRunsSub: "पिछले {count} रन · परीक्षण परिणाम MOCK DATA से चिह्नित हैं",
+    recentRunsSub: "पिछले {count} रन",
     colWorkflow: "प्रकार",
     colStatus: "स्थिति",
     colQueued: "कतार समय",
     colInspection: "निरीक्षण",
-    colSource: "स्रोत",
 
     analyticsAria: "सुविधा सारांश और चार्ट",
     sectionOverviewTitle: "सुविधा सारांश और चार्ट",
@@ -850,7 +848,6 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     locationNoteLabel: "स्थान टिप्पणी",
     descriptionLabel: "विवरण",
     provenanceTitle: "स्रोत जानकारी",
-    provenanceMockNote: "यह श्रेणी शब्दावली अस्थायी मॉक वर्गीकरण है (प्रकाशित AI टैक्सोनॉमी प्रतीक्षारत है)।",
     categoryBasisLabel: "श्रेणी का आधार",
     taxonomyLabel: "वर्गीकरण (Taxonomy)",
     createdLabel: "बनाया गया",
@@ -879,8 +876,8 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     manualEntryOpt: "मैन्युअल प्रविष्टि",
     detectionNotice:
       "केवल पुष्ट या सुधारी गई घटक पहचान, या समीक्षक द्वारा जोड़ा गया घटक ही आइटम बना सकता है। इसकी श्रेणी और फोटो पहचान से आते हैं। एक पहचान एक सक्रिय आइटम से जुड़ सकती है।",
-    mockTaxonomyNotice:
-      "श्रेणियां अस्थायी वर्गीकरण {id} / {version} से ली गई हैं। आइटम बनने के बाद पेज से फोटो जोड़ें।",
+    categoryListNotice:
+      "श्रेणियां घटक श्रेणी सूची {id} / {version} से ली गई हैं। आइटम बनने के बाद पेज से फोटो जोड़ें।",
     chooseCategoryOpt: "श्रेणी चुनें",
     subcatCodeLabel: "उप-श्रेणी कोड",
     primaryMaterialCodeLabel: "मुख्य सामग्री कोड",
@@ -1262,8 +1259,6 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     boxTop: "ऊपर (y)",
     boxWidth: "चौड़ाई",
     boxHeight: "ऊंचाई",
-    mockTooltip:
-      "यह मॉक सेवा का परीक्षण आउटपुट है — न यह वास्तविक AI मॉडल का परिणाम है और न ही मानव समीक्षा।",
     technicalHistorySummary: "तकनीकी विवरण और रन इतिहास ({count})",
     decisions: {
       accepted: "पुष्ट किया गया",
@@ -1363,8 +1358,6 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     dragToOutlineAria: "छूटी हुई पहचान बनाने के लिए फोटो पर ड्रैग करें",
     selectedPhotoPct: " · फोटो का {pct}%",
     previewUnavailable: "फोटो प्रीव्यू उपलब्ध नहीं है।",
-    liveSourceShort: "लाइव",
-    mockSourceShort: "मॉक",
     markUncertainTitle: "अनिश्चित चिह्नित करें",
     rejectTitle: "अस्वीकार करें",
     uncertainPlaceholder: "यह सामग्री स्पष्ट क्यों नहीं है?",

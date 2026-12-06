@@ -117,7 +117,6 @@ describe("survey inventory section", () => {
     expect(within(rows[1]!).getByText("2")).toBeInTheDocument();
     expect(within(rows[2]!).getByText("confirmed")).toBeInTheDocument();
     expect(within(rows[2]!).getByText("Reviewed detection")).toBeInTheDocument();
-    expect(within(table).getAllByText("MOCK TAXONOMY")).toHaveLength(2);
     expect(within(table).queryByText("radiator")).not.toBeInTheDocument();
     // a viewer reads but records nothing
     expect(section.queryByRole("button", { name: "New inventory item" })).not.toBeInTheDocument();
@@ -190,7 +189,7 @@ describe("survey inventory section", () => {
       inv.prediction("run-1", photo.id, { label: "staircase", review_status: "rejected" });
       return `${A}/surveys/${survey.id}`;
     });
-    backend.runs = [{ ...modelRun("mock"), context: "pre_demolition" }];
+    backend.runs = [{ ...modelRun(), context: "pre_demolition" }];
     const section = await inventorySection();
     await userEvent.click(section.getByRole("button", { name: "New inventory item" }));
     await userEvent.click(section.getByRole("button", { name: "Create draft item" }));
@@ -198,14 +197,12 @@ describe("survey inventory section", () => {
 
     await userEvent.selectOptions(await section.findByLabelText("Inspection"), "Ground (open)");
     const runSelect = await section.findByLabelText("Model run");
-    expect(within(runSelect).getByRole("option", { name: /MOCK DATA/ })).toBeInTheDocument();
     await userEvent.selectOptions(runSelect, "run-1");
     const list = await section.findByRole("list", { name: "Reviewed detections" });
     const choices = within(list).getAllByRole("radio");
     expect(choices).toHaveLength(1);
-    // the corrected label is the category, and the mock source is labelled
+    // the corrected label is the category
     expect(within(list).getByText("radiator")).toBeInTheDocument();
-    expect(within(list).getByText("MOCK DATA")).toBeInTheDocument();
     expect(
       section.getByText("2 other component detections listed here are unreviewed or rejected", {
         exact: false,
@@ -249,7 +246,7 @@ describe("inventory item page", () => {
     });
     expect(await screen.findByRole("heading", { level: 1, name: "door" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Tower 1" })).toBeInTheDocument();
-    expect(screen.getByText("mock-components / mock-0")).toBeInTheDocument();
+    expect(screen.getByText("component-categories / 1")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Confirm…" }));
     const step = screen.getByRole("group", { name: "Confirm this item?" });
     expect(step).toHaveFocus();
@@ -308,7 +305,7 @@ describe("inventory item page", () => {
     expect(screen.queryByRole("button", { name: "Add evidence" })).not.toBeInTheDocument();
   });
 
-  it("shows evidence with its photograph, primary marker and mock provenance", async () => {
+  it("shows evidence with its photograph, primary marker and provenance", async () => {
     boot("viewer", (ops, inv) => {
       const { survey } = seed(ops);
       const photo = ops.add(ORG_A, "media", {
@@ -341,9 +338,6 @@ describe("inventory item page", () => {
       await within(list).findByRole("img", { name: "Evidence photograph door.jpg" }),
     ).toHaveAttribute("src", "https://storage.test/door-preview.jpg");
     expect(within(list).getByText("Primary")).toBeInTheDocument();
-    expect(await within(list).findByText("MOCK DATA")).toBeInTheDocument();
-    // the header says the item derives from mock output too
-    expect(screen.getAllByText("MOCK DATA")).toHaveLength(2);
     expect(within(list).getByRole("link", { name: "Open inspection" })).toHaveAttribute(
       "href",
       `${A}/inspections/ins-9`,

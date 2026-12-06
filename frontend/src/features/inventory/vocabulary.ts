@@ -9,12 +9,11 @@ export type DimensionBasis = NonNullable<Item["dimension_basis"]>;
 
 /**
  * The component categories the backend accepts today. There is no taxonomy endpoint, so
- * this is a copy of the labels of the **mock** taxonomy ``mock-components`` / ``mock-0``
- * in ``backend/app/modules/inference/mock_fixtures/pre_demolition_components.json``
- * (D-027, D-028: pending Anika). The server still validates every category.
+ * this is a copy of the category list ``component-categories`` / ``1`` in
+ * ``backend/app/modules/inference/catalog.py``. The server still validates every category.
  */
-export const MOCK_COMPONENT_TAXONOMY = { id: "mock-components", version: "mock-0" } as const;
-export const MOCK_COMPONENT_CATEGORIES = [
+export const COMPONENT_TAXONOMY = { id: "component-categories", version: "1" } as const;
+export const COMPONENT_CATEGORIES = [
   "door",
   "window",
   "steel_beam",
@@ -44,8 +43,8 @@ export const DIMENSION_BASIS_KEYS: readonly DimensionBasis[] = [
 export const words = (code: string): string => code.replaceAll("_", " ");
 
 export function categoryLabel(code: string, t: typeof tStandalone = tStandalone): string {
-  if ((MOCK_COMPONENT_CATEGORIES as readonly string[]).includes(code)) {
-    return t(`inventory.categories.${code as (typeof MOCK_COMPONENT_CATEGORIES)[number]}`);
+  if ((COMPONENT_CATEGORIES as readonly string[]).includes(code)) {
+    return t(`inventory.categories.${code as (typeof COMPONENT_CATEGORIES)[number]}`);
   }
   return words(code);
 }
@@ -68,9 +67,6 @@ export function dimensionBasisLabel(
 ): string {
   return t(`inventory.dimensionBases.${value}`);
 }
-
-/** True when the item's category comes from a mock taxonomy (labelled in the UI, D-005). */
-export const isMockTaxonomy = (taxonomyId: string): boolean => taxonomyId.startsWith("mock-");
 
 /** "12.00" → "12", "1.50" → "1.5". */
 export function amount(quantity: string, unit: Unit): string {

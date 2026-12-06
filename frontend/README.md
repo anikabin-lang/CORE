@@ -2,7 +2,7 @@
 
 **Owner:** Application workstream (Anika) · **Status:** operational workflows (Phase 1.1 Task 11; skeleton Task 10, D-029)
 
-A React 19 + TypeScript 6 + Vite 8 single-page app. It has sign-in, organisation switching, the application shell, typed API access and the MOCK DATA marker, plus the first workflows (Task 11): sites, projects, buildings, surveys, incoming loads with weighbridge records, inspections, and direct-to-storage media upload. The inspection viewer, prediction review and inventory screens come later; Inventory is still a placeholder.
+A React 19 + TypeScript 6 + Vite 8 single-page app. It has sign-in, organisation switching, the application shell, typed API access, plus the first workflows (Task 11): sites, projects, buildings, surveys, incoming loads with weighbridge records, inspections, and direct-to-storage media upload. The inspection viewer, prediction review and inventory screens come later; Inventory is still a placeholder.
 
 - Conventions and structure: [`docs/04-development/FRONTEND_GUIDELINES.md`](../docs/04-development/FRONTEND_GUIDELINES.md)
 - API it consumes: [`docs/02-architecture/API_CONTRACTS.md`](../docs/02-architecture/API_CONTRACTS.md)

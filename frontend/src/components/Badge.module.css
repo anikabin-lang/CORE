@@ -49,14 +49,6 @@
   color: var(--colour-muted);
   border-color: var(--colour-border-strong);
 }
-.mock {
-  background: var(--colour-mock-bg);
-  color: var(--colour-mock-text);
-  border: 1px solid #c79a00;
-}
-.mock::before {
-  border-radius: 0;
-}
 /* sentence case, as Corbel writes its statuses: the words stay as the API sends them */
 .text {
   display: inline-block;

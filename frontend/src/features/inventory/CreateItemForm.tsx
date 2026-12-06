@@ -4,7 +4,6 @@ import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { z } from "zod";
 
-import { Badge } from "../../components/Badge";
 import { SelectField, TextAreaField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toasts";
@@ -22,8 +21,8 @@ import {
   conditionLabel,
   DIMENSION_BASIS_KEYS,
   dimensionBasisLabel,
-  MOCK_COMPONENT_CATEGORIES,
-  MOCK_COMPONENT_TAXONOMY,
+  COMPONENT_CATEGORIES,
+  COMPONENT_TAXONOMY,
   REUSE_KEYS,
   reuseLabel,
   UNIT_KEYS,
@@ -143,7 +142,7 @@ type Mode = "reviewed_detection" | "manual";
 
 /**
  * A draft inventory item, always created by an explicit request (D-028): from a reviewed
- * detection (the category comes from it) or manually (a category of the mock taxonomy).
+ * detection (the category comes from it) or manually (a category of the component category list).
  */
 export function CreateItemForm({ surveyId, onDone }: { surveyId: string; onDone: () => void }) {
   const { orgId } = useOrg();
@@ -241,10 +240,9 @@ export function CreateItemForm({ surveyId, onDone }: { surveyId: string; onDone:
       ) : (
         <>
           <p className={styles.notice}>
-            <Badge tone="mock">MOCK TAXONOMY</Badge>{" "}
-            {t("inventory.mockTaxonomyNotice", {
-              id: MOCK_COMPONENT_TAXONOMY.id,
-              version: MOCK_COMPONENT_TAXONOMY.version,
+            {t("inventory.categoryListNotice", {
+              id: COMPONENT_TAXONOMY.id,
+              version: COMPONENT_TAXONOMY.version,
             })}
           </p>
           <SelectField
@@ -253,7 +251,7 @@ export function CreateItemForm({ surveyId, onDone }: { surveyId: string; onDone:
             {...register("category")}
           >
             <option value="">{t("inventory.chooseCategoryOpt")}</option>
-            {MOCK_COMPONENT_CATEGORIES.map((c) => (
+            {COMPONENT_CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {categoryLabel(c, t)}
               </option>

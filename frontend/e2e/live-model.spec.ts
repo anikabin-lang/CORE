@@ -1,6 +1,6 @@
 /**
  * The post-demolition workflow against the REAL model (D-046). Opt in with
- * E2E_LIVE_MODEL=yes, an API and worker running with INFERENCE_ADAPTER=http, and the
+ * E2E_LIVE_MODEL=yes, an API and worker running, and the
  * local inference service (ml/serving). Checks wiring and rendering, not accuracy.
  */
 import { expect, test } from "@playwright/test";
@@ -49,7 +49,6 @@ test("a photograph is segmented by the real model and shown", async ({ page, req
     timeout: 120_000,
   });
   await expect(page.getByText("Live AI").first()).toBeVisible();
-  await expect(page.getByText("MOCK DATA")).toHaveCount(0);
   await expect(page.getByText("core-seg-e2-seed123-repro v1.0").first()).toBeVisible();
   const masks = page.locator("[data-label]");
   await expect(masks.first()).toBeAttached();

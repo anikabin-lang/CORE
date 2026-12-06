@@ -554,7 +554,7 @@ export interface paths {
         /** List model runs, newest first */
         get: operations["list_model_runs_api_v1_orgs__org_id__model_runs_get"];
         put?: never;
-        /** Start a (mock) model run over an open inspection's media (Idempotency-Key required) */
+        /** Start a model run over an open inspection's media (Idempotency-Key required) */
         post: operations["create_model_run_api_v1_orgs__org_id__model_runs_post"];
         delete?: never;
         options?: never;
@@ -1774,9 +1774,9 @@ export interface components {
         ModelRunOut: {
             /**
              * Adapter
-             * @enum {string}
+             * @constant
              */
-            adapter: "mock" | "http";
+            adapter: "http";
             /** Cancel Requested At */
             cancel_requested_at: string | null;
             /** Context */
@@ -1807,9 +1807,9 @@ export interface components {
             retry_of_model_run_id: string | null;
             /**
              * Source
-             * @enum {string}
+             * @constant
              */
-            source: "mock" | "live";
+            source: "live";
             /** Started At */
             started_at: string | null;
             /**
@@ -2058,9 +2058,9 @@ export interface components {
             review_status: "unreviewed" | "accepted" | "corrected" | "uncertain" | "rejected";
             /**
              * Source
-             * @enum {string}
+             * @constant
              */
-            source: "mock" | "live";
+            source: "live";
             taxonomy: components["schemas"]["TaxonomyOut"];
             /**
              * Type

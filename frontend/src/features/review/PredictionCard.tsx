@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Badge, StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
-import { SourceBadge } from "../../components/MockBadge";
 import { TextField } from "../../components/TextField";
 import { useI18n } from "../../i18n/I18nProvider";
 import { ActionError } from "../common/ui";
@@ -676,7 +675,6 @@ export function PredictionCard({
         </h4>
         <StatusBadge status={state} />
         {isContainer ? <Badge tone="muted">{t("review.notMaterialBadge")}</Badge> : null}
-        {p.source === "mock" ? <SourceBadge source="mock" /> : null}
       </div>
 
       {cls?.note ? <p className={styles.small}>{cls.note}</p> : null}

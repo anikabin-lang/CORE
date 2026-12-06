@@ -1,6 +1,6 @@
 # Browser tests (Playwright)
 
-Everything runs in a real browser against a real API, worker and object storage. Only the AI is the backend's labelled mock (`source = mock`, shown as **MOCK DATA**).
+Everything runs in a real browser against a real API, worker and object storage. The AI is the real model service (`ml/serving`), so a run needs it running and takes seconds per photograph on a CPU.
 
 `journeys.spec.ts` holds the active workflow journeys:
 
@@ -49,5 +49,5 @@ Without `CORE_E2E_DISPOSABLE=yes` the tests refuse to start. They use the instal
 ## Real model (opt-in)
 
 `live-model.spec.ts` runs the incoming-load workflow against the real model. Start the inference service
-(`python -m serving` from `ml/`), run the API and worker with `INFERENCE_ADAPTER=http`, then add
-`E2E_LIVE_MODEL=yes` and run `pnpm e2e live-model.spec.ts`. The other journeys expect the mock adapter.
+(`python -m serving` from `ml/`), run the API and worker, then add
+`E2E_LIVE_MODEL=yes` and run `pnpm e2e live-model.spec.ts`. The other journeys need the same service.

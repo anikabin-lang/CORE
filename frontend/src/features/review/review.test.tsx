@@ -27,10 +27,10 @@ function prediction(id: string, mediaId: string, extra: Record<string, unknown>)
     polygons: null,
     mask: null,
     composition: null,
-    taxonomy: { id: "mock-components", version: "mock-0" },
-    model: { name: "mock-detector", version: "0" },
+    taxonomy: { id: "component-categories", version: "1" },
+    model: { name: "detector", version: "0" },
     contract_version: "1.0-draft.1",
-    source: "mock",
+    source: "live",
     created_at: T,
     review_status: "unreviewed",
     current_review: null,
@@ -45,8 +45,8 @@ function review(decision: string, extra: Record<string, unknown> = {}) {
     media_asset_id: "",
     decision,
     type: null,
-    taxonomy_id: "mock-components",
-    taxonomy_version: "mock-0",
+    taxonomy_id: "component-categories",
+    taxonomy_version: "1",
     corrected_label: null,
     corrected_payload: null,
     comment: null,
@@ -108,7 +108,7 @@ function boot(
   });
   backend.runs = [
     {
-      ...modelRun("mock"),
+      ...modelRun(),
       inspection_id: inspection.id,
       status: runStatus,
       context: "pre_demolition_components",
@@ -174,7 +174,7 @@ function boot(
       const body = await request.json();
       seen.runPosts.push({ key: request.headers.get("idempotency-key"), body });
       const run = {
-        ...modelRun("mock", "run-2"),
+        ...modelRun("run-2"),
         inspection_id: inspection.id,
         status: "queued",
         progress: { succeeded: 0, failed: 0, cancelled: 0, pending: 2, total: 2 },
@@ -281,7 +281,6 @@ describe("model runs and automatic workbench opening", () => {
     expect(seen.runPosts[0]!.key).toMatch(/^[0-9a-f]{32}$/);
     expect(seen.runPosts[0]!.body).toEqual({ inspection_id: inspection.id });
     expect(await within(panel).findByText(/Analysing photographs/)).toBeInTheDocument();
-    expect(within(panel).getByText("MOCK DATA")).toBeInTheDocument();
 
     // Technical details drawer holds cancel/reconcile/run history.
     const techSummary = screen.getByText(/Technical details & run history/);
@@ -368,7 +367,6 @@ describe("photograph viewer and review", () => {
 
     const door = await card("1 door");
     expect(within(door).getByText("AI prediction, not reviewed.")).toBeInTheDocument();
-    expect(within(door).getByText("MOCK DATA")).toBeInTheDocument();
     expect(
       within(await card("2 window")).getByText("AI prediction, confirmed by a reviewer."),
     ).toBeInTheDocument();
@@ -480,7 +478,7 @@ describe("photograph viewer and review", () => {
     });
     backend.runs = [
       {
-        ...modelRun("live"),
+        ...modelRun(),
         inspection_id: inspection.id,
         context: "incoming_load_materials",
         tasks: ["region", "composition"],
@@ -751,7 +749,7 @@ describe("photograph viewer and review", () => {
     });
     backend.runs = [
       {
-        ...modelRun("live"),
+        ...modelRun(),
         inspection_id: inspection.id,
         status: "succeeded",
         source: "live",

@@ -1,7 +1,6 @@
 import { Link } from "react-router";
 
 import { Badge, StatusBadge } from "../../components/Badge";
-import { SourceBadge } from "../../components/MockBadge";
 import { useI18n } from "../../i18n/I18nProvider";
 import { useMediaItem } from "../media/queries";
 import { useOrg } from "../organizations/OrgContext";
@@ -21,10 +20,7 @@ function Provenance({ evidence }: { evidence: Evidence }) {
       <>
         <dt>{t("inventory.sourceLabel")}</dt>
         <dd>
-          <span className={styles.choiceBadges}>
-            {t("inventory.basisReviewed")}
-            {p ? <SourceBadge source={p.source} /> : null}
-          </span>
+          <span className={styles.choiceBadges}>{t("inventory.basisReviewed")}</span>
         </dd>
         {p ? (
           <>

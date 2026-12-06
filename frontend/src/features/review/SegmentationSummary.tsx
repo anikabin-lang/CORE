@@ -1,7 +1,6 @@
 import { useId } from "react";
 
 import { Badge } from "../../components/Badge";
-import { SourceBadge } from "../../components/MockBadge";
 import { useI18n } from "../../i18n/I18nProvider";
 
 import { asFractions, currentLabel, percent } from "./geometry";
@@ -128,16 +127,11 @@ export function SegmentationSummary({
   const materialBars = localizedRows.filter(
     (r) => (r.cls?.material ?? r.code !== "container") && (r.materialShare ?? 0) > 0,
   );
-  const isMock = sample.source === "mock";
 
   return (
     <section className={styles.summary} aria-label={t("review.materialSummaryAria")}>
       <div className={styles.runNote}>
-        {isMock ? (
-          <SourceBadge source="mock" />
-        ) : (
-          <Badge tone="success">{localizeStatus("live")}</Badge>
-        )}
+        <Badge tone="success">{localizeStatus("live")}</Badge>
         <span className={styles.mono}>{modelLabel(predictions)}</span>
       </div>
 

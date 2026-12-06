@@ -4,7 +4,6 @@ import { useEffect, useId, useRef } from "react";
 import type { Media, ModelRun } from "../../api/types";
 import { Badge, StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
-import { SourceBadge } from "../../components/MockBadge";
 import { useI18n } from "../../i18n/I18nProvider";
 import { formatTimestampMs } from "../common/format";
 import { orgKey } from "../organizations/queries";
@@ -35,11 +34,7 @@ function RunBadges({ run }: { run: ModelRun }) {
   return (
     <>
       <StatusBadge status={run.status} />
-      {run.source === "mock" ? (
-        <SourceBadge source="mock" />
-      ) : (
-        <Badge tone="success">{localizeStatus("live")}</Badge>
-      )}
+      <Badge tone="success">{localizeStatus("live")}</Badge>
       <span className={styles.mono}>
         {run.model.name} {run.model.version} · {formatDateTime(run.finished_at ?? run.queued_at)}
       </span>
@@ -68,8 +63,7 @@ function RunSelect({
       >
         {runs.map((r) => (
           <option key={r.id} value={r.id}>
-            {r.model.name} {r.model.version} (
-            {r.source === "mock" ? t("review.mockSourceShort") : t("review.liveSourceShort")})
+            {r.model.name} {r.model.version}
           </option>
         ))}
       </select>

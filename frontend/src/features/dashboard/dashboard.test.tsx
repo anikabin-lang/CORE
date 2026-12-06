@@ -174,21 +174,18 @@ describe("dashboard", () => {
     expect(within(open).queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("labels mock model runs and links each run to its inspection", async () => {
+  it("links each run to its inspection", async () => {
     const backend = new FakeBackend();
-    backend.runs = [modelRun("mock", "r1"), modelRun("live", "r2")];
+    backend.runs = [modelRun("r1"), modelRun("r2")];
     const ops = new OpsBackend(backend);
     server.use(...ops.handlers());
     renderApp(backend, A);
     const table = await screen.findByRole("table", { name: "Recent AI analyses" });
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(within(rows[0]!).getByText("MOCK DATA")).toBeInTheDocument();
-    expect(within(rows[1]!).queryByText("MOCK DATA")).not.toBeInTheDocument();
     expect(within(rows[0]!).getByRole("link", { name: "Open" })).toHaveAttribute(
       "href",
       `${A}/inspections/insp-1`,
     );
-    expect(screen.getAllByText("MOCK DATA")).toHaveLength(1);
   });
 });
 
@@ -262,7 +259,7 @@ describe("the app shell's dashboard error test, with list handlers registered fi
     expect(await screen.findByRole("alert")).toHaveTextContent("The model-run service failed.");
     expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
     backend.failRuns = false;
-    backend.runs = [modelRun("live")];
+    backend.runs = [modelRun()];
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("table", { name: "Recent AI analyses" })).toBeInTheDocument();
   });

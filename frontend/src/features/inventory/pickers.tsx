@@ -4,7 +4,6 @@ import type { Media } from "../../api/types";
 import { Badge, StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { SelectField } from "../../components/Fields";
-import { SourceBadge } from "../../components/MockBadge";
 import { ErrorState, LoadingState } from "../../components/States";
 import { useI18n } from "../../i18n/I18nProvider";
 import { useInspections } from "../inspections/queries";
@@ -159,7 +158,6 @@ function RunDetections({
                       </span>
                       <span className={styles.choiceBadges}>
                         <StatusBadge status={p.review_status} />
-                        <SourceBadge source={p.source} />
                       </span>
                     </label>
                   </li>
@@ -332,7 +330,6 @@ export function DetectionPicker({
                 {rows.map((r) => (
                   <option key={r.id} value={r.id}>
                     {formatDateTime(r.queued_at)} · {localizeStatus(r.status)}
-                    {r.source === "mock" ? " · MOCK DATA" : ""}
                   </option>
                 ))}
               </SelectField>
