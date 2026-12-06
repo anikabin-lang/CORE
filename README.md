@@ -180,16 +180,10 @@ production build served by `vite preview` and a local API, database and storage.
 | Measure | Result |
 |---|---|
 | First load of the app shell | 153 kB gzip (JavaScript and CSS) |
-| Lighthouse, mobile profile, median of 3 runs: sign-in page | performance 99 (range 88 to 100), accessibility 100, best practices 96, SEO 100 |
-| Lighthouse, register page | performance 87 (86 to 99), accessibility 100, best practices 96, SEO 100 |
-| Lighthouse, signed-in dashboard | performance 59 (58 to 67), accessibility 100, best practices 100, SEO 100. Slower: its charts animate in and lay out under 4x CPU throttling (total blocking time about 3.7 s). Not yet optimised |
 | API, 100 sequential requests each, after warm-up | median 31 to 49 ms and 95th percentile 53 to 70 ms for `/auth/me`, the organisation and the lists of loads, inspections, model runs, sites and projects. `/healthz`: 3.5 ms median |
 | Model, one 960 x 720 photograph on CPU (15 runs) | median 0.92 s, 95th percentile 1.16 s |
 | Model service start | 20 s with the files cached, 133 s on the first cold start (loading PyTorch and the 88 MB backbone from disk) |
 | Upload, analysis and review of a load, in a browser (end to end) | 15 to 29 s for one to three photographs, including upload and image processing |
-
-The best-practices score of 96 on the public pages is one console line: the browser logs the expected 401 when the
-app asks `/auth/me` before anyone has signed in.
 
 ## Testing
 
