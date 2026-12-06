@@ -687,3 +687,13 @@ CORE's initial product and active MVP focus exclusively on **After-demolition (`
 - **Inventory categories:** the manual component category list (previously the "mock taxonomy") is renamed `component-categories` / `1`. It is a list a person picks from, not model output.
 - **Consequence:** a deployment needs the model service (PyTorch, about 88 MB of weights, enough memory) or analyses fail with a clear error; there is no fallback that fabricates results.
 
+
+### D-051 — The model service can run on ONNX Runtime, answered synchronously, for serverless hosting
+
+**Proposed** · shared · 2026-12-07
+
+- **What:** `ml/serving` gains a second runtime. `serving.onnx_model.OnnxPredictor` runs the same frozen DINOv2-S backbone and linear head from one exported `model.onnx` (about 88 MB) on ONNX Runtime with NumPy pre- and post-processing and no PyTorch. `serving.serverless` is an ASGI `app` for hosts where nothing outlives a response; its `Engine(synchronous=True)` answers `POST /v1/inferences` with the contract's `200` and the finished result, keeps no queue, worker or state, and `GET` returns `404`, which the application already answers by resubmitting. The contract is unchanged.
+- **Why:** the free hosts that fit this project do not run a container with 2 GB of memory, but a serverless function can hold ONNX Runtime and the 88 MB model.
+- **Evidence:** `python -m serving.export_onnx` builds the file and records its SHA-256 and the head it came from in `ml/model/<package>/onnx.json`; the loader refuses a file that does not match. On the three e2e photographs the ONNX masks agree with the PyTorch masks on more than 99.5% of pixels (`ml/tests/test_onnx_model.py`); the logits differ by at most 0.0002 on a 960 x 720 photograph. The upsampling is checked against torch's bilinear interpolation on random logits.
+- **Not committed:** `model.onnx` (over the 10 MB repository limit; `*.onnx` is ignored). It is built by the export command and deployed with the function.
+- **Consequence:** the PyTorch service (`python -m serving`) remains the reference and the default for local use and CI. The ONNX path is the deployment runtime and must pass the agreement test whenever the model package changes.

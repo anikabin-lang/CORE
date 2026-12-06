@@ -192,3 +192,17 @@ def test_no_material_pixels_means_no_composition():
 def test_origin_of():
     assert origin_of("http://localhost:8333/x") == "http://localhost:8333"
     assert origin_of("ftp://localhost/x") == ""
+
+
+def test_synchronous_mode_answers_with_the_finished_result_and_keeps_no_state(tmp_path):
+    engine = Engine(tmp_path, Stub, {ORIGIN}, lambda url: DATA, synchronous=True)
+    client = TestClient(create_app(engine))
+    body = request_body()
+    first = client.post("/v1/inferences", json=body)
+    assert first.status_code == 200 and first.json()["status"] == "succeeded"
+    jsonschema.validate(first.json()["result"], schema("inference_result.schema.json"))
+    assert {r["label"] for r in first.json()["result"]["results"][0]["regions"]} == {"container", "timber"}
+    assert list(tmp_path.iterdir()) == []  # nothing survives the response
+    assert client.get(f"/v1/inferences/{body['request_id']}").status_code == 404  # the application resubmits
+    assert not engine.worker.is_alive()
+    engine.close()

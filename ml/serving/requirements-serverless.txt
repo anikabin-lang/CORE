@@ -1,0 +1,6 @@
+# Runtime of the serverless function (serving.serverless): no PyTorch.
+onnxruntime==1.32.0
+numpy==2.5.3
+pillow==12.3.0
+fastapi>=0.136
+pydantic>=2

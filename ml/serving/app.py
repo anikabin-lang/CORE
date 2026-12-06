@@ -64,7 +64,10 @@ class Engine:
     """Request state, the queue and the single worker."""
 
     def __init__(self, state_dir: Path, predictor_factory: Callable[[], Any], allowed_origins: set[str],
-                 fetch: Callable[[str], bytes] = http_fetch) -> None:
+                 fetch: Callable[[str], bytes] = http_fetch, synchronous: bool = False) -> None:
+        # synchronous: a request is answered with its finished result (the contract's 200), with no queue,
+        # no worker and no state, for hosts where nothing survives a response (serverless functions).
+        self.synchronous = synchronous
         self.state_dir = state_dir
         state_dir.mkdir(parents=True, exist_ok=True)
         self.allowed = {origin_of(o) for o in allowed_origins} - {""}
@@ -90,7 +93,8 @@ class Engine:
             self.predictor, self.load_error = None, type(exc).__name__
         self.load_seconds = round(time.perf_counter() - started, 2)
         self.worker = threading.Thread(target=self._work, daemon=True, name="inference")
-        self.worker.start()
+        if not synchronous:
+            self.worker.start()
 
     # ---------------------------------------------------------------- state
     def _path(self, request_id: uuid.UUID) -> Path:
@@ -126,6 +130,11 @@ class Engine:
             raise HTTPException(422, "request_fingerprint_invalid")
         if any(origin_of(m.url) not in self.allowed for m in r.media):
             raise HTTPException(422, "media_origin_not_allowed")
+        if self.synchronous:
+            if self.predictor is None:
+                raise HTTPException(503, "model_unavailable")
+            result = self.run(r)
+            return 200, self.submission(r.request_id, {"status": result["status"], "result": result})
         with self.lock:
             record = self.read(r.request_id)
             if record is not None:
@@ -187,8 +196,10 @@ class Engine:
                     self.active.discard(r.request_id)
 
     def close(self) -> None:
-        self.jobs.put(None)
-        self.worker.join(timeout=120)
+        if not self.synchronous:
+            self.jobs.put(None)
+        if self.worker.is_alive():
+            self.worker.join(timeout=120)
 
 
 def create_app(engine: Engine) -> FastAPI:

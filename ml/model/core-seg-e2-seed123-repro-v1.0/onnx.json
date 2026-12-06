@@ -1,0 +1,7 @@
+{
+  "file": "model.onnx",
+  "sha256": "c3f56c93f57b57b133dc977641a35444c6ad304d6b9b2460be81b46378fa897e",
+  "opset": 18,
+  "head_sha256": "8ecdf94e7ab1f42f84420778bf10cc8a0e8a047be496bf41a8d205b442ec9af5",
+  "backbone_checkpoint_sha256": "ae1e99fcefd534ed978cdeb8326f08030c96e28b7a81ffcbc98a857c84d14be1"
+}
