@@ -104,19 +104,19 @@ Object keys, the bucket and multipart upload ids are never response fields; they
 
 ### 3.2 Create an inference job
 
-> **Built in Task 08 against the MOCK adapter (D-027); everything in §3.2–3.5 stays a draft until Anika agrees §4.** Differences from the sketches below: task names are `instance | region | composition` (`incoming_load` accepts `region` and `composition`; `pre_demolition` accepts `instance`); `Idempotency-Key` is required on create and retry; `tasks` and `media_asset_ids` are optional (default: every task of the context, every ready image of the inspection); responses add `progress`, `adapter`, `retry_of_model_run_id`, `cancel_requested_at`, `requested_by`; extra endpoints are `GET /model-runs`, `/model-runs/{id}/inputs`, `POST /model-runs/{id}/cancel` (`409 model_run_finished` for a finished run), `POST /model-runs/{id}/reconcile` (repairs a run whose job ended without updating its chunk; reads never write), `POST /model-runs/{id}/retry` (new run for failed or cancelled inputs, `409` while not final or with nothing to retry), `GET /predictions/{id}`, `GET /predictions/{id}/reviews`, `POST` and `GET /media/{id}/reviews` (added detections). Predictions return `bbox`, `area_fraction`, `polygons`, `mask`, `composition`, `taxonomy`, `model`, `contract_version`, `source`, `review_status` and `current_review`. There is no `GET /loads/{id}/composition` yet.
+> **Active MVP (`D-046`, `D-048`):** Inference runs exclusively on **after-demolition (`incoming_load`)** inspections (`region` and `composition` tasks behind `contracts/inference/v1/` `1.0-draft.2`). Attempts to create new Before-demolition surveys (`POST /buildings/{id}/surveys`), Before-demolition guided inspections (`POST /guided-inspections` with `workflow_type="before_demolition"`), survey inspections (`POST /surveys/{id}/inspections`), or model runs on `pre_demolition` inspections are rejected with `422`. `Idempotency-Key` is required on create and retry; `tasks` and `media_asset_ids` are optional (default: every task of `incoming_load`, every ready image of the inspection); responses add `progress`, `adapter`, `retry_of_model_run_id`, `cancel_requested_at`, `requested_by`; extra endpoints are `GET /model-runs`, `/model-runs/{id}/inputs`, `POST /model-runs/{id}/cancel`, `POST /model-runs/{id}/reconcile`, `POST /model-runs/{id}/retry`, `GET /predictions/{id}`, `GET /predictions/{id}/reviews`, `POST` and `GET /media/{id}/reviews`.
 
 ```http
 POST /api/v1/orgs/{org_id}/model-runs
 Idempotency-Key: …
 { "inspection_id": "…",
   "media_asset_ids": ["…", "…"],
-  "tasks": ["detection", "segmentation", "composition"] }
+  "tasks": ["region", "composition"] }
 
 202 → ModelRun { id, inspection_id, context, status: "queued", tasks, source: "mock" | "live", queued_at }
 ```
 
-The inspection decides the context (`pre_demolition` or `incoming_load`), and through it the subject (survey or load). Clients do not choose a model. The backend picks the configured default for the context and tasks. The backend splits the run into chunks; clients never see chunks or jobs.
+Only `incoming_load` (after-demolition) inspections support AI model runs. Clients do not choose a model; the backend picks the configured default for the context and tasks (`incoming_load_materials`), splits the run into chunks, and tracks progress asynchronously.
 
 ### 3.3 Retrieve status
 

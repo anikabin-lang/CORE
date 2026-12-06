@@ -1,27 +1,25 @@
 <p align="center">
-  <img src="docs/assets/readme-banner.svg" alt="CORE: Construction Material Intelligence and Recovery. Understanding buildings as materials, before demolition and beyond." width="100%">
+  <img src="docs/assets/readme-banner.svg" alt="CORE: Construction Material Intelligence and Recovery. Understanding construction and demolition material streams." width="100%">
 </p>
 
 <p align="center">
   <a href=".github/workflows/backend.yml"><img alt="backend CI" src="https://github.com/anikabin-lang/CORE/actions/workflows/backend.yml/badge.svg?branch=main"></a>
   <a href=".github/workflows/frontend.yml"><img alt="frontend CI" src="https://github.com/anikabin-lang/CORE/actions/workflows/frontend.yml/badge.svg?branch=main"></a>
-  <img alt="Phase 1.1: application walking skeleton" src="https://img.shields.io/badge/phase-1.1%20walking%20skeleton-a9d2f1?style=flat-square&labelColor=121212">
-  <img alt="Inference: mock adapter only" src="https://img.shields.io/badge/inference-mock%20only-f1e08f?style=flat-square&labelColor=121212">
+  <img alt="MVP: After-demolition recovery" src="https://img.shields.io/badge/MVP-after--demolition%20only-a7e1ca?style=flat-square&labelColor=121212">
+  <img alt="Inference: E2 baseline v1.0" src="https://img.shields.io/badge/inference-E2%20v1.0%20baseline-a9d2f1?style=flat-square&labelColor=121212">
 </p>
 
 <h3 align="center">Construction Material Intelligence and Recovery</h3>
-<p align="center"><i>Understanding buildings as materials, before demolition and beyond.</i></p>
+<p align="center"><i>After-demolition material identification, segmentation, and recovery traceability.</i></p>
 
 <br>
 
-CORE is a platform for recording what buildings and demolition waste are made of, so that more of it can be recovered.
+CORE is a construction and demolition (C&D) material intelligence and recovery platform focused for the initial MVP on **After-demolition incoming debris loads** (`D-048`). When a load of C&D waste reaches a recovery facility, CORE records **what the load contains** (from photographs and MP4/MOV video walkthroughs), what it weighed, and where it came from. People capture media, the segmentation model (`core-seg-e2-seed123-repro v1.0`) predicts material composition and visible-area overlays, and a human reviewer decides what is true. The model's suggestion and the person's decision are both kept side by side and neither is ever overwritten.
 
-Before a building comes down, CORE records the **reusable components** it holds. When a load of construction and demolition (C&D) waste reaches a recovery facility, CORE records **what the load contains**, what it weighed and where it was said to come from. Both records are built the same way. People photograph what they see, a computer-vision model suggests what is in the photographs, and a person decides what is true. The model's suggestion and the person's decision are both kept, side by side, and neither is ever overwritten.
-
-What sets CORE apart is less the AI than the record around it. Every value says whether it was **predicted**, **reviewed**, **measured** or **declared**. Every inventory item points back to the photographs that support it, and every organisation's data is isolated inside the database itself.
+What sets CORE apart is less the AI than the record around it. Every value says whether it was **predicted**, **reviewed**, **measured** or **declared**. Every record points back to the photographs or extracted video frames that support it, and every organisation's data is isolated inside the database itself.
 
 > [!IMPORTANT]
-> **CORE is in active development (Phase 1.1, the application walking skeleton).** Both workflows run end to end, but every AI prediction today comes from a **mock adapter** that returns fixed fixtures and never looks at a photograph. The app labels this output **MOCK DATA**. The shared inference contract is still a draft, there is no hosted deployment, and the material passport is planned, not built. The [status](#status-and-roadmap) section separates what exists from what is planned.
+> **Active MVP scope (`D-046`, `D-048`):** CORE's active workflow is **After-demolition (`incoming_load`) material recovery** with FFmpeg video frame extraction, real material segmentation (`core-seg-e2-seed123-repro v1.0`), human review, and English/Hindi localisation. **Before-demolition (`pre_demolition`) building surveys and reusable-component detection are deferred to the future roadmap**: creating new Before-demolition records or running Before-demolition AI inference is disabled (`HTTP 422`), while historical database tables and read compatibility remain intact. See [status and roadmap](#status-and-roadmap).
 
 <br>
 
@@ -110,9 +108,11 @@ flowchart LR
 
 <br>
 
-### A · Pre-demolition: what a building holds
+### A · Pre-demolition: what a building holds (Deferred from MVP, Future Capability)
 
-`Implemented, mock AI`
+`Deferred (D-048) · Historical schema preserved`
+
+Pre-demolition building surveys and reusable component detection remain part of CORE's long-term vision on the [roadmap](ROADMAP.md), but active UI entry points, new survey/inspection creation APIs, and `pre_demolition` inference are disabled (`HTTP 422`) for the initial MVP so the product focuses on validated After-demolition debris recovery. Historical database tables, migrations, and read access are preserved intact.
 
 ```mermaid
 flowchart TD
@@ -176,7 +176,7 @@ stateDiagram-v2
 
 ### B · Post-demolition: what a load contains
 
-`Implemented, mock AI`
+`Active MVP · Live ML (E2 baseline) + Mock fallback`
 
 ```mermaid
 flowchart TD
@@ -733,28 +733,24 @@ The detailed, current picture is in [`STATUS.md`](STATUS.md), and the full plan 
 - Local infrastructure and checks
 - Backend skeleton and CI
 - Identity, roles and forced RLS
-- Authentication, sessions, CSRF, permissions, invitations
-- Sites, projects, buildings, surveys, loads, weighbridge, inspections
-- PostgreSQL job queue and worker
-- Media upload, verification, expiry, renditions
-- Model runs, predictions and reviews, **with mock inference**
-- Component inventory and evidence
-- Frontend skeleton
+- Authentication, sessions, CSRF, permissions, invitations, public registration (`D-047`)
+- Sites, projects, incoming loads, weighbridge records, After-demolition inspections
+- PostgreSQL job queue and worker (`FFmpeg` video frame extraction + inference chunks)
+- Media upload (photos & MP4/MOV video), verification, expiry, renditions
+- Real incoming-load segmentation (`core-seg-e2-seed123-repro v1.0`, `1.0-draft.2`) & mock fallback
+- AI Inspection Results Workbench, segmentation overlays, and human review
+- Bilingual English (`EN`) & Hindi (`हिन्दी`) workspace + accessibility & performance optimisation
 
 </td>
 <td valign="top">
 
-- **Task 11:** workflow screens, inspection gallery and prediction review, inventory, members and invitations, dashboard, the `/overview` landing page and the workspace design. The two Playwright journeys exist but are not yet part of CI.
-- **Task 12:** draft contract schemas, examples and contract tests.
-- **Shared decisions:** how to mark the draft contract (D-021), the inference service behaviour (D-020) and the mock defaults (D-027).
-- **AI foundation:** taxonomies, dataset strategy and inference-service design.
+- **Phase 2 hardening:** field calibration and `1.0` inference contract freeze with Anika; CI Playwright E2E gate; containerised deployment definitions (`Dockerfile*`).
 
 </td>
 <td valign="top">
 
-- **Phase 2:** real inference through the frozen `1.0` contract; a review queue; editing labels and boxes in corrections; load composition tables (predicted versus reviewed); correction export for the dataset feedback loop.
-- **Phase 3:** material passport v0; basic reporting; the first staging deployment.
-- **Phase 4+:** links between organisations, demolition events, processing batches, recovered output lots, laboratory tests, dispatch, buyer access, weighbridge integrations.
+- **Phase 3:** material passport v0; basic reporting (tonnage by material, review rates); hosted staging deployment.
+- **Phase 4+ / Deferred:** Before-demolition building surveys & reusable component AI/inventory (`D-048`), cross-organisation links, demolition events, processing batches, recovered output lots, laboratory tests, dispatch, buyer acceptance, weighbridge integrations.
 
 </td>
 </tr>

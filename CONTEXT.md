@@ -14,10 +14,12 @@ Inspection today is mostly visual and manual, and records are scattered across p
 
 ## What CORE does
 
-CORE has **two central workflows**, and both are supported from Phase 1:
+> **Active MVP Scope (`D-048`, 2026-12-06):** CORE's initial product and active MVP focus exclusively on **Post-/After-demolition intelligence** (`incoming_load`): incoming debris inspections with photo and MP4/MOV video uploads, live material segmentation (`core-seg-e2-seed123-repro v1.0`), human verification, and recovery tracking. **Pre-demolition** building surveys and reusable-component AI/inventory are deferred to a future post-MVP roadmap phase (`D-048`); creation of new pre-demolition inspections is rejected by the API (`HTTP 422`), while historical schema and records are preserved.
 
-- **Pre-demolition intelligence:** identify reusable building components before demolition.
-- **Post-demolition intelligence:** identify and classify materials in incoming C&D debris.
+The long-term architecture spans the full C&D lifecycle (`D-015`):
+
+- **After-demolition intelligence (Active MVP):** identify, segment, and review materials in incoming C&D debris loads.
+- **Before-demolition intelligence (Deferred / Future Phase 4+):** identify reusable building components before demolition.
 
 Both run through the same chain: an **inspection** → media → AI prediction → human review (D-015).
 

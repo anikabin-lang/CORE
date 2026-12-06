@@ -52,7 +52,11 @@
 
 ## Open items
 
-- Product and pilot questions in `CONTEXT.md`: pilot customer type; obligations under the C&D Rules 2025 and the DPDP Act; GPS and photo privacy; training consent; data residency; component categories; resumable uploads; Hindi UI.
+- Product and pilot questions in `CONTEXT.md`: pilot customer type; obligations under the C&D Rules 2025 and the DPDP Act; GPS and photo privacy; training consent; data residency; resumable uploads; field validation of `core-seg-e2-seed123-repro v1.0`.
+
+## Current MVP Scope (`D-048`, 2026-12-06)
+
+- **After-demolition exclusive MVP:** Active UI, guided setup, API creation routes, worker inference handlers, and mock fixtures exclusively serve **After-demolition (`incoming_load`)** workflows (`core-seg-e2-seed123-repro v1.0` + FFmpeg video frame extraction + EN/HI UI). Before-demolition (`pre_demolition`) surveys, creation routes (`422`), and `pre_demolition_components` mock inference are disabled and deferred to Phase 4+, while existing historical tables/records and applied Alembic migrations (`0001`–`0012`) remain preserved.
 
 ## Next
 

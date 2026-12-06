@@ -24,10 +24,10 @@ flowchart LR
     CI -.later.-> MP
 ```
 
-Phase 1.1 covers both workflows end to end with mock inference:
+**Active MVP (`D-048`):** Only the **Post-/After-demolition (`incoming_load`)** workflow is active for new inspection creation and AI inference:
 
-- **Pre-demolition:** building → survey → inspection → media → AI prediction → human review → component inventory.
-- **Post-demolition:** incoming load (origin + weighbridge) → inspection → media → AI prediction → human review.
+- **Post-demolition (Active MVP):** incoming load (origin + weighbridge) → inspection → media (photo/video) → AI prediction (`incoming_load_materials`) → human review.
+- **Pre-demolition (Deferred / Historical schema preserved):** building → survey → historical inspections/inventory remain readable in the database, while new survey/inspection creation and `pre_demolition` inference return `422`.
 
 Processing, lots, lab tests, dispatch and passports are later phases (`ROADMAP.md`).
 
@@ -240,7 +240,7 @@ No database transaction is held open during an S3 or inference call. **Task 06 b
 | **Heartbeat** | `UPDATE core.job SET lease_expires_at = now() + :lease WHERE id = :job AND current_execution_id = :token AND status = 'running'`. Zero rows means the lease was lost: stop and discard |
 | **T2 finalise** | Tenant transaction. `SELECT … FROM core.job WHERE id = :job FOR UPDATE`. If `status <> 'running'` or `current_execution_id <> :token`, abort without writing. Otherwise: insert predictions (a conflict on the unique key is a no-op), update inputs, the chunk (`finalized_execution_id`), the job and the execution; lock `model_run` and recalculate its status (§4.4); write audit events. Commit |
 
-## 7. Pre-demolition inventory flow
+## 7. Pre-demolition inventory flow (Deferred from MVP · Historical DB rules preserved)
 
 1. The reviewer opens a survey inspection and reviews predictions (accept, correct, reject, add missed object).
 2. From one or more **reviewed** detections, or plain photos, the reviewer creates a `component_inventory_item` (draft) or adds evidence to an existing one. The same door seen in three photos becomes one item with three evidence rows.

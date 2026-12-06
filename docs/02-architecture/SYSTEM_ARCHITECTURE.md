@@ -4,9 +4,9 @@
 
 ## 1. Goals
 
-- Support both central workflows on one domain model: **pre-demolition** (find reusable components in a building) and **post-demolition** (classify materials in incoming C&D loads). Both go through `inspection` → media → AI → human review (D-015).
-- Record the material chain from survey or load through to passport, with full provenance.
-- Treat AI inspection as a replaceable service behind a stable contract.
+- **Active MVP (`D-048`):** Focus exclusively on **after-demolition / post-demolition** (`incoming_load`) material identification, segmentation, human verification, and recovery tracking via `inspection` → media (photos & MP4/MOV video) → AI (`core-seg-e2-seed123-repro v1.0`) → human review (`D-015`). Before-demolition (`pre_demolition`) creation and inference are disabled (`HTTP 422`) and deferred to Phase 4+, while historical schema/records stay preserved (`D-048`).
+- Record the incoming-load material chain through to passport (`Phase 3`), with full provenance.
+- Treat AI inspection as a replaceable service behind a stable contract (`contracts/inference/v1/`).
 - Keep the MVP small enough for two people to run locally on a laptop.
 
 ## 2. Component overview

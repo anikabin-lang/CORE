@@ -2,6 +2,8 @@
 
 Phases are capability milestones, not dates. Phase 1 has numbered sub-phases (D-022). Tasks inside a sub-phase are numbered `Task 01`, `Task 02`, ….
 
+> **MVP Scope Focus (`D-048`, 2026-12-06):** CORE's active MVP focuses exclusively on **After-demolition (`incoming_load`) material recovery**. Before-demolition (`pre_demolition`) surveys, reusable-component detection, and active creation flows are deferred to **Phase 4+ / Future Capabilities** (`D-048`); historical database tables and records remain intact.
+
 ## Phase 0A — Shared foundation ✅
 Root docs, product context, workstream ownership, decision log, repository layout.
 
@@ -52,5 +54,5 @@ Tasks 10–11 may be split into a Phase 1.2 if 1.1 grows too large.
 - Basic reporting: tonnage by material, review rates, model performance against human review.
 - First staging deployment (hosting region chosen with data residency in mind).
 
-## Phase 4+ — Extensions
-Controlled linking between organisations (`cross_org_link`), demolition events, processing batches, recovered output lots (recyclable materials, reusable components, other recovered outputs), laboratory tests, dispatch, buyer acceptance, external buyer access, weighbridge integrations, final visual identity, richer visualisation.
+## Phase 4+ — Extensions & Deferred Capabilities
+Before-demolition building surveys and reusable component AI/inventory (`D-048`, deferred from initial MVP), controlled linking between organisations (`cross_org_link`), demolition events, processing batches, recovered output lots (recyclable materials, reusable components, other recovered outputs), laboratory tests, dispatch, buyer acceptance, external buyer access, weighbridge integrations, final visual identity, richer visualisation.
