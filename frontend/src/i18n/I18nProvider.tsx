@@ -222,6 +222,8 @@ export function I18nProvider({
       },
       localizeError: (err: unknown) => describeErrorFor(err, language),
     };
+    // `hiRevision` is read indirectly: it makes the context change once the Hindi strings finish loading.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language, hiRevision, setLanguage]);
 
   return <I18nContext value={value}>{children}</I18nContext>;

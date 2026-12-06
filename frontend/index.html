@@ -19,35 +19,7 @@
         background: #eef2f6;
       }
     </style>
-    <script>
-      /* Workspace pages open straight in the chosen theme and palette (D-041); the Shell keeps
-         these in step once it mounts, and clears them on the landing page and login. */
-      (function () {
-        var h = document.documentElement;
-        try {
-          var lang = localStorage.getItem("core.language");
-          h.lang = lang === "hi" ? "hi" : "en";
-        } catch (e) {
-          h.lang = "en";
-        }
-        var p = location.pathname;
-        if (p !== "/" && p.indexOf("/orgs/") !== 0) return;
-        var get = function (k, ok, d) {
-          try {
-            var v = localStorage.getItem(k);
-            return ok.indexOf(v) >= 0 ? v : d;
-          } catch (e) {
-            return d;
-          }
-        };
-        h.setAttribute("data-ws", "");
-        h.setAttribute("data-theme", get("core.workspace.theme", ["light", "dark"], "light"));
-        h.setAttribute(
-          "data-palette",
-          get("core.workspace.palette", ["pastel", "mono", "ocean", "sage"], "pastel"),
-        );
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <noscript>

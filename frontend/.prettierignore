@@ -5,3 +5,4 @@ src/api/schema.d.ts
 openapi.json
 test-results
 playwright-report
+coverage

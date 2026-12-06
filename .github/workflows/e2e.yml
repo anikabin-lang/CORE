@@ -1,0 +1,169 @@
+name: e2e
+
+# Real browser, real API, worker, PostgreSQL and object storage. Only the AI is the
+# backend's labelled mock adapter. Runs the main user journey and the accessibility
+# audit (axe-core, WCAG 2.2 AA + best practice) on every page.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: browser journeys and accessibility audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      POSTGRES_DB: core_e2e_test
+      S3_BUCKET: core-ci-e2e
+      S3_CORS_ALLOWED_ORIGINS: http://127.0.0.1:4180
+      PUBLIC_REGISTRATION_ENABLED: "true"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          working-directory: backend
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      # Throwaway credentials per run; nothing is committed.
+      - name: Start PostgreSQL 18.7
+        run: |
+          set -eu
+          admin_pw="$(openssl rand -hex 24)"
+          app_pw="$(openssl rand -hex 24)"
+          migrator_pw="$(openssl rand -hex 24)"
+          echo "::add-mask::${admin_pw}"
+          echo "::add-mask::${app_pw}"
+          echo "::add-mask::${migrator_pw}"
+          docker run -d --name core-e2e-postgres -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=core -e POSTGRES_DB=core -e POSTGRES_PASSWORD="${admin_pw}" \
+            postgres:18.7 >/dev/null
+          for _ in $(seq 1 60); do
+            if docker exec core-e2e-postgres pg_isready -h 127.0.0.1 -U core -d core -q; then break; fi
+            sleep 1
+          done
+          docker exec core-e2e-postgres pg_isready -h 127.0.0.1 -U core -d core
+          {
+            echo "POSTGRES_USER=core"
+            echo "POSTGRES_PASSWORD=${admin_pw}"
+            echo "CORE_APP_PASSWORD=${app_pw}"
+            echo "CORE_MIGRATOR_PASSWORD=${migrator_pw}"
+          } >> "$GITHUB_ENV"
+
+      - name: Start SeaweedFS 4.56 S3
+        run: |
+          set -eu
+          s3_key="$(openssl rand -hex 12)"
+          s3_secret="$(openssl rand -hex 24)"
+          echo "::add-mask::${s3_key}"
+          echo "::add-mask::${s3_secret}"
+          docker run -d --name core-e2e-s3 -p 127.0.0.1:8333:8333 \
+            -e S3_ACCESS_KEY_ID="${s3_key}" -e S3_SECRET_ACCESS_KEY="${s3_secret}" \
+            --entrypoint /bin/sh chrislusf/seaweedfs:4.56 -c '
+              set -eu
+              mkdir -p /etc/seaweedfs
+              printf "{\"identities\":[{\"name\":\"core-e2e\",\"credentials\":[{\"accessKey\":\"%s\",\"secretKey\":\"%s\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}]}" \
+                "$S3_ACCESS_KEY_ID" "$S3_SECRET_ACCESS_KEY" > /etc/seaweedfs/s3.json
+              exec /entrypoint.sh server -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -ip.bind=0.0.0.0' >/dev/null
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8333/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS -o /dev/null http://127.0.0.1:8333/healthz
+          {
+            echo "S3_ENDPOINT_URL=http://127.0.0.1:8333"
+            echo "S3_PUBLIC_ENDPOINT_URL=http://127.0.0.1:8333"
+            echo "S3_REGION=us-east-1"
+            echo "S3_ADDRESSING_STYLE=path"
+            echo "S3_ACCESS_KEY_ID=${s3_key}"
+            echo "S3_SECRET_ACCESS_KEY=${s3_secret}"
+          } >> "$GITHUB_ENV"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Prepare the database and the bucket
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run python -m app.admin.bootstrap
+          uv run alembic -c ../database/alembic.ini upgrade head
+          uv run ../infrastructure/s3/init_bucket.py
+
+      - name: Start the API and the worker
+        working-directory: backend
+        run: |
+          API_PORT=8010 nohup uv run python -m app > "$RUNNER_TEMP/api.log" 2>&1 &
+          nohup uv run python -m app.worker > "$RUNNER_TEMP/worker.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8010/api/v1/docs; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/api.log"
+          exit 1
+
+      - name: Build and serve the frontend (proxying /api to the API)
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          VITE_BACKEND_URL=http://127.0.0.1:8010 nohup pnpm exec vite preview --host 127.0.0.1 --port 4180 > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:4180/; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/preview.log"
+          exit 1
+
+      - name: Register a throwaway administrator
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4180
+        run: |
+          node e2e/register-admin.ts > "$RUNNER_TEMP/e2e.env"
+          echo "::add-mask::$(sed -n 's/^E2E_PASSWORD=//p' "$RUNNER_TEMP/e2e.env")"
+          cat "$RUNNER_TEMP/e2e.env" >> "$GITHUB_ENV"
+
+      - name: Journeys and accessibility audit
+        working-directory: frontend
+        env:
+          CORE_E2E_DISPOSABLE: "yes"
+          E2E_BASE_URL: http://127.0.0.1:4180
+        run: pnpm exec playwright test journeys.spec.ts accessibility.spec.ts
+
+      - name: Keep the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-traces
+          path: |
+            frontend/test-results
+            ${{ runner.temp }}/api.log
+            ${{ runner.temp }}/worker.log
+          retention-days: 7
