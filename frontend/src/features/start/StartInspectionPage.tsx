@@ -86,6 +86,56 @@ const SERVER_FIELDS = [
 
 const renameField = (field: string) => field.replace(/^weighbridge\./, "");
 
+/** The request body for a guided inspection, from what the form holds. */
+function buildBody(v: Values) {
+  const isNew = v.project_mode === "new";
+  return {
+    workflow_type: "after_demolition" as const,
+    project_id: isNew ? null : v.project_id,
+    project_name: isNew ? blank(v.project_name) : null,
+    location: isNew ? blank(v.location) : null,
+    load_reference: blank(v.load_reference),
+    vehicle_registration: blank(v.vehicle_registration),
+    level: blank(v.level),
+    zone_or_room: blank(v.zone_or_room),
+    weighbridge: v.withWeighbridge ? toWeighbridgeBody(v) : null,
+  };
+}
+
+function ReadOnlyNotice() {
+  const { t } = useI18n();
+  return (
+    <div className={styles.page}>
+      <Breadcrumbs
+        items={[{ label: t("nav.home"), to: `..` }, { label: t("inspections.startButton") }]}
+      />
+      <EmptyState title={t("start.readOnlyTitle")}>{t("start.readOnlyBody")}</EmptyState>
+    </div>
+  );
+}
+
+/** Switches between creating a new project and reusing an existing one. */
+function ProjectModeBar({
+  mode,
+  onSwitch,
+}: {
+  mode: Values["project_mode"];
+  onSwitch: () => void;
+}) {
+  const { t } = useI18n();
+  const isNew = mode === "new";
+  return (
+    <div className={styles.modeBar}>
+      <span className={styles.legend}>
+        {isNew ? t("start.step2New") : t("start.step2Existing")}
+      </span>
+      <button type="button" className={styles.linkBtn} onClick={onSwitch}>
+        {isNew ? t("start.switchToExisting") : t("start.createNewProjectLink")}
+      </button>
+    </div>
+  );
+}
+
 export function StartInspectionPage() {
   const { orgId, membership } = useOrg();
   const { t } = useI18n();
@@ -131,30 +181,11 @@ export function StartInspectionPage() {
   const wbMode = useWatch({ control, name: "mode" });
   const err = formState.errors;
 
-  if (!canInspect) {
-    return (
-      <div className={styles.page}>
-        <Breadcrumbs
-          items={[{ label: t("nav.home"), to: `..` }, { label: t("inspections.startButton") }]}
-        />
-        <EmptyState title={t("start.readOnlyTitle")}>{t("start.readOnlyBody")}</EmptyState>
-      </div>
-    );
-  }
+  if (!canInspect) return <ReadOnlyNotice />;
 
   const onSubmit = handleSubmit(async (v) => {
     setFormError(null);
-    const body = {
-      workflow_type: "after_demolition" as const,
-      project_id: v.project_mode === "existing" ? v.project_id : null,
-      project_name: v.project_mode === "new" ? blank(v.project_name) : null,
-      location: v.project_mode === "new" ? blank(v.location) : null,
-      load_reference: blank(v.load_reference),
-      vehicle_registration: blank(v.vehicle_registration),
-      level: blank(v.level),
-      zone_or_room: blank(v.zone_or_room),
-      weighbridge: v.withWeighbridge ? toWeighbridgeBody(v) : null,
-    };
+    const body = buildBody(v);
     try {
       const res = await create.mutateAsync({ body, idempotencyKey: idemKey });
       toast.push("info", t("start.readyToast"));
@@ -197,23 +228,13 @@ export function StartInspectionPage() {
         </div>
 
         {canCreateProject && reusableProjects.length > 0 ? (
-          <div className={styles.modeBar}>
-            <span className={styles.legend}>
-              {projectMode === "new" ? t("start.step2New") : t("start.step2Existing")}
-            </span>
-            <button
-              type="button"
-              className={styles.linkBtn}
-              onClick={() => {
-                resetIdempotency();
-                setValue("project_mode", projectMode === "new" ? "existing" : "new");
-              }}
-            >
-              {projectMode === "new"
-                ? t("start.switchToExisting")
-                : t("start.createNewProjectLink")}
-            </button>
-          </div>
+          <ProjectModeBar
+            mode={projectMode}
+            onSwitch={() => {
+              resetIdempotency();
+              setValue("project_mode", projectMode === "new" ? "existing" : "new");
+            }}
+          />
         ) : null}
 
         {projectMode === "new" ? (

@@ -86,6 +86,17 @@ export function clickOnImage(img: HTMLElement, clientX: number, clientY: number)
   return u < 0 || u > 1 || v < 0 || v > 1 ? null : ([u, v] as const);
 }
 
+/** What kinds of overlay the predictions need: class masks, outlines, or region labels. */
+export function describePredictions(predictions: Prediction[]) {
+  return {
+    hasMasks: predictions.some((p) => p.mask !== null),
+    hasShapes: predictions.some(
+      (p) => p.bbox !== null || p.polygons !== null || p.current_review?.corrected_payload != null,
+    ),
+    hasRegions: predictions.some((p) => p.type === "region"),
+  };
+}
+
 /** Which kind of manual detection the form should offer first, given what the run produced. */
 export function defaultAddType(run: ModelRun | null): "region" | "instance" {
   return run?.tasks.includes("instance") && !run.tasks.includes("region") ? "instance" : "region";

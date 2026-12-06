@@ -22,6 +22,7 @@ import {
 } from "./ViewerParts";
 import {
   clickOnImage,
+  describePredictions,
   materialSharesOf,
   nextHit,
   orderPredictions,
@@ -36,24 +37,7 @@ function queryState(q: { isPending: boolean; isError: boolean }): QueryState {
   return q.isError ? "error" : "ready";
 }
 
-/**
- * Primary AI Inspection Results Workbench: large segmented photograph with
- * Original / AI Highlights mode, opacity slider, clickable masks, interactive
- * material legend, multi-photo filmstrip, material summary, and human review.
- */
-export function PhotoViewer({
-  orgId,
-  photos,
-  index,
-  activeVideo = null,
-  run,
-  allRuns = [],
-  failedInputIds,
-  canReview,
-  onSelectPhoto,
-  onSelectRun,
-  onClose,
-}: {
+export interface PhotoViewerProps {
   orgId: string;
   photos: Media[];
   index: number;
@@ -65,21 +49,45 @@ export function PhotoViewer({
   onSelectPhoto: (mediaId: string) => void;
   onSelectRun?: (runId: string) => void;
   onClose: () => void;
-}) {
+}
+
+/**
+ * Primary AI Inspection Results Workbench: large segmented photograph with
+ * Original / AI Highlights mode, opacity slider, clickable masks, interactive
+ * material legend, multi-photo filmstrip, material summary, and human review.
+ */
+export function PhotoViewer(props: PhotoViewerProps) {
+  const m = props.photos[props.index];
+  return m ? <LoadedViewer {...props} m={m} /> : null;
+}
+
+function LoadedViewer({
+  m,
+  orgId,
+  photos,
+  index,
+  activeVideo = null,
+  run,
+  allRuns = [],
+  failedInputIds,
+  canReview,
+  onSelectPhoto,
+  onSelectRun,
+  onClose,
+}: PhotoViewerProps & { m: Media }) {
   const { t } = useI18n();
-  const m = photos[index];
   const headingRef = useRef<HTMLHeadingElement>(null);
   const stageImgRef = useRef<HTMLImageElement>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("highlights");
   const [maskOpacity, setMaskOpacity] = useState(0.45);
   const [zoom, setZoom] = useState<Zoom>(1);
   const [draft, setDraft] = useState<Box | null>(null);
-  const [selectedId, setSelectedId] = useScopedState<string | null>(m?.id, null);
-  const [clickNotice, setClickNotice] = useScopedState<string | null>(m?.id, null);
-  const [drawing, setDrawing] = useScopedState<boolean>(m?.id, false);
+  const [selectedId, setSelectedId] = useScopedState<string | null>(m.id, null);
+  const [clickNotice, setClickNotice] = useScopedState<string | null>(m.id, null);
+  const [drawing, setDrawing] = useScopedState<boolean>(m.id, false);
 
-  const predictionsQuery = usePhotoPredictions(orgId, run, m?.id ?? "");
-  const reviewsQuery = useMediaReviews(orgId, m?.id ?? "");
+  const predictionsQuery = usePhotoPredictions(orgId, run, m.id);
+  const reviewsQuery = useMediaReviews(orgId, m.id);
   const predictions = useMemo(() => predictionsQuery.data ?? [], [predictionsQuery.data]);
   const reviews = useMemo(() => reviewsQuery.data ?? [], [reviewsQuery.data]);
   const added = useMemo(() => reviews.filter((r) => r.decision === "added"), [reviews]);
@@ -87,10 +95,10 @@ export function PhotoViewer({
 
   useEffect(() => {
     headingRef.current?.focus();
-  }, [m?.id]);
+  }, [m.id]);
 
   const handleClose = () => {
-    const returnId = activeVideo?.id ?? m?.id;
+    const returnId = activeVideo?.id ?? m.id;
     onClose();
     if (returnId) {
       window.requestAnimationFrame(() => {
@@ -105,17 +113,11 @@ export function PhotoViewer({
     handleClose,
   );
 
-  if (!m) return null;
-
   const video = Boolean(activeVideo);
   const showOverlay = viewMode === "highlights";
   const ordered = orderPredictions(predictions, decodedMasks);
   const marked: Marked[] = ordered.map((item, i) => ({ mark: String(i + 1), item }));
-  const hasMasks = predictions.some((p) => p.mask !== null);
-  const hasShapes = predictions.some(
-    (p) => p.bbox !== null || p.polygons !== null || p.current_review?.corrected_payload != null,
-  );
-  const hasRegions = predictions.some((p) => p.type === "region");
+  const { hasMasks, hasShapes, hasRegions } = describePredictions(predictions);
   const selected = predictions.find((p) => p.id === selectedId) ?? null;
   const frameTs = video ? formatTimestampMs(m.frame_timestamp_ms) : null;
   const title = pickTitle(
@@ -128,8 +130,9 @@ export function PhotoViewer({
   );
 
   const handleStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (drawing || !showOverlay || !stageImgRef.current || predictions.length === 0) return;
-    const point = clickOnImage(stageImgRef.current, e.clientX, e.clientY);
+    const img = stageImgRef.current;
+    if (drawing || !showOverlay || !img || predictions.length === 0) return;
+    const point = clickOnImage(img, e.clientX, e.clientY);
     if (!point) return;
     const hits = hitTestPredictions(point[0], point[1], predictions, decodedMasks);
     if (hits.length === 0) {

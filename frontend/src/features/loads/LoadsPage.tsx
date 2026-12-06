@@ -136,6 +136,32 @@ const FIELDS = [
 ];
 const rename = (f: string) => f.replace(/^(origin|weighbridge)\./, "");
 
+/** The request body for a new load, from what the form holds. */
+function buildLoadBody(v: Values) {
+  return {
+    site_id: v.site_id,
+    reference: v.reference,
+    received_at: v.received_at ? new Date(v.received_at).toISOString() : null,
+    notes: blank(v.notes),
+    origin: {
+      kind: v.kind,
+      project_id: v.kind === "own_project" ? v.project_id : null,
+      org_name: blank(v.org_name),
+      site_address: blank(v.site_address),
+      contact: blank(v.contact),
+      external_ref: blank(v.external_ref),
+      generator_registration_no: blank(v.generator_registration_no),
+      transport_document_no: blank(v.transport_document_no),
+      vehicle_registration: blank(v.vehicle_registration),
+      haulier: blank(v.haulier),
+      declared_material: blank(v.declared_material),
+      declared_source_activity: v.declared_source_activity,
+      declared_by: blank(v.declared_by),
+    },
+    weighbridge: v.withWeighbridge ? toWeighbridgeBody(v) : null,
+  };
+}
+
 function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () => void }) {
   const { orgId } = useOrg();
   const { t, localizeSiteKind, localizeOrigin, localizeActivity } = useI18n();
@@ -173,33 +199,12 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
   const withWb = useWatch({ control, name: "withWeighbridge" });
   const wbMode = useWatch({ control, name: "mode" });
   const projects = useProjectOptions(orgId, kind === "own_project");
-  const err = formState.errors;
+  const fieldError = (name: keyof Values) => formState.errors[name]?.message;
 
   const submit = handleSubmit(async (v) => {
     setFormError(null);
     try {
-      const created = await create.mutateAsync({
-        site_id: v.site_id,
-        reference: v.reference,
-        received_at: v.received_at ? new Date(v.received_at).toISOString() : null,
-        notes: blank(v.notes),
-        origin: {
-          kind: v.kind,
-          project_id: v.kind === "own_project" ? v.project_id : null,
-          org_name: blank(v.org_name),
-          site_address: blank(v.site_address),
-          contact: blank(v.contact),
-          external_ref: blank(v.external_ref),
-          generator_registration_no: blank(v.generator_registration_no),
-          transport_document_no: blank(v.transport_document_no),
-          vehicle_registration: blank(v.vehicle_registration),
-          haulier: blank(v.haulier),
-          declared_material: blank(v.declared_material),
-          declared_source_activity: v.declared_source_activity,
-          declared_by: blank(v.declared_by),
-        },
-        weighbridge: v.withWeighbridge ? toWeighbridgeBody(v) : null,
-      });
+      const created = await create.mutateAsync(buildLoadBody(v));
       toast.push("info", t("loads.createdToast", { reference: v.reference }));
       void navigate(`/orgs/${orgId}/loads/${created.id}`);
     } catch (e) {
@@ -218,7 +223,7 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
       <FormGrid>
         <SelectField
           label={t("loads.receivingSiteLabel")}
-          error={err.site_id?.message}
+          error={fieldError("site_id")}
           {...register("site_id")}
         >
           <option value="">{t("common.chooseSiteOption")}</option>
@@ -230,19 +235,19 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
         </SelectField>
         <TextField
           label={t("loads.loadRefFieldLabel")}
-          error={err.reference?.message}
+          error={fieldError("reference")}
           {...register("reference")}
         />
         <TextField
           label={t("loads.receivedAtDefaultLabel")}
           type="datetime-local"
-          error={err.received_at?.message}
+          error={fieldError("received_at")}
           {...register("received_at")}
         />
       </FormGrid>
       <TextAreaField
         label={t("loads.notesLabel")}
-        error={err.notes?.message}
+        error={fieldError("notes")}
         {...register("notes")}
       />
 
@@ -252,7 +257,7 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
         <FormGrid>
           <SelectField
             label={t("loads.originKindLabel")}
-            error={err.kind?.message}
+            error={fieldError("kind")}
             {...register("kind")}
           >
             {ORIGIN_KINDS.map((k) => (
@@ -264,7 +269,7 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
           {kind === "own_project" ? (
             <SelectField
               label={t("loads.projectLabel")}
-              error={err.project_id?.message}
+              error={fieldError("project_id")}
               {...register("project_id")}
             >
               <option value="">{t("common.chooseProjectOption")}</option>
@@ -277,12 +282,12 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
           ) : null}
           <TextField
             label={t("loads.declaredMaterialLabel")}
-            error={err.declared_material?.message}
+            error={fieldError("declared_material")}
             {...register("declared_material")}
           />
           <SelectField
             label={t("loads.sourceActivityLabel")}
-            error={err.declared_source_activity?.message}
+            error={fieldError("declared_source_activity")}
             {...register("declared_source_activity")}
           >
             {ACTIVITIES.map((a) => (
@@ -293,48 +298,48 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
           </SelectField>
           <TextField
             label={t("loads.declaredByLabel")}
-            error={err.declared_by?.message}
+            error={fieldError("declared_by")}
             {...register("declared_by")}
           />
           <TextField
             label={t("loads.orgShort")}
-            error={err.org_name?.message}
+            error={fieldError("org_name")}
             {...register("org_name")}
           />
           <TextField
             label={t("loads.contactLabel")}
-            error={err.contact?.message}
+            error={fieldError("contact")}
             {...register("contact")}
           />
           <TextField
             label={t("loads.haulierLabel")}
-            error={err.haulier?.message}
+            error={fieldError("haulier")}
             {...register("haulier")}
           />
           <TextField
             label={t("loads.vehicleRegLabel")}
-            error={err.vehicle_registration?.message}
+            error={fieldError("vehicle_registration")}
             {...register("vehicle_registration")}
           />
           <TextField
             label={t("loads.transportDocLabel")}
-            error={err.transport_document_no?.message}
+            error={fieldError("transport_document_no")}
             {...register("transport_document_no")}
           />
           <TextField
             label={t("loads.generatorRegLabel")}
-            error={err.generator_registration_no?.message}
+            error={fieldError("generator_registration_no")}
             {...register("generator_registration_no")}
           />
           <TextField
             label={t("loads.externalRefLabel")}
-            error={err.external_ref?.message}
+            error={fieldError("external_ref")}
             {...register("external_ref")}
           />
         </FormGrid>
         <TextAreaField
           label={t("loads.siteAddressShort")}
-          error={err.site_address?.message}
+          error={fieldError("site_address")}
           {...register("site_address")}
         />
       </fieldset>
@@ -345,7 +350,9 @@ function NewLoadForm({ defaultSite, onDone }: { defaultSite: string; onDone: () 
           <input type="checkbox" {...register("withWeighbridge")} />{" "}
           {t("loads.recordTicketNowCheck")}
         </label>
-        {withWb ? <WeighbridgeFields register={register} errors={err} mode={wbMode} /> : null}
+        {withWb ? (
+          <WeighbridgeFields register={register} errors={formState.errors} mode={wbMode} />
+        ) : null}
       </fieldset>
       <FormError message={formError} />
     </FormCard>
