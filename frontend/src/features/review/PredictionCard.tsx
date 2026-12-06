@@ -366,6 +366,76 @@ function CommentDecisionForm({
 
 type ActiveForm = null | "correct" | "uncertain" | "reject";
 
+type ReviewMutation = ReturnType<typeof useReviewPrediction>;
+
+function toggled(form: Exclude<ActiveForm, null>) {
+  return (cur: ActiveForm): ActiveForm => (cur === form ? null : form);
+}
+
+function ReviewButtons({
+  review,
+  canCorrect,
+  correctLabel,
+  onAccept,
+  onForm,
+}: {
+  review: ReviewMutation;
+  canCorrect: boolean;
+  correctLabel: string;
+  onAccept: () => void;
+  onForm: (next: (cur: ActiveForm) => ActiveForm) => void;
+}) {
+  const { t } = useI18n();
+  const busyFor = (decision: string) => review.isPending && review.variables?.decision === decision;
+  return (
+    <div className={styles.buttons}>
+      <Button variant="primary" busy={busyFor("accepted")} onClick={onAccept}>
+        {t("review.confirmButton")}
+      </Button>
+      {canCorrect ? (
+        <Button variant="secondary" onClick={() => onForm(toggled("correct"))}>
+          {correctLabel}
+        </Button>
+      ) : null}
+      <Button
+        variant="secondary"
+        busy={busyFor("uncertain")}
+        onClick={() => onForm(toggled("uncertain"))}
+      >
+        {t("review.markUncertainButton")}
+      </Button>
+      <Button variant="danger" busy={busyFor("rejected")} onClick={() => onForm(toggled("reject"))}>
+        {t("review.rejectButton")}
+      </Button>
+    </div>
+  );
+}
+
+function CorrectionForm({
+  prediction,
+  segmentation,
+  review,
+  onSave,
+  onCancel,
+}: {
+  prediction: Prediction;
+  segmentation: boolean;
+  review: ReviewMutation;
+  onSave: (body: PredictionReviewBody) => void;
+  onCancel: () => void;
+}) {
+  const Form = segmentation ? SegmentationCorrectionForm : TechnicalCorrectionForm;
+  return (
+    <Form
+      prediction={prediction}
+      busy={review.isPending}
+      error={review.error}
+      onSave={onSave}
+      onCancel={onCancel}
+    />
+  );
+}
+
 function ReviewControls({ prediction }: { prediction: Prediction }) {
   const { orgId } = useOrg();
   const { t } = useI18n();
@@ -375,70 +445,38 @@ function ReviewControls({ prediction }: { prediction: Prediction }) {
     prediction.taxonomy.id,
     prediction.taxonomy.version,
   );
-  const canCorrect = prediction.type !== "composition";
 
   const send = (body: PredictionReviewBody) =>
-    review.mutate(body, {
-      onSuccess: () => setActiveForm(null),
-    });
+    review.mutate(body, { onSuccess: () => setActiveForm(null) });
+  const close = () => setActiveForm(null);
+  const withComment = (decision: "uncertain" | "rejected") => (comment: string | undefined) =>
+    send({ decision, ...(comment ? { comment } : {}) });
 
   return (
     <div className={styles.controls}>
-      <div className={styles.buttons}>
-        <Button
-          variant="primary"
-          busy={review.isPending && review.variables?.decision === "accepted"}
-          onClick={() => {
-            setActiveForm(null);
-            send({ decision: "accepted" });
-          }}
-        >
-          {t("review.confirmButton")}
-        </Button>
-        {canCorrect ? (
-          <Button
-            variant="secondary"
-            onClick={() => setActiveForm((f) => (f === "correct" ? null : "correct"))}
-          >
-            {isSegmentation ? t("review.correctMaterialButton") : t("review.correctButton")}
-          </Button>
-        ) : null}
-        <Button
-          variant="secondary"
-          busy={review.isPending && review.variables?.decision === "uncertain"}
-          onClick={() => setActiveForm((f) => (f === "uncertain" ? null : "uncertain"))}
-        >
-          {t("review.markUncertainButton")}
-        </Button>
-        <Button
-          variant="danger"
-          busy={review.isPending && review.variables?.decision === "rejected"}
-          onClick={() => setActiveForm((f) => (f === "reject" ? null : "reject"))}
-        >
-          {t("review.rejectButton")}
-        </Button>
-      </div>
+      <ReviewButtons
+        review={review}
+        canCorrect={prediction.type !== "composition"}
+        correctLabel={
+          isSegmentation ? t("review.correctMaterialButton") : t("review.correctButton")
+        }
+        onAccept={() => {
+          close();
+          send({ decision: "accepted" });
+        }}
+        onForm={setActiveForm}
+      />
 
       {activeForm === null ? <ActionError error={review.error} /> : null}
 
       {activeForm === "correct" ? (
-        isSegmentation ? (
-          <SegmentationCorrectionForm
-            prediction={prediction}
-            busy={review.isPending}
-            error={review.error}
-            onSave={send}
-            onCancel={() => setActiveForm(null)}
-          />
-        ) : (
-          <TechnicalCorrectionForm
-            prediction={prediction}
-            busy={review.isPending}
-            error={review.error}
-            onSave={send}
-            onCancel={() => setActiveForm(null)}
-          />
-        )
+        <CorrectionForm
+          prediction={prediction}
+          segmentation={isSegmentation}
+          review={review}
+          onSave={send}
+          onCancel={close}
+        />
       ) : null}
 
       {activeForm === "uncertain" ? (
@@ -448,8 +486,8 @@ function ReviewControls({ prediction }: { prediction: Prediction }) {
           placeholder={t("review.uncertainPlaceholder")}
           busy={review.isPending}
           error={review.error}
-          onSubmit={(comment) => send({ decision: "uncertain", ...(comment ? { comment } : {}) })}
-          onCancel={() => setActiveForm(null)}
+          onSubmit={withComment("uncertain")}
+          onCancel={close}
         />
       ) : null}
 
@@ -461,11 +499,120 @@ function ReviewControls({ prediction }: { prediction: Prediction }) {
           variant="danger"
           busy={review.isPending}
           error={review.error}
-          onSubmit={(comment) => send({ decision: "rejected", ...(comment ? { comment } : {}) })}
-          onCancel={() => setActiveForm(null)}
+          onSubmit={withComment("rejected")}
+          onCancel={close}
         />
       ) : null}
     </div>
+  );
+}
+
+/** How much of the photograph a prediction covers, from the decoded mask or the stored one. */
+function pixelStats(p: Prediction, decoded: DecodedMask | undefined) {
+  const stored = p.mask && p.mask.width > 0 && p.mask.height > 0 ? p.mask : null;
+  const total = decoded?.totalImagePixels ?? (stored ? stored.width * stored.height : null);
+  const visible = decoded?.visiblePixelCount ?? p.mask?.pixel_count ?? null;
+  const fraction =
+    visible !== null && total !== null && total > 0 ? visible / total : (p.area_fraction ?? null);
+  return { total, visible, fraction };
+}
+
+function MetaRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** The measurements of a region: visible area, share of material, pixels, extent, original label. */
+function RegionMeta({
+  p,
+  decodedMask,
+  isContainer,
+  materialShare,
+}: {
+  p: Prediction;
+  decodedMask: DecodedMask | undefined;
+  isContainer: boolean;
+  materialShare: number | null | undefined;
+}) {
+  const { t, formatNumber } = useI18n();
+  const { total, visible, fraction } = pixelStats(p, decodedMask);
+  const extentText = describeMaskExtent(decodedMask?.extent ?? asExtent(p.mask?.extent), t);
+  const current = currentLabel(p);
+  const wasCorrected =
+    p.current_review?.decision === "corrected" && Boolean(p.label) && p.label !== current;
+  const showShare = !isContainer && materialShare !== undefined && materialShare !== null;
+  return (
+    <dl className={styles.meta}>
+      {fraction !== null ? (
+        <MetaRow label={t("review.visibleAreaRow")}>
+          {t("review.visibleAreaValue", { pct: percent(fraction) })}
+        </MetaRow>
+      ) : null}
+      {fraction !== null && showShare ? (
+        <MetaRow label={t("review.materialShareRow")}>
+          {t("review.materialShareValue", { pct: percent(materialShare) })}
+        </MetaRow>
+      ) : null}
+      {visible !== null && total !== null ? (
+        <MetaRow label={t("review.pixelAreaRow")}>
+          {t("review.pxCount", { visible: formatNumber(visible), total: formatNumber(total) })}
+        </MetaRow>
+      ) : null}
+      {extentText ? <MetaRow label={t("review.classExtentRow")}>{extentText}</MetaRow> : null}
+      {wasCorrected ? (
+        <MetaRow label={t("review.aiOriginalLabel")}>{labelName(p.label, t)}</MetaRow>
+      ) : null}
+    </dl>
+  );
+}
+
+function labelName(code: string | null | undefined, t: ReturnType<typeof useI18n>["t"]): string {
+  return classOf(code, t)?.name ?? humanLabel(code);
+}
+
+/** The material mix: the corrected breakdown when there is one, and the model's original under it. */
+function CompositionDetail({ p }: { p: Prediction }) {
+  const { t } = useI18n();
+  const { model, corrected } = fractionsOf(p);
+  const basis = typeof p.composition?.["basis"] === "string" ? p.composition["basis"] : "";
+  return (
+    <>
+      <Fractions items={corrected ?? model} basis={basis} />
+      {corrected ? (
+        <>
+          <p className={styles.subhead}>{t("review.originalBreakdownSubhead")}</p>
+          <Fractions items={model} basis={basis} />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function CardTitle({
+  p,
+  heading,
+  selected,
+  onSelect,
+}: {
+  p: Prediction;
+  heading: string;
+  selected: boolean;
+  onSelect?: () => void;
+}) {
+  if (!onSelect || p.type !== "region") return <>{heading}</>;
+  return (
+    <button
+      type="button"
+      className={styles.cardTitleButton}
+      aria-pressed={selected}
+      onClick={onSelect}
+    >
+      {heading}
+    </button>
   );
 }
 
@@ -491,28 +638,13 @@ export function PredictionCard({
   selected?: boolean;
   onSelect?: () => void;
 }) {
-  const { t, formatNumber } = useI18n();
+  const { t } = useI18n();
   const cardRef = useRef<HTMLElement>(null);
   const state = stateOf(p);
   const current = currentLabel(p);
   const cls = classOf(current, t);
-  const friendlyName = (code: string | null | undefined) =>
-    classOf(code, t)?.name ?? humanLabel(code);
   const isContainer = cls ? !cls.material : current === "container";
-  const heading = p.type === "composition" ? t("review.materialMixHeading") : friendlyName(current);
-  const { model, corrected } = fractionsOf(p);
-
-  const totalPixels =
-    decodedMask?.totalImagePixels ??
-    (p.mask && p.mask.width > 0 && p.mask.height > 0 ? p.mask.width * p.mask.height : null);
-  const visiblePixels = decodedMask?.visiblePixelCount ?? p.mask?.pixel_count ?? null;
-  const exactPhotoFraction: number | null =
-    visiblePixels !== null && totalPixels !== null && totalPixels > 0
-      ? visiblePixels / totalPixels
-      : (p.area_fraction ?? null);
-  const extent = decodedMask?.extent ?? asExtent(p.mask?.extent);
-  const extentText = describeMaskExtent(extent, t);
-  const modelOriginalLabel = p.label;
+  const heading = p.type === "composition" ? t("review.materialMixHeading") : labelName(current, t);
 
   useEffect(() => {
     if (selected) {
@@ -540,18 +672,7 @@ export function PredictionCard({
           </span>
         )}
         <h4>
-          {onSelect && p.type === "region" ? (
-            <button
-              type="button"
-              className={styles.cardTitleButton}
-              aria-pressed={selected}
-              onClick={onSelect}
-            >
-              {heading}
-            </button>
-          ) : (
-            heading
-          )}
+          <CardTitle p={p} heading={heading} selected={selected} onSelect={onSelect} />
         </h4>
         <StatusBadge status={state} />
         {isContainer ? <Badge tone="muted">{t("review.notMaterialBadge")}</Badge> : null}
@@ -562,70 +683,17 @@ export function PredictionCard({
       <p className={styles.stateText}>{stateText(state, t)}.</p>
 
       {p.type === "region" ? (
-        <dl className={styles.meta}>
-          {exactPhotoFraction !== null ? (
-            <>
-              <div>
-                <dt>{t("review.visibleAreaRow")}</dt>
-                <dd>{t("review.visibleAreaValue", { pct: percent(exactPhotoFraction) })}</dd>
-              </div>
-              {!isContainer && materialShare !== undefined && materialShare !== null ? (
-                <div>
-                  <dt>{t("review.materialShareRow")}</dt>
-                  <dd>{t("review.materialShareValue", { pct: percent(materialShare) })}</dd>
-                </div>
-              ) : null}
-            </>
-          ) : null}
-          {visiblePixels !== null && totalPixels !== null ? (
-            <div>
-              <dt>{t("review.pixelAreaRow")}</dt>
-              <dd>
-                {t("review.pxCount", {
-                  visible: formatNumber(visiblePixels),
-                  total: formatNumber(totalPixels),
-                })}
-              </dd>
-            </div>
-          ) : null}
-          {extentText ? (
-            <div>
-              <dt>{t("review.classExtentRow")}</dt>
-              <dd>{extentText}</dd>
-            </div>
-          ) : null}
-          {p.current_review?.decision === "corrected" &&
-          modelOriginalLabel &&
-          modelOriginalLabel !== current ? (
-            <div>
-              <dt>{t("review.aiOriginalLabel")}</dt>
-              <dd>{friendlyName(modelOriginalLabel)}</dd>
-            </div>
-          ) : null}
-        </dl>
-      ) : p.type === "instance" ? (
-        <p className={styles.small}>
-          {t("review.objectLabel", { name: friendlyName(modelOriginalLabel) })}
-        </p>
+        <RegionMeta
+          p={p}
+          decodedMask={decodedMask}
+          isContainer={isContainer}
+          materialShare={materialShare}
+        />
       ) : null}
-
-      {p.type === "composition" ? (
-        <>
-          <Fractions
-            items={corrected ?? model}
-            basis={typeof p.composition?.["basis"] === "string" ? p.composition["basis"] : ""}
-          />
-          {corrected ? (
-            <>
-              <p className={styles.subhead}>{t("review.originalBreakdownSubhead")}</p>
-              <Fractions
-                items={model}
-                basis={typeof p.composition?.["basis"] === "string" ? p.composition["basis"] : ""}
-              />
-            </>
-          ) : null}
-        </>
+      {p.type === "instance" ? (
+        <p className={styles.small}>{t("review.objectLabel", { name: labelName(p.label, t) })}</p>
       ) : null}
+      {p.type === "composition" ? <CompositionDetail p={p} /> : null}
 
       {canReview ? <ReviewControls prediction={p} /> : null}
       <History predictionId={p.id} />
