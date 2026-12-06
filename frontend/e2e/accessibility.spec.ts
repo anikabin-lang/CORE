@@ -7,15 +7,27 @@ import { DISPOSABLE, NOT_DISPOSABLE, openWorkspace, SIGNED_OUT } from "./support
  * Accessibility in a real browser: axe-core (WCAG 2.0 to 2.2 level A and AA, plus its
  * best-practice rules) on every public page and every workspace section, in English and
  * Hindi, and the keyboard paths a person without a mouse depends on. Colour contrast is
- * checked too; the one place axe cannot (text over the WebGL scene) is covered by the
- * design tokens' own contrast tests, not skipped here.
+ * checked too.
  */
 test.skip(!DISPOSABLE, NOT_DISPOSABLE);
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const SECTIONS = ["", "start", "sites", "projects", "loads", "inspections", "inventory", "members"];
 
+/** Let entrance animations finish, so axe never measures a half-faded element. */
+async function settleAnimations(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime ?? 0))
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+}
+
 async function expectNoViolations(page: Page, where: string) {
+  await settleAnimations(page);
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   const summary = violations.map(
     (v) => `${v.id} (${v.impact}): ${v.nodes.length} node(s), e.g. ${v.nodes[0]?.target.join(" ")}`,
