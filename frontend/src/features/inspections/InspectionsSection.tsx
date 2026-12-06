@@ -132,11 +132,13 @@ export function InspectionsSection({
   parent,
   accepts,
   stateLabel,
+  deferredNote,
 }: {
   parent: { surveyId: string } | { loadId: string };
   /** Whether the parent's current state accepts new inspections. */
   accepts: boolean;
   stateLabel: string;
+  deferredNote?: string;
 }) {
   const { orgId, membership } = useOrg();
   const { t } = useI18n();
@@ -145,13 +147,21 @@ export function InspectionsSection({
   const canWrite = can(membership.role, "inspection.write");
   return (
     <Section title={t("inspections.title")}>
-      {canWrite && accepts && !creating ? (
-        <Button onClick={() => setCreating(true)}>{t("inspections.newButton")}</Button>
-      ) : null}
-      {canWrite && !accepts ? (
-        <p>{t("inspections.closedParentNote", { status: stateLabel })}</p>
-      ) : null}
-      {creating ? <NewInspectionForm parent={parent} onDone={() => setCreating(false)} /> : null}
+      {deferredNote ? (
+        <p>{deferredNote}</p>
+      ) : (
+        <>
+          {canWrite && accepts && !creating ? (
+            <Button onClick={() => setCreating(true)}>{t("inspections.newButton")}</Button>
+          ) : null}
+          {canWrite && !accepts ? (
+            <p>{t("inspections.closedParentNote", { status: stateLabel })}</p>
+          ) : null}
+          {creating ? (
+            <NewInspectionForm parent={parent} onDone={() => setCreating(false)} />
+          ) : null}
+        </>
+      )}
       <InspectionsTable query={inspections} />
     </Section>
   );

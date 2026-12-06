@@ -5,8 +5,8 @@ export const en = {
     englishName: "English",
     hindi: "हिन्दी",
     hindiName: "हिन्दी (Hindi)",
-    switchToEnglish: "Switch language to English",
-    switchToHindi: "Switch language to Hindi",
+    switchToEnglish: "EN — Switch language to English",
+    switchToHindi: "हिन्दी — Switch language to Hindi",
   },
 
   common: {
@@ -136,7 +136,7 @@ export const en = {
     home: "Home",
     homeHint: "Start an inspection or continue work",
     projects: "Projects",
-    projectsHint: "Projects, buildings, surveys",
+    projectsHint: "Projects and sites",
     inspections: "Inspections",
     inspectionsHint: "Photos, videos, AI analysis and review",
     loads: "Incoming loads",
@@ -278,9 +278,9 @@ export const en = {
     awaitingReview: "Proposed · awaiting review",
     footerWorkspace: "Workspace",
     footerPlatform: "Platform",
-    footerSurveys: "Surveys and inspections",
+    footerSurveys: "Inspections and loads",
     footerReview: "Material review",
-    footerInventory: "Recovered inventory",
+    footerInventory: "Recovery tracking",
     pipeline: {
       captured: "Photographs captured",
       segmented: "Regions segmented",
@@ -299,9 +299,9 @@ export const en = {
         lede: "Sites, projects and buildings are recorded first, so every later photograph, survey and load belongs to a real place and a real structure.",
       },
       building: {
-        title: "Pre-demolition",
-        headline: "A building, surveyed before it comes down.",
-        lede: "Pre-demolition surveys record slabs, steel, glazing and timber while they are still in place: what is there, where, and in what condition.",
+        title: "Planned evolution",
+        headline: "Built from the debris yard back to pre-demolition.",
+        lede: "Today's active platform focuses on incoming demolition debris loads; building surveys before tear-down sit on the future roadmap.",
       },
       demolition: {
         title: "Deconstruction",
@@ -330,8 +330,8 @@ export const en = {
       },
       workspace: {
         title: "Workspace",
-        headline: "From the building to the record.",
-        lede: "Surveys, inspections, incoming loads, reviews and inventory, in one organisation-scoped workspace.",
+        headline: "From incoming load to verified record.",
+        lede: "Projects, inspections, incoming loads, AI results and human reviews in one organisation-scoped workspace.",
       },
     },
     kinds: {
@@ -362,7 +362,7 @@ export const en = {
     startNewInspection: "Start a new inspection",
     starterHeading: "What would you like to inspect today?",
     starterSub:
-      "Choose a workflow to start an inspection with photos or videos, or continue your active work below.",
+      "Start an after-demolition debris inspection with photos or videos, or continue your active work below.",
     beforeCardAria: "Before demolition workflow",
     beforeCardTitle: "Identify reusable building components",
     beforeCardBody:
@@ -379,10 +379,10 @@ export const en = {
     gettingStartedAria: "Getting started",
     gettingStartedTitle: "Getting started in three steps",
     gettingStartedEmpty: "No projects or inspections recorded yet",
-    step1Title: "1. Pick a workflow above",
-    step1Body: "Set up a project for a building, or log an incoming debris load.",
+    step1Title: "1. Start a debris inspection above",
+    step1Body: "Create a project and log an incoming demolition debris load.",
     step2Title: "2. Add site photos or videos",
-    step2Body: "Open an inspection and upload clear photos or videos of the structure or rubble.",
+    step2Body: "Open the inspection and upload clear photos or videos of the demolition debris.",
     step3Title: "3. Run AI & confirm results",
     step3Body: "Review detected materials on the image and save your verified record.",
 
@@ -515,7 +515,7 @@ export const en = {
     eyebrow: "Guided setup",
     title: "Start a new inspection",
     description:
-      "Enter your project name, location, and inspection type to proceed straight to photo and video upload.",
+      "Enter your project name and location to start an after-demolition debris inspection and upload photos or videos.",
     formLabel: "Start a new inspection",
     step1Legend: "1. Inspection type",
     beforeTitle: "Building components",
@@ -654,6 +654,8 @@ export const en = {
     gfaLabel: "Gross floor area (m²)",
     notesLabel: "Notes",
     surveysTitle: "Pre-demolition surveys",
+    surveysDeferredNote:
+      "Starting new pre-demolition surveys is deferred for the initial MVP. Historical surveys and inventory remain accessible below.",
     newSurveyButton: "New survey",
     newSurveyTitle: "New survey",
     createSurveyButton: "Create survey",
@@ -797,7 +799,7 @@ export const en = {
     newButton: "New inspection",
     createButton: "Create inspection",
     listGuidance:
-      "Start a guided inspection above, or open any survey or incoming load to add an inspection under a specific record.",
+      "Start a guided after-demolition inspection above, or open any incoming load to add an inspection under a specific record.",
     statusFilterLabel: "Status",
     allStatuses: "All statuses",
     workflowLabel: "Workflow",
@@ -812,7 +814,8 @@ export const en = {
     voidedLabel: "Voided",
     voidReasonLabel: "Void reason",
     lifecycleTitle: "Status",
-    lifecycleNote: "A completed or void inspection is final and accepts no new media.",
+    lifecycleNote:
+      "Mark this inspection completed once all media and AI reviews are done, or void it if created by mistake. Closing is final.",
     completeButton: "Complete inspection",
     voidButton: "Void inspection",
     voidConfirmButton: "Confirm void",
@@ -820,6 +823,8 @@ export const en = {
     reasonOptionalLabel: "Reason (optional)",
     closedMediaReason: "A {status} inspection accepts no new media.",
     closedParentNote: "A {status} record accepts no new inspections.",
+    beforeDeferredNote:
+      "Starting new before-demolition inspections is deferred for the initial MVP. Historical inspections and inventory remain accessible below.",
     emptyTitle: "No inspections",
     emptyYet: "No inspections yet",
     emptyText: "Inspections will appear here once started.",
@@ -1243,6 +1248,8 @@ export const en = {
     uploadPrompt:
       "Upload construction-site photographs or MP4/MOV videos above. Extracted video frames and photos are analysed by CORE's AI model.",
     closedInspectionNoRuns: "A {status} inspection accepts no new analysis runs.",
+    beforeAiDeferredNote:
+      "AI analysis is currently active only for after-demolition debris loads. Historical before-demolition records, media, and saved reviews remain accessible below.",
     analysingHeading: "Analysing photographs and video frames…",
     autoOpenNote:
       "The workbench will open automatically inside this page when processing completes.",

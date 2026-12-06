@@ -192,7 +192,7 @@
 }
 .workflowGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 .workflowCard {
@@ -333,6 +333,7 @@
   display: grid;
   gap: 0.75rem;
   min-width: 0;
+  min-height: 9.5rem;
   padding: 1.125rem 1.25rem 1rem;
   border-radius: 22px;
   color: var(--cb-text);
@@ -423,7 +424,10 @@
   height: 44px;
 }
 .tileMore {
-  padding-top: 0.625rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding-top: 0.5rem;
   border-top: 1px dashed var(--cb-line-2);
   color: var(--cb-muted);
   font-size: 0.78rem;
@@ -446,6 +450,7 @@
 .pane {
   position: relative;
   min-width: 0;
+  min-height: 15rem;
   padding: 1.25rem;
   border-radius: 22px;
   background: var(--cb-glass);
@@ -521,8 +526,9 @@
   align-items: center;
   gap: 0.375rem;
   align-self: flex-start;
+  min-height: var(--tap);
   margin-top: auto;
-  padding-top: 0.875rem;
+  padding: 0.5rem 0;
   color: var(--cb-text);
   font-size: 0.78rem;
   font-weight: 600;
@@ -562,6 +568,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 11.5rem;
   border-radius: 22px;
   background: var(--cb-glass);
   box-shadow:

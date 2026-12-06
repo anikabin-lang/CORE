@@ -2,9 +2,9 @@
 
 Everything runs in a real browser against a real API, worker and object storage. Only the AI is the backend's labelled mock (`source = mock`, shown as **MOCK DATA**).
 
-`journeys.spec.ts` holds the two workflow journeys:
+`journeys.spec.ts` holds the active workflow journeys:
 
-- **Pre-demolition:** site, project, building, survey and inspection (seeded through the API), then in the browser: upload photographs, run the (mock) model, accept a detection, record an inventory item from it, confirm it.
+- **Before-demolition rejection check:** confirms `POST /guided-inspections` rejects `workflow_type: "before_demolition"` with HTTP 422.
 - **Post-demolition:** a load with declared origin and a weighbridge record (API), then in the browser: inspection, upload, model run, accept a prediction, accept the load.
 
 `app.spec.ts` covers the rest:

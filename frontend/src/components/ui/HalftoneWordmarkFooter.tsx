@@ -451,7 +451,7 @@ export function HalftoneWordmarkFooter({
         </div>
         {columns.map((col) => (
           <nav className={styles.col} key={col.title} aria-label={col.title}>
-            <h3>{col.title}</h3>
+            <h2>{col.title}</h2>
             <ul>
               {col.links.map((l) => (
                 <li key={l.label}>

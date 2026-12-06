@@ -208,7 +208,7 @@ test.describe("workspace", () => {
       await nav.getByRole("link", { name }).click();
       await expectPageReady(page);
     }
-    for (const name of ["Incoming loads", "Sites", "Inventory"]) {
+    for (const name of ["Incoming loads", "Sites"]) {
       const more = nav.getByRole("button", { name: /More/ });
       if (await more.isVisible()) {
         await more.click();

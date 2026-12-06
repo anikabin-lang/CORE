@@ -39,42 +39,66 @@ export function PillTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
     const box = track.current;
     const p = pill.current;
     if (!box || !p) return;
+    let rafId = 0;
+
     const place = (animated: boolean) => {
+      // Phase 1: Pure layout reads before any DOM style writes to avoid forced reflow.
       let el = currentId
         ? box.querySelector<HTMLElement>(`[data-tab="${CSS.escape(currentId)}"]`)
         : null;
       if (el && !el.offsetWidth) el = moreRef.current; // folded into More
-      if (!el || !el.offsetWidth) {
+      const targetWidth = el ? el.offsetWidth : 0;
+      if (!el || !targetWidth) {
         p.style.opacity = "0";
         last.current = null;
         return;
       }
-      const L = el.offsetLeft;
-      const R = box.scrollWidth - (el.offsetLeft + el.offsetWidth);
-      const right = last.current !== null && L > last.current;
-      const moving = animated && last.current !== null;
-      p.style.setProperty("--dl", moving ? (right ? "0.55s" : "0.36s") : "0s");
-      p.style.setProperty("--dr", moving ? (right ? "0.36s" : "0.55s") : "0s");
-      p.style.setProperty("--el", right ? "var(--in-out)" : "var(--calm)");
-      p.style.setProperty("--er", right ? "var(--calm)" : "var(--in-out)");
-      p.style.setProperty("--l", `${L}px`);
-      p.style.setProperty("--r", `${R}px`);
-      p.style.setProperty("--t", `${el.offsetTop}px`);
-      p.style.setProperty("--b", `${box.offsetHeight - (el.offsetTop + el.offsetHeight)}px`);
-      p.style.opacity = "1";
-      last.current = L;
-      // keep the current tab in view where the row scrolls (phones)
+
+      const left = el.offsetLeft;
+      const top = el.offsetTop;
+      const elHeight = el.offsetHeight;
+      const boxWidth = box.scrollWidth;
+      const boxHeight = box.offsetHeight;
       const scroller = box.parentElement;
-      if (scroller && scroller.scrollWidth > scroller.clientWidth) {
-        const want = L - (scroller.clientWidth - el.offsetWidth) / 2;
-        scroller.scrollTo({ left: Math.max(0, want), behavior: animated ? "smooth" : "auto" });
+      const scrollerScrollWidth = scroller ? scroller.scrollWidth : 0;
+      const scrollerClientWidth = scroller ? scroller.clientWidth : 0;
+
+      // Phase 2: Computed values + pure DOM writes without interleaved layout reads.
+      const rightEdge = boxWidth - (left + targetWidth);
+      const movingRight = last.current !== null && left > last.current;
+      const moving = animated && last.current !== null;
+      const scrollTarget =
+        scroller && scrollerScrollWidth > scrollerClientWidth
+          ? Math.max(0, left - (scrollerClientWidth - targetWidth) / 2)
+          : null;
+
+      p.style.setProperty("--dl", moving ? (movingRight ? "0.55s" : "0.36s") : "0s");
+      p.style.setProperty("--dr", moving ? (movingRight ? "0.36s" : "0.55s") : "0s");
+      p.style.setProperty("--el", movingRight ? "var(--in-out)" : "var(--calm)");
+      p.style.setProperty("--er", movingRight ? "var(--calm)" : "var(--in-out)");
+      p.style.setProperty("--l", `${left}px`);
+      p.style.setProperty("--r", `${rightEdge}px`);
+      p.style.setProperty("--t", `${top}px`);
+      p.style.setProperty("--b", `${boxHeight - (top + elHeight)}px`);
+      p.style.opacity = "1";
+      last.current = left;
+
+      if (scroller && scrollTarget !== null) {
+        scroller.scrollTo({ left: scrollTarget, behavior: animated ? "smooth" : "auto" });
       }
     };
+
     place(true);
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => place(false));
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => place(false));
+    });
     ro.observe(box);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
   }, [currentId, tabs.length]);
 
   useEffect(() => {

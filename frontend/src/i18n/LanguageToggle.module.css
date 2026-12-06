@@ -10,8 +10,8 @@
 }
 
 .option {
-  min-height: 2rem;
-  padding: 0.2rem 0.65rem;
+  min-height: 2.375rem;
+  padding: 0.25rem 0.7rem;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -25,6 +25,10 @@
   transition:
     background-color 0.15s,
     color 0.15s;
+}
+.option:focus-visible {
+  outline: 2px solid var(--cb-primary-ink, var(--colour-focus));
+  outline-offset: 2px;
 }
 
 .option:hover {

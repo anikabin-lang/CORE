@@ -25,10 +25,8 @@ describe("routing and the shell", () => {
   });
 
   it("opens a named section of the first organisation from /?to=, and nothing else", async () => {
-    const first = renderApp(new FakeBackend(), "/?to=inventory");
-    await waitFor(() =>
-      expect(first.router.state.location.pathname).toBe(`/orgs/${ORG_A}/inventory`),
-    );
+    const first = renderApp(new FakeBackend(), "/?to=loads");
+    await waitFor(() => expect(first.router.state.location.pathname).toBe(`/orgs/${ORG_A}/loads`));
     first.unmount();
     const other = renderApp(new FakeBackend(), "/?to=//evil.example");
     await waitFor(() => expect(other.router.state.location.pathname).toBe(`/orgs/${ORG_A}`));
@@ -53,12 +51,10 @@ describe("routing and the shell", () => {
       "Inspections",
       "Incoming loads",
       "Sites",
-      "Inventory",
       "Members",
     ]);
-    await userEvent.click(within(nav).getByRole("link", { name: "Inventory" }));
-    expect(await screen.findByRole("heading", { name: "Inventory" })).toBeInTheDocument();
-    expect(await screen.findByText(/one survey at a time/)).toBeInTheDocument(); // no invented totals
+    await userEvent.click(within(nav).getByRole("link", { name: "Incoming loads" }));
+    expect(await screen.findByRole("heading", { name: "Incoming loads" })).toBeInTheDocument();
   });
 
   it("shows a route error page for an unknown address", async () => {
@@ -78,9 +74,9 @@ describe("routing and the shell", () => {
     const story = screen.getByRole("link", { name: "The CORE story" });
     expect(nav).not.toContainElement(story);
     expect(story).toHaveAttribute("href", "/overview");
-    await userEvent.click(within(nav).getByRole("link", { name: "Inventory" }));
-    expect(await screen.findByRole("heading", { name: "Inventory" })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Inventory" })).toHaveAttribute(
+    await userEvent.click(within(nav).getByRole("link", { name: "Sites" }));
+    expect(await screen.findByRole("heading", { name: "Sites" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Sites" })).toHaveAttribute(
       "aria-current",
       "page",
     );

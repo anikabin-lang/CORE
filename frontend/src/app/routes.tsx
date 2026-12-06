@@ -2,21 +2,7 @@ import { lazy, Suspense } from "react";
 import { Link, Navigate, useSearchParams, type RouteObject } from "react-router";
 
 import { ErrorState, LoadingState } from "../components/States";
-import { LoginPage } from "../features/auth/LoginPage";
-import { LogoutPage } from "../features/auth/LogoutPage";
-import { RegisterPage } from "../features/auth/RegisterPage";
 import { useAuthOptions, useMe } from "../features/auth/queries";
-import { DashboardPage } from "../features/dashboard/DashboardPage";
-import { InspectionsPage } from "../features/inspections/InspectionsPage";
-import { LoadDetailPage } from "../features/loads/LoadDetailPage";
-import { LoadsPage } from "../features/loads/LoadsPage";
-import { BuildingDetailPage } from "../features/projects/BuildingDetailPage";
-import { ProjectDetailPage } from "../features/projects/ProjectDetailPage";
-import { ProjectsPage } from "../features/projects/ProjectsPage";
-import { SiteDetailPage } from "../features/sites/SiteDetailPage";
-import { SitesPage } from "../features/sites/SitesPage";
-import { StartInspectionPage } from "../features/start/StartInspectionPage";
-import { SurveyDetailPage } from "../features/surveys/SurveyDetailPage";
 import { useI18n } from "../i18n/I18nProvider";
 
 import { NAV_GROUPS } from "./navigation";
@@ -107,9 +93,27 @@ export const routes: RouteObject[] = [
     element: <OverviewRoute />,
     errorElement: <RouteError />,
   },
-  { path: "/register", element: <RegisterPage />, errorElement: <RouteError /> },
-  { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
-  { path: "/logout", element: <LogoutPage />, errorElement: <RouteError /> },
+  {
+    path: "/register",
+    lazy: async () => ({
+      Component: (await import("../features/auth/RegisterPage")).RegisterPage,
+    }),
+    errorElement: <RouteError />,
+  },
+  {
+    path: "/login",
+    lazy: async () => ({
+      Component: (await import("../features/auth/LoginPage")).LoginPage,
+    }),
+    errorElement: <RouteError />,
+  },
+  {
+    path: "/logout",
+    lazy: async () => ({
+      Component: (await import("../features/auth/LogoutPage")).LogoutPage,
+    }),
+    errorElement: <RouteError />,
+  },
   // Public: the link in the invitation email (token in the URL fragment).
   {
     path: "/invitations/accept",
@@ -128,17 +132,74 @@ export const routes: RouteObject[] = [
         element: <OrgLayout />,
         errorElement: <RouteError />,
         children: [
-          { index: true, element: <DashboardPage /> },
-          { path: "start", element: <StartInspectionPage /> },
-          { path: "sites", element: <SitesPage /> },
-          { path: "sites/:siteId", element: <SiteDetailPage /> },
-          { path: "projects", element: <ProjectsPage /> },
-          { path: "projects/:projectId", element: <ProjectDetailPage /> },
-          { path: "buildings/:buildingId", element: <BuildingDetailPage /> },
-          { path: "surveys/:surveyId", element: <SurveyDetailPage /> },
-          { path: "loads", element: <LoadsPage /> },
-          { path: "loads/:loadId", element: <LoadDetailPage /> },
-          { path: "inspections", element: <InspectionsPage /> },
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import("../features/dashboard/DashboardPage")).DashboardPage,
+            }),
+          },
+          {
+            path: "start",
+            lazy: async () => ({
+              Component: (await import("../features/start/StartInspectionPage"))
+                .StartInspectionPage,
+            }),
+          },
+          {
+            path: "sites",
+            lazy: async () => ({
+              Component: (await import("../features/sites/SitesPage")).SitesPage,
+            }),
+          },
+          {
+            path: "sites/:siteId",
+            lazy: async () => ({
+              Component: (await import("../features/sites/SiteDetailPage")).SiteDetailPage,
+            }),
+          },
+          {
+            path: "projects",
+            lazy: async () => ({
+              Component: (await import("../features/projects/ProjectsPage")).ProjectsPage,
+            }),
+          },
+          {
+            path: "projects/:projectId",
+            lazy: async () => ({
+              Component: (await import("../features/projects/ProjectDetailPage")).ProjectDetailPage,
+            }),
+          },
+          {
+            path: "buildings/:buildingId",
+            lazy: async () => ({
+              Component: (await import("../features/projects/BuildingDetailPage"))
+                .BuildingDetailPage,
+            }),
+          },
+          {
+            path: "surveys/:surveyId",
+            lazy: async () => ({
+              Component: (await import("../features/surveys/SurveyDetailPage")).SurveyDetailPage,
+            }),
+          },
+          {
+            path: "loads",
+            lazy: async () => ({
+              Component: (await import("../features/loads/LoadsPage")).LoadsPage,
+            }),
+          },
+          {
+            path: "loads/:loadId",
+            lazy: async () => ({
+              Component: (await import("../features/loads/LoadDetailPage")).LoadDetailPage,
+            }),
+          },
+          {
+            path: "inspections",
+            lazy: async () => ({
+              Component: (await import("../features/inspections/InspectionsPage")).InspectionsPage,
+            }),
+          },
           {
             path: "inspections/:inspectionId",
             lazy: async () => ({

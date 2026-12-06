@@ -148,7 +148,7 @@ export function MediaSection({
         </ul>
       ) : null}
       {uploads.items.length > 0 ? (
-        <ul className={styles.items} aria-label={t("media.sessionUploadsLabel")}>
+        <ul className={styles.items} aria-label={t("media.sessionUploadsLabel")} aria-live="polite">
           {uploads.items.map((item) => (
             <li key={item.id} className={styles.item}>
               <div className={styles.itemHead}>

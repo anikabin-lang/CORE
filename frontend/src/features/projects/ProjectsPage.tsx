@@ -8,7 +8,6 @@ import { z } from "zod";
 import type { Project } from "../../api/types";
 import { StatusBadge } from "../../components/Badge";
 import { Button } from "../../components/Button";
-import buttonStyles from "../../components/Button.module.css";
 import { SelectField, TextAreaField } from "../../components/Fields";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toasts";
@@ -214,15 +213,7 @@ export function ProjectsPage() {
         description={t("projects.listDescription")}
         actions={
           canWrite && !creating ? (
-            <>
-              <Link
-                to="../start?type=before_demolition"
-                className={`${buttonStyles.button} ${buttonStyles.secondary}`}
-              >
-                {t("projects.guidedStartBtn")}
-              </Link>
-              <Button onClick={() => setCreating(true)}>{t("projects.newButton")}</Button>
-            </>
+            <Button onClick={() => setCreating(true)}>{t("projects.newButton")}</Button>
           ) : null
         }
       />

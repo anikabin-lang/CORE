@@ -78,20 +78,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     ],
   },
   {
-    label: "Material intelligence",
-    labelKey: "nav.groups.intelligence",
-    items: [
-      {
-        to: "inventory",
-        label: "Inventory",
-        labelKey: "nav.inventory",
-        hint: "Components by survey",
-        hintKey: "nav.inventoryHint",
-        also: ["inventory-items"],
-      },
-    ],
-  },
-  {
     label: "Organisation",
     labelKey: "nav.groups.organisation",
     items: [

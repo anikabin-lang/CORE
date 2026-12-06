@@ -75,16 +75,16 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
+      <main id="main" className={styles.main} tabIndex={-1}>
+        <div className={styles.content}>{children}</div>
+      </main>
+
       <Dock
         theme={theme}
         palette={palette}
         onTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
         onPalette={setPalette}
       />
-
-      <main id="main" className={styles.main} tabIndex={-1}>
-        <div className={styles.content}>{children}</div>
-      </main>
     </div>
   );
 }

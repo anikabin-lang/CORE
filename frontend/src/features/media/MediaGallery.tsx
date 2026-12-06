@@ -78,7 +78,7 @@ export function MediaGallery({
             <>
               <span className={styles.thumb}>
                 {m.thumbnail_url && shown === "ready" ? (
-                  <img src={m.thumbnail_url} alt="" loading="lazy" />
+                  <img src={m.thumbnail_url} alt="" loading="lazy" decoding="async" />
                 ) : (
                   <span className={styles.noThumb}>
                     {isVideo && shown === "processing"

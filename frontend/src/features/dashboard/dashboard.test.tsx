@@ -63,7 +63,7 @@ const panel = (name: string) => screen.findByRole("region", { name });
 afterEach(() => server.events.removeAllListeners());
 
 describe("dashboard", () => {
-  it("names the organisation, the user's role, and the primary inspection workflows", async () => {
+  it("names the organisation, the user's role, and focuses on the after-demolition workflow", async () => {
     boot("reviewer");
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha" })).toBeInTheDocument();
     expect(screen.getByText("Reviewer")).toBeInTheDocument();
@@ -71,8 +71,8 @@ describe("dashboard", () => {
       screen.getByRole("heading", { name: "What would you like to inspect today?" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Start Before-demolition inspection/ }),
-    ).toHaveAttribute("href", `${A}/start?type=before_demolition`);
+      screen.queryByRole("link", { name: /Start Before-demolition inspection/ }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Start After-demolition inspection/ })).toHaveAttribute(
       "href",
       `${A}/start?type=after_demolition`,
@@ -146,8 +146,10 @@ describe("dashboard", () => {
     expect(within(open).getAllByRole("listitem")).toHaveLength(5);
     expect(urls.some((u) => u.includes("/inspections?") && u.includes("status=open"))).toBe(true);
     expect(urls.some((u) => u.includes("/loads?") && u.includes("status=reviewed"))).toBe(true);
-    expect(urls.some((u) => u.includes("origin_kind="))).toBe(true);
-    expect(urls.some((u) => u.includes("status=accepted"))).toBe(true);
+    await waitFor(() => {
+      expect(urls.some((u) => u.includes("origin_kind="))).toBe(true);
+      expect(urls.some((u) => u.includes("status=accepted"))).toBe(true);
+    });
     expect(
       screen.queryByRole("button", { name: /facility overview & charts/i }),
     ).not.toBeInTheDocument();
@@ -274,22 +276,24 @@ describe("quick actions", () => {
       .map((a) => a.getAttribute("href"));
   };
 
-  it("offers only what the role may do", async () => {
+  it("offers only what the role may do and hides Continue an inspection when no inspections exist", async () => {
     boot("operator");
-    await waitFor(async () =>
-      expect(await actions()).toEqual([`${A}/inspections?status=open`, `${A}/loads`]),
-    );
+    await waitFor(async () => expect(await actions()).toEqual([`${A}/loads`]));
   });
 
-  it("offers everything to an organisation admin", async () => {
-    boot("org_admin");
-    expect(await actions()).toEqual([
-      `${A}/inspections?status=open`,
-      `${A}/projects`,
-      `${A}/loads`,
-      `${A}/sites`,
-      `${A}/members`,
-    ]);
+  it("offers everything including Continue an inspection once an inspection exists", async () => {
+    boot("org_admin", (o) => {
+      inspection(o, "open", "Bay 1");
+    });
+    await waitFor(async () =>
+      expect(await actions()).toEqual([
+        `${A}/inspections?status=open`,
+        `${A}/projects`,
+        `${A}/loads`,
+        `${A}/sites`,
+        `${A}/members`,
+      ]),
+    );
   });
 
   it("explains that a viewer is read-only", async () => {

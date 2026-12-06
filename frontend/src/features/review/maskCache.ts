@@ -11,18 +11,35 @@ export interface DecodedMask {
   visiblePixelCount: number;
   totalImagePixels: number;
   extent: ExtentBox | null;
+  /** Reused blob URL so CSS mask-image avoids re-fetching/re-downloading the same mask PNG. */
+  objectUrl?: string | null;
 }
 
 const MAX_CACHE_ENTRIES = 48;
 const resolvedCache = new Map<string, DecodedMask | null>();
 const inflightCache = new Map<string, Promise<DecodedMask | null>>();
 
+function revokeMaskUrl(entry: DecodedMask | null | undefined) {
+  if (entry?.objectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+    try {
+      URL.revokeObjectURL(entry.objectUrl);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 function remember(key: string, value: DecodedMask | null) {
-  if (resolvedCache.has(key)) resolvedCache.delete(key);
+  if (resolvedCache.has(key)) {
+    const prev = resolvedCache.get(key);
+    if (prev !== value) revokeMaskUrl(prev);
+    resolvedCache.delete(key);
+  }
   resolvedCache.set(key, value);
   while (resolvedCache.size > MAX_CACHE_ENTRIES) {
     const oldest = resolvedCache.keys().next().value;
     if (oldest === undefined) break;
+    revokeMaskUrl(resolvedCache.get(oldest));
     resolvedCache.delete(oldest);
   }
 }
@@ -109,34 +126,41 @@ async function decodePngFromUrl(url: string): Promise<DecodedMask | null> {
   if (!ctx) return null;
 
   let bitmap: ImageBitmap | null = null;
+  let objectUrl: string | null = null;
   try {
+    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+      objectUrl = URL.createObjectURL(blob);
+    }
     if (typeof createImageBitmap === "function") {
       bitmap = await createImageBitmap(blob);
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
       ctx.drawImage(bitmap, 0, 0);
-    } else if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-      const objectUrl = URL.createObjectURL(blob);
-      try {
-        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-          const el = new Image();
-          el.onload = () => resolve(el);
-          el.onerror = () => reject(new Error("Mask image load failed"));
-          el.src = objectUrl;
-        });
-        canvas.width = img.naturalWidth || img.width;
-        canvas.height = img.naturalHeight || img.height;
-        ctx.drawImage(img, 0, 0);
-      } finally {
-        URL.revokeObjectURL(objectUrl);
-      }
+    } else if (objectUrl) {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("Mask image load failed"));
+        el.src = objectUrl!;
+      });
+      canvas.width = img.naturalWidth || img.width;
+      canvas.height = img.naturalHeight || img.height;
+      ctx.drawImage(img, 0, 0);
     } else {
       return null;
     }
-    if (canvas.width <= 0 || canvas.height <= 0) return null;
+    if (canvas.width <= 0 || canvas.height <= 0) {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      return null;
+    }
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    return buildDecodedMask(canvas.width, canvas.height, imageData.data);
+    const decoded = buildDecodedMask(canvas.width, canvas.height, imageData.data);
+    decoded.objectUrl = objectUrl;
+    return decoded;
   } catch {
+    if (objectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(objectUrl);
+    }
     return null;
   } finally {
     bitmap?.close?.();
@@ -164,6 +188,7 @@ export function _seedMaskCacheForTest(cacheKey: string, mask: DecodedMask | null
 }
 
 export function _clearMaskCacheForTest() {
+  for (const entry of resolvedCache.values()) revokeMaskUrl(entry);
   resolvedCache.clear();
   inflightCache.clear();
 }
@@ -186,25 +211,51 @@ export function useMaskTelemetry(
   useEffect(() => {
     if (!enabled || targets.length === 0) return;
     let cancelled = false;
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    const pendingBatch = new Map<string, DecodedMask>();
 
-    for (const p of targets) {
-      const key = maskCacheKey(p);
-      if (resolvedCache.has(key)) continue;
-      const url = maskSourceUrl(orgId, p);
-      if (!url) continue;
-      void loadDecodedMask(key, url).then((decoded) => {
-        if (cancelled || !decoded) return;
-        setAsyncMasks((prev) => {
-          if (prev.get(p.id) === decoded) return prev;
-          const next = new Map(prev);
-          next.set(p.id, decoded);
-          return next;
-        });
+    const flush = () => {
+      flushTimer = null;
+      if (cancelled || pendingBatch.size === 0) return;
+      const snapshot = new Map(pendingBatch);
+      pendingBatch.clear();
+      setAsyncMasks((prev) => {
+        let changed = false;
+        const next = new Map(prev);
+        for (const [id, decoded] of snapshot) {
+          if (next.get(id) !== decoded) {
+            next.set(id, decoded);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
       });
-    }
+    };
+
+    const tasks = targets.map(async (p) => {
+      const key = maskCacheKey(p);
+      if (resolvedCache.has(key)) return;
+      const url = maskSourceUrl(orgId, p);
+      if (!url) return;
+      const decoded = await loadDecodedMask(key, url);
+      if (cancelled || !decoded) return;
+      pendingBatch.set(p.id, decoded);
+      if (flushTimer === null) {
+        flushTimer = setTimeout(flush, 40);
+      }
+    });
+
+    void Promise.allSettled(tasks).then(() => {
+      if (flushTimer !== null) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      flush();
+    });
 
     return () => {
       cancelled = true;
+      if (flushTimer !== null) clearTimeout(flushTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId, enabled, signature]);

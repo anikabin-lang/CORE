@@ -27,7 +27,7 @@
   --cb-shadow-pop: 0 24px 60px -18px rgba(20, 40, 56, 0.34), 0 2px 6px rgba(20, 40, 56, 0.08);
   --cb-text: #14202a;
   --cb-muted: #4c5a65;
-  --cb-faint: #5f6d78;
+  --cb-faint: #4d5a65;
   --cb-primary: #2a6f9a;
   --cb-primary-2: #8ec3ea;
   --cb-primary-ink: #1d5578;
@@ -138,7 +138,7 @@
   --cb-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 22px 44px -30px rgba(0, 0, 0, 0.22);
   --cb-text: #121212;
   --cb-muted: #4f4f4c;
-  --cb-faint: #636360;
+  --cb-faint: #52524f;
   --cb-primary: #121212;
   --cb-primary-2: #a3a39e;
   --cb-primary-ink: #121212;

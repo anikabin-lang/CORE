@@ -211,7 +211,8 @@ export function Overlay({
     <div className={styles.overlay}>
       {showHighlights
         ? shapes.map(({ item, state, label }) => {
-            const url = item.mask ? maskSourceUrl(orgId, item) : null;
+            const decoded = decodedMasks?.get(item.id);
+            const url = decoded?.objectUrl ?? (item.mask ? maskSourceUrl(orgId, item) : null);
             if (!url) return null;
             const isSelected = item.id === selectedPredictionId;
             const opacity = effectiveMaskOpacity(maskOpacity, state, isSelected, hasSelection);

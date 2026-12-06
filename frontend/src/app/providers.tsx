@@ -20,7 +20,7 @@ export function createQueryClient(notify: Notify, retryDelay?: number): QueryCli
     defaultOptions: {
       queries: {
         retry: shouldRetry,
-        refetchOnWindowFocus: true,
+        refetchOnWindowFocus: false,
         ...(retryDelay === undefined ? {} : { retryDelay }),
       },
     },

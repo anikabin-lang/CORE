@@ -9,7 +9,7 @@ import { server } from "../../test/server";
 const A = `/orgs/${ORG_A}`;
 
 describe("guided project and inspection creation (UX-2)", () => {
-  it("shows only the three core fields upfront and navigates straight to the inspection page", async () => {
+  it("focuses on after-demolition even if type=before_demolition is requested and navigates straight to media upload", async () => {
     const backend = new FakeBackend({ memberships: [membership(ORG_A, "Alpha", "org_admin")] });
     const ops = new OpsBackend(backend);
     server.use(...ops.handlers());
@@ -19,11 +19,12 @@ describe("guided project and inspection creation (UX-2)", () => {
       await screen.findByRole("heading", { name: "Start a new inspection" }),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole("radio", { name: /Before demolition/ })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: /Before demolition/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Demolition debris")).toBeInTheDocument();
     expect(screen.getByLabelText(/Project name/)).toBeVisible();
     expect(screen.getByLabelText(/Project location/)).toBeVisible();
     // Optional fields stay collapsed until expanded.
-    expect(screen.getByLabelText("Building name")).not.toBeVisible();
+    expect(screen.getByLabelText("Vehicle registration")).not.toBeVisible();
 
     await userEvent.type(screen.getByLabelText(/Project name/), "Sector 18 Tower B");
     await userEvent.type(screen.getByLabelText(/Project location/), "Noida, Uttar Pradesh");
@@ -35,6 +36,8 @@ describe("guided project and inspection creation (UX-2)", () => {
     expect(
       await screen.findByRole("heading", { name: "Add photos or videos" }),
     ).toBeInTheDocument();
+    expect(ops.store(ORG_A).loads).toHaveLength(1);
+    expect(ops.store(ORG_A).inspections[0]?.["context"]).toBe("incoming_load");
   });
 
   it("supports after-demolition creation with optional truck and weighbridge details", async () => {
@@ -43,7 +46,7 @@ describe("guided project and inspection creation (UX-2)", () => {
     server.use(...ops.handlers());
 
     const { router } = renderApp(backend, `${A}/start?type=after_demolition`);
-    expect(await screen.findByRole("radio", { name: /After demolition/ })).toBeChecked();
+    expect(await screen.findByText("Demolition debris")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText(/Project name/), "Okhla Plant Intake");
     await userEvent.type(screen.getByLabelText(/Project location/), "Okhla Phase III, Delhi");

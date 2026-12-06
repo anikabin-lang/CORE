@@ -180,9 +180,9 @@ describe("OverviewPage", () => {
     const href = (name: string) => within(footer).getByRole("link", { name }).getAttribute("href");
     expect(href("Open the workspace")).toBe("/");
     expect(href("Sign in")).toBe("/login");
-    expect(href("Surveys and inspections")).toBe("/?to=projects");
+    expect(href("Inspections and loads")).toBe("/?to=projects");
     expect(href("Material review")).toBe("/?to=inspections");
-    expect(href("Recovered inventory")).toBe("/?to=inventory");
+    expect(href("Recovery tracking")).toBe("/?to=loads");
   });
 
   it("opens on the story's first frame: the arrival, over the city", () => {

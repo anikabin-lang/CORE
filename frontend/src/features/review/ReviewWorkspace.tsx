@@ -1,14 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Inspection, Media } from "../../api/types";
+import { LoadingState } from "../../components/States";
 import { can } from "../../lib/permissions";
 import { ActionError } from "../common/ui";
 import { useMediaList } from "../media/queries";
 import { useOrg } from "../organizations/OrgContext";
 
 import { ModelRunsSection, TechnicalRunHistory } from "./ModelRunsSection";
-import { PhotoViewer } from "./PhotoViewer";
 import { useInspectionRuns, useRunInputs } from "./queries";
+
+const LazyPhotoViewer = lazy(async () => ({
+  default: (await import("./PhotoViewer")).PhotoViewer,
+}));
 
 function sortVideoFrames(frames: Media[]): Media[] {
   return [...frames].sort((a, b) => (a.frame_index ?? 0) - (b.frame_index ?? 0));
@@ -168,6 +172,7 @@ export function ReviewWorkspace({
       <ModelRunsSection
         orgId={orgId}
         inspectionId={inspection.id}
+        inspectionContext={inspection.context}
         inspectionStatus={inspection.status}
         runs={allRuns}
         photos={analysableImages}
@@ -184,19 +189,23 @@ export function ReviewWorkspace({
 
       <div ref={workbenchRef}>
         {isViewerOpen ? (
-          <PhotoViewer
-            orgId={orgId}
-            photos={viewerState.items}
-            index={viewerState.index}
-            activeVideo={viewerState.activeVideo}
-            run={selectedRun}
-            allRuns={allRuns}
-            failedInputIds={failedInputIds}
-            canReview={can(membership.role, "review.submit")}
-            onSelectPhoto={onOpenMedia}
-            onSelectRun={setChosenRunId}
-            onClose={() => onOpenMedia(null)}
-          />
+          <Suspense fallback={<LoadingState />}>
+            <LazyPhotoViewer
+              orgId={orgId}
+              photos={viewerState.items}
+              index={viewerState.index}
+              activeVideo={viewerState.activeVideo}
+              run={selectedRun}
+              allRuns={allRuns}
+              failedInputIds={failedInputIds}
+              canReview={
+                inspection.context !== "pre_demolition" && can(membership.role, "review.submit")
+              }
+              onSelectPhoto={onOpenMedia}
+              onSelectRun={setChosenRunId}
+              onClose={() => onOpenMedia(null)}
+            />
+          </Suspense>
         ) : null}
       </div>
 

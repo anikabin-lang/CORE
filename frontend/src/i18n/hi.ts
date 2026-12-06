@@ -8,8 +8,8 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     englishName: "English",
     hindi: "हिन्दी",
     hindiName: "हिन्दी",
-    switchToEnglish: "भाषा बदलकर अंग्रेज़ी (EN) करें",
-    switchToHindi: "भाषा बदलकर हिन्दी करें",
+    switchToEnglish: "EN — भाषा बदलकर अंग्रेज़ी करें",
+    switchToHindi: "हिन्दी — भाषा बदलकर हिन्दी करें",
   },
 
   common: {
@@ -138,7 +138,7 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     home: "होम",
     homeHint: "नई जांच शुरू करें या काम आगे बढ़ाएं",
     projects: "परियोजनाएं",
-    projectsHint: "परियोजनाएं, भवन और सर्वेक्षण",
+    projectsHint: "परियोजनाएं और साइटें",
     inspections: "निरीक्षण",
     inspectionsHint: "फोटो, वीडियो, AI विश्लेषण और समीक्षा",
     loads: "आने वाले लोड",
@@ -276,9 +276,9 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     awaitingReview: "प्रस्तावित · जांच बाकी",
     footerWorkspace: "वर्कस्पेस",
     footerPlatform: "प्लेटफॉर्म",
-    footerSurveys: "सर्वेक्षण और निरीक्षण",
+    footerSurveys: "निरीक्षण और लोड",
     footerReview: "सामग्री समीक्षा",
-    footerInventory: "रिकवर सामग्री सूची",
+    footerInventory: "रिकवरी रिकॉर्ड",
     pipeline: {
       captured: "फोटो लिए गए",
       segmented: "क्षेत्र चिह्नित हुए",
@@ -297,9 +297,9 @@ export const hi: DeepStringTree<TranslationDictionary> = {
         lede: "सबसे पहले साइट, परियोजना और इमारत दर्ज की जाती है, ताकि हर फोटो, सर्वेक्षण और आने वाला लोड सही जगह से जुड़ा रहे।",
       },
       building: {
-        title: "तोड़फोड़ से पहले",
-        headline: "इमारत टूटने से पहले उसका पूरा सर्वे।",
-        lede: "प्री-डिमोलिशन सर्वे में स्लैब, सरिया/स्टील, कांच और लकड़ी की स्थिति दर्ज होती है—क्या उपलब्ध है और किस हालत में है।",
+        title: "आगामी विस्तार",
+        headline: "मलबे से शुरू होकर तोड़फोड़-पूर्व आकलन तक विस्तार।",
+        lede: "वर्तमान प्लेटफॉर्म मुख्य रूप से तोड़फोड़ के बाद आने वाले मलबे के लोड पर केंद्रित है; तोड़फोड़ से पहले के भवन सर्वेक्षण भविष्य के रोडमैप में शामिल हैं।",
       },
       demolition: {
         title: "तोड़फोड़",
@@ -328,8 +328,8 @@ export const hi: DeepStringTree<TranslationDictionary> = {
       },
       workspace: {
         title: "वर्कस्पेस",
-        headline: "इमारत से लेकर पक्के रिकॉर्ड तक।",
-        lede: "सर्वेक्षण, निरीक्षण, आने वाले लोड, समीक्षा और इन्वेंटरी—सब एक ही सुरक्षित संगठन वर्कस्पेस में।",
+        headline: "आने वाले लोड से पक्के रिकॉर्ड तक।",
+        lede: "परियोजनाएं, निरीक्षण, आने वाले लोड, AI परिणाम और मानव समीक्षा—सब एक ही सुरक्षित संगठन वर्कस्पेस में।",
       },
     },
     kinds: {
@@ -359,7 +359,8 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     heroLead: "{org} में नया निरीक्षण शुरू करें या चल रहे काम को आगे बढ़ाएं।",
     startNewInspection: "नया निरीक्षण शुरू करें",
     starterHeading: "आज आप क्या जांचना चाहते हैं?",
-    starterSub: "फोटो या वीडियो के साथ नई जांच शुरू करने के लिए कार्य चुनें, या नीचे चल रहे काम को आगे बढ़ाएं।",
+    starterSub:
+      "फोटो या वीडियो के साथ तोड़फोड़ के बाद के मलबे का निरीक्षण शुरू करें, या नीचे चल रहे काम को आगे बढ़ाएं।",
     beforeCardAria: "तोड़फोड़ से पहले का कार्य",
     beforeCardTitle: "इमारत के उपयोगी घटक पहचानें",
     beforeCardBody:
@@ -376,10 +377,10 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     gettingStartedAria: "शुरुआत कैसे करें",
     gettingStartedTitle: "तीन आसान चरणों में शुरुआत करें",
     gettingStartedEmpty: "अभी तक कोई परियोजना या निरीक्षण दर्ज नहीं है",
-    step1Title: "1. ऊपर से कार्य चुनें",
-    step1Body: "इमारत के लिए परियोजना बनाएं, या आने वाले मलबे का लोड दर्ज करें।",
+    step1Title: "1. ऊपर से मलबे की जांच शुरू करें",
+    step1Body: "परियोजना बनाएं और आने वाले मलबे का लोड दर्ज करें।",
     step2Title: "2. साइट के फोटो या वीडियो जोड़ें",
-    step2Body: "निरीक्षण खोलें और इमारत या मलबे के साफ फोटो अथवा वीडियो अपलोड करें।",
+    step2Body: "निरीक्षण खोलें और मलबे के साफ फोटो अथवा वीडियो अपलोड करें।",
     step3Title: "3. AI जांच चलाएं और पुष्टि करें",
     step3Body: "पहचानी गई सामग्री की समीक्षा करें और पक्का रिकॉर्ड सहेजें।",
 
@@ -509,7 +510,7 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     eyebrow: "सरल सेटअप",
     title: "नया निरीक्षण शुरू करें",
     description:
-      "फोटो और वीडियो अपलोड करने के लिए अपनी परियोजना का नाम, स्थान और निरीक्षण का प्रकार चुनें।",
+      "फोटो और वीडियो अपलोड करने के लिए परियोजना का नाम और स्थान दर्ज करके तोड़फोड़ के बाद का निरीक्षण शुरू करें।",
     formLabel: "नया निरीक्षण शुरू करें",
     step1Legend: "1. निरीक्षण का प्रकार",
     beforeTitle: "इमारत के घटक (तोड़फोड़ से पहले)",
@@ -646,6 +647,8 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     gfaLabel: "कुल क्षेत्रफल (वर्ग मीटर)",
     notesLabel: "टिप्पणी",
     surveysTitle: "तोड़फोड़ से पहले के सर्वेक्षण",
+    surveysDeferredNote:
+      "नए तोड़फोड़-पूर्व सर्वेक्षण शुरू करना शुरुआती MVP के लिए स्थगित है। पुराने सर्वेक्षण और इन्वेंटरी रिकॉर्ड नीचे पहले की तरह देखे जा सकते हैं।",
     newSurveyButton: "नया सर्वेक्षण",
     newSurveyTitle: "नया सर्वेक्षण जोड़ें",
     createSurveyButton: "सर्वेक्षण शुरू करें",
@@ -788,7 +791,7 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     newButton: "नया निरीक्षण",
     createButton: "निरीक्षण बनाएं",
     listGuidance:
-      "ऊपर से गाइडेड निरीक्षण शुरू करें, या किसी विशेष सर्वेक्षण अथवा लोड पेज पर जाकर नया निरीक्षण जोड़ें।",
+      "ऊपर से तोड़फोड़ के बाद का गाइडेड निरीक्षण शुरू करें, या किसी आने वाले लोड पेज पर जाकर नया निरीक्षण जोड़ें।",
     statusFilterLabel: "स्थिति",
     allStatuses: "सभी स्थितियां",
     workflowLabel: "प्रकार",
@@ -803,7 +806,8 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     voidedLabel: "रद्द किया गया",
     voidReasonLabel: "रद्द करने का कारण",
     lifecycleTitle: "स्थिति",
-    lifecycleNote: "पूर्ण या रद्द किया गया निरीक्षण अंतिम होता है; इसमें नया मीडिया नहीं जोड़ा जा सकता।",
+    lifecycleNote:
+      "सभी मीडिया और AI समीक्षा पूरे होने पर इस निरीक्षण को पूर्ण करें, या गलती से बने होने पर रद्द करें। बंद करने के बाद बदलाव संभव नहीं होगा।",
     completeButton: "निरीक्षण पूर्ण करें",
     voidButton: "निरीक्षण रद्द करें",
     voidConfirmButton: "रद्द की पुष्टि करें",
@@ -811,6 +815,8 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     reasonOptionalLabel: "कारण (वैकल्पिक)",
     closedMediaReason: "{status} निरीक्षण में नया मीडिया अपलोड नहीं किया जा सकता।",
     closedParentNote: "{status} स्थिति वाले रिकॉर्ड में नए निरीक्षण नहीं जोड़े जा सकते।",
+    beforeDeferredNote:
+      "नए तोड़फोड़-पूर्व निरीक्षण शुरू करना शुरुआती MVP के लिए स्थगित है। पुराने निरीक्षण और इन्वेंटरी रिकॉर्ड नीचे पहले की तरह देखे जा सकते हैं।",
     emptyTitle: "कोई निरीक्षण नहीं",
     emptyYet: "अभी कोई निरीक्षण नहीं",
     emptyText: "निरीक्षण शुरू करने के बाद वे यहां दिखाई देंगे।",
@@ -1230,6 +1236,8 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     uploadPrompt:
       "AI जांच के लिए ऊपर कम से कम एक साइट फोटो या MP4/MOV वीडियो अपलोड करें। वीडियो फ़्रेम और फोटो दोनों CORE के वास्तविक AI मॉडल द्वारा जांचे जाते हैं।",
     closedInspectionNoRuns: "{status} निरीक्षण में नया AI विश्लेषण नहीं चलाया जा सकता।",
+    beforeAiDeferredNote:
+      "AI विश्लेषण फ़िलहाल केवल तोड़फोड़ के बाद आने वाले मलबे के लोड के लिए सक्रिय है। पुराने तोड़फोड़-पूर्व रिकॉर्ड, मीडिया और समीक्षाएं नीचे पहले की तरह देखी जा सकती हैं।",
     analysingHeading: "फोटो और वीडियो फ़्रेम का AI विश्लेषण हो रहा है…",
     autoOpenNote: "प्रोसेसिंग पूरी होते ही परिणाम इसी पेज पर अपने आप खुल जाएंगे।",
     partialAlert:

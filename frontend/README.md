@@ -40,12 +40,10 @@ CI fails if the snapshot differs from the real application, or the types from th
 
 The backend owns it. The session is an HttpOnly cookie the page cannot read. CSRF is the double-submit token from login or `GET /auth/csrf`, held **in memory only** and sent as `X-CSRF-Token` on unsafe requests (refreshed once if the server says `csrf_failed`). Nothing is written to `localStorage` or `sessionStorage`. A `401` on a request that needed a session sends the user to the login page with a notice. Permissions and organisation membership shown in the UI are hints: every request is checked again by the backend.
 
-## Workflows (Task 11)
+## Workflows (`D-048`: After-demolition MVP focus)
 
-Two separate flows, each reached from the navigation:
-
-- **Pre-demolition:** Sites → Projects → Buildings → Surveys → Inspections. The API has no organisation-wide list of buildings or surveys, so a building is opened from its project and a survey from its building.
-- **Post-demolition:** Sites (recovery facility) → Incoming loads → Weighbridge records and Inspections. A load shows its **declared** origin and its **measured** weights in separate sections; weighbridge records are never edited (a correction adds a record and the old one stays as history).
+- **After-demolition (Active MVP):** Guided setup or Sites (recovery facility) → Incoming loads → Weighbridge records and Inspections → Photo & MP4/MOV video uploads → Real AI material segmentation (`core-seg-e2-seed123-repro v1.0`) & Human review. A load shows its **declared** origin and its **measured** weights in separate sections; weighbridge records are never edited (a correction adds a record and the old one stays as history).
+- **Pre-demolition (Deferred from MVP, Historical access preserved):** Building surveys and inventory routes (`/buildings/:id`, `/surveys/:id`, `/inventory`) remain readable for historical records; creating new surveys, pre-demolition inspections, or `pre_demolition` model runs is disabled in the UI and rejected by the API (`HTTP 422`).
 
 Detail routes are flat (`/orgs/:orgId/loads/:id`, ...); breadcrumbs come from the parent ids each record carries. Sites and buildings have no update endpoint, so they are create and view only.
 

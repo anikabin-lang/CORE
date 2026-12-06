@@ -15,64 +15,29 @@
     var(--cb-shadow);
 }
 
-.fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  display: grid;
-  gap: 0.75rem;
-}
-
-.legend {
-  padding: 0;
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--cb-text);
-}
-
-.choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.choice {
-  position: relative;
+.workflowSummary {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
   min-width: 0;
-  padding: 1.15rem 1.25rem;
+  padding: 1.05rem 1.25rem;
   border-radius: 20px;
   background: var(--cb-glass-2);
   box-shadow:
     inset 0 0 0 1px var(--cb-line-2),
     var(--cb-shadow-lift);
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    box-shadow 0.2s;
 }
 
-.choice:hover {
-  background: var(--cb-glass-3);
+.workflowSummary strong {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--cb-text);
 }
 
-.choice:has(input:checked) {
-  background: var(--cb-glass-3);
-  box-shadow: inset 0 0 0 2px var(--cb-pill);
-}
-
-.choice:has(input:focus-visible) {
-  outline: 2px solid var(--cb-text);
-  outline-offset: 2px;
-}
-
-.radio {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
+.workflowSummary span {
+  font-size: 0.86rem;
+  color: var(--cb-muted);
+  line-height: 1.4;
 }
 
 .choiceTag {
@@ -86,32 +51,14 @@
   font-weight: 600;
 }
 
-.tagSky {
-  background: var(--cb-sky);
-  color: #14202a;
-}
-
 .tagMint {
   background: var(--cb-mint);
   color: #14202a;
 }
 
-:global(:root[data-palette="mono"][data-theme="dark"]) .tagSky,
 :global(:root[data-palette="mono"][data-theme="dark"]) .tagMint {
   background: var(--cb-glass-3);
   color: var(--cb-text);
-}
-
-.choice strong {
-  font-size: 0.98rem;
-  font-weight: 600;
-  color: var(--cb-text);
-}
-
-.choice span {
-  font-size: 0.86rem;
-  color: var(--cb-muted);
-  line-height: 1.4;
 }
 
 .modeBar {

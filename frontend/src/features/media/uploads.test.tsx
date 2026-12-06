@@ -97,9 +97,9 @@ function boot(build: (ops: OpsBackend) => Target, transport: Transport) {
 
 const openInspection = (ops: OpsBackend): Target => ({
   inspectionId: ops.add(ORG_A, "inspections", {
-    context: "pre_demolition",
-    survey_id: "s-1",
-    load_id: null,
+    context: "incoming_load",
+    survey_id: null,
+    load_id: "loa-1",
     status: "open",
   }).id,
 });
@@ -460,9 +460,9 @@ describe("upload and organisation switching", () => {
     ops.multipartAbove = 1_000_000;
     server.use(...ops.handlers());
     const insp = ops.add(ORG_A, "inspections", {
-      context: "pre_demolition",
-      survey_id: "s-1",
-      load_id: null,
+      context: "incoming_load",
+      survey_id: null,
+      load_id: "loa-1",
       status: "open",
     });
     let aborted = false;

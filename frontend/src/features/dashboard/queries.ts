@@ -54,6 +54,7 @@ export function useRecentInspections(orgId: string) {
 export function useLoadsByStatus(orgId: string, status: Load["status"]) {
   return useQuery({
     queryKey: orgKey(orgId, "loads", "dashboard", "status", status, COUNT_LIMIT),
+    staleTime: 30_000,
     queryFn: () =>
       unwrap(
         api.GET("/api/v1/orgs/{org_id}/loads", {
@@ -66,6 +67,7 @@ export function useLoadsByStatus(orgId: string, status: Load["status"]) {
 export function useLoadsByOrigin(orgId: string, kind: Load["origin"]["kind"]) {
   return useQuery({
     queryKey: orgKey(orgId, "loads", "dashboard", "origin", kind, COUNT_LIMIT),
+    staleTime: 30_000,
     queryFn: () =>
       unwrap(
         api.GET("/api/v1/orgs/{org_id}/loads", {
@@ -128,6 +130,7 @@ export interface Timeline {
 export function useLoadTimeline(orgId: string) {
   return useQuery({
     queryKey: orgKey(orgId, "loads", "dashboard", "timeline", WEEKS, COUNT_LIMIT),
+    staleTime: 30_000,
     queryFn: async (): Promise<Timeline> => {
       const from = new Date(weekStart(new Date()).getTime() - (WEEKS - 1) * 7 * DAY);
       const loads: Load[] = [];

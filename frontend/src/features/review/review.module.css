@@ -306,6 +306,10 @@
   cursor: crosshair;
   touch-action: none;
 }
+.drawLayer:focus-visible {
+  outline: 2px solid var(--colour-focus);
+  outline-offset: -2px;
+}
 .toggle {
   display: inline-flex;
   align-items: center;
@@ -477,6 +481,13 @@
 }
 .legendButton:hover {
   border-color: var(--colour-border-strong);
+}
+.legendButton:focus-visible,
+.thumbButton:focus-visible,
+.segButton:focus-visible,
+.clearLink:focus-visible {
+  outline: 2px solid var(--colour-focus);
+  outline-offset: 2px;
 }
 .legendButtonSelected {
   background: var(--colour-surface);

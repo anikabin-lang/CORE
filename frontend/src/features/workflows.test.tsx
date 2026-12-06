@@ -187,71 +187,46 @@ describe("projects, buildings and surveys (pre-demolition)", () => {
     ).toBeInTheDocument();
   });
 
-  it("walks Site → Project → Building → Survey with breadcrumbs and creates each level", async () => {
+  it("walks Site → Project → Building → Historical Survey while deferring new survey creation", async () => {
     boot("org_admin", (ops) => {
       const { project } = seedDemolition(ops);
-      ops.store(ORG_A).buildings.length = 0;
-      ops.store(ORG_A).surveys.length = 0;
       return `${A}/projects/${project.id}`;
     });
-    await userEvent.click(await screen.findByRole("button", { name: "New building" }));
-    await userEvent.type(screen.getByLabelText("Name"), "Tower 1");
-    await userEvent.type(screen.getByLabelText("Storeys"), "x");
-    await userEvent.click(screen.getByRole("button", { name: "Create building" }));
-    expect(
-      await screen.findByText("Storeys must be a whole number from 0 to 300"),
-    ).toBeInTheDocument();
-    await userEvent.clear(screen.getByLabelText("Storeys"));
-    await userEvent.type(screen.getByLabelText("Storeys"), "4");
-    await userEvent.click(screen.getByRole("button", { name: "Create building" }));
     await userEvent.click(await screen.findByRole("link", { name: "Tower 1" }));
 
     expect(await screen.findByRole("heading", { name: "Tower 1" })).toBeInTheDocument();
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).getByRole("link", { name: "Projects" })).toBeInTheDocument();
     expect(await within(crumbs).findByRole("link", { name: "Block A" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "New survey" }));
-    await userEvent.type(screen.getByLabelText("Surveyor"), "Sam");
-    await userEvent.click(screen.getByRole("button", { name: "Create survey" }));
+    expect(screen.queryByRole("button", { name: "New survey" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Starting new pre-demolition surveys is deferred for the initial MVP/),
+    ).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("link", { name: "Survey" }));
     expect(
       await screen.findByRole("heading", { name: "Pre-demolition survey" }),
     ).toBeInTheDocument();
   });
 
-  it("creates an inspection under a survey, and the survey moves to in progress", async () => {
-    let survey!: Rec;
+  it("preserves historical inspections on an existing survey without offering new inspection creation", async () => {
     boot("operator", (ops) => {
-      survey = seedDemolition(ops).survey;
+      const { survey } = seedDemolition(ops);
+      ops.add(ORG_A, "inspections", {
+        context: "pre_demolition",
+        survey_id: survey.id,
+        load_id: null,
+        status: "open",
+        level: "Ground",
+      });
       return `${A}/surveys/${survey.id}`;
     });
     expect(await screen.findByText("draft")).toBeInTheDocument();
-    // an operator may inspect but not change survey status
-    expect(screen.queryByRole("group", { name: "Status actions" })).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: "New inspection" }));
-    await userEvent.type(screen.getByLabelText("Level"), "Ground");
-    await userEvent.click(screen.getByRole("button", { name: "Create inspection" }));
-    expect(await screen.findByRole("heading", { name: "Inspection" })).toBeInTheDocument();
-    expect(survey["status"]).toBe("in_progress");
-    // back at the survey, the status was refetched
-    await userEvent.click(
-      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", {
-        name: "Survey",
-      }),
-    );
-    expect(await screen.findByText("in progress")).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "Ground" })).toBeInTheDocument();
-  });
-
-  it("does not offer a new inspection on a completed survey", async () => {
-    boot("org_admin", (ops) => {
-      const { survey } = seedDemolition(ops);
-      survey["status"] = "completed";
-      return `${A}/surveys/${survey.id}`;
-    });
-    expect(
-      await screen.findByText("A completed record accepts no new inspections."),
-    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New inspection" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Starting new before-demolition inspections is deferred for the initial MVP/,
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Ground" })).toBeInTheDocument();
   });
 });

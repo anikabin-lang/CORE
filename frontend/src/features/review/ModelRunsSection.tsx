@@ -153,6 +153,7 @@ function RunInputs({ orgId, runId, photos }: { orgId: string; runId: string; pho
 export function ModelRunsSection({
   orgId,
   inspectionId,
+  inspectionContext = "incoming_load",
   inspectionStatus,
   runs,
   photos,
@@ -165,6 +166,7 @@ export function ModelRunsSection({
 }: {
   orgId: string;
   inspectionId: string;
+  inspectionContext?: string;
   inspectionStatus: string;
   runs: ModelRun[];
   photos: Media[];
@@ -180,6 +182,7 @@ export function ModelRunsSection({
   const [startKey, setStartKey] = useState(newIdempotencyKey);
   const selectedRun = runs.find((r) => r.id === selectedRunId) ?? runs[0] ?? null;
   const open = inspectionStatus === "open";
+  const aiEnabledForWorkflow = inspectionContext !== "pre_demolition";
   const readyCount = photos.length;
   const videoFramesCount = photos.filter((p) => p.parent_media_id).length;
 
@@ -208,7 +211,9 @@ export function ModelRunsSection({
       <div className={styles.analysisBar}>
         <div>
           <h2 className={styles.analysisHeading}>{t("review.aiHeading")}</h2>
-          {open ? (
+          {!aiEnabledForWorkflow ? (
+            <p className={styles.small}>{t("review.beforeAiDeferredNote")}</p>
+          ) : open ? (
             <p className={styles.small}>
               {processingVideosCount > 0
                 ? processingVideosCount === 1
@@ -233,7 +238,7 @@ export function ModelRunsSection({
         </div>
 
         <div className={styles.buttons}>
-          {open ? (
+          {open && aiEnabledForWorkflow ? (
             <Button
               busy={start.isPending}
               disabled={readyCount === 0 || Boolean(activeRun)}

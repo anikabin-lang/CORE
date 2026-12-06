@@ -11,7 +11,6 @@ import {
 import type { MaterialClass } from "../features/review/taxonomy";
 
 import { en, type TranslationDictionary } from "./en";
-import { hi } from "./hi";
 import {
   interpolate,
   LANGUAGE_STORAGE_KEY,
@@ -24,10 +23,23 @@ import {
 
 export type TranslationKey = PathsOf<TranslationDictionary>;
 
-const DICTS: Record<Language, Record<string, unknown>> = {
+const DICTS: Record<Language, Record<string, unknown> | null> = {
   en,
-  hi,
+  hi: null,
 };
+
+let hiLoadPromise: Promise<Record<string, unknown>> | null = null;
+
+export function loadHindiDictionary(): Promise<Record<string, unknown>> {
+  if (DICTS.hi) return Promise.resolve(DICTS.hi);
+  if (!hiLoadPromise) {
+    hiLoadPromise = import("./hi").then((m) => {
+      DICTS.hi = m.hi;
+      return m.hi;
+    });
+  }
+  return hiLoadPromise;
+}
 
 function readStoredLanguage(): Language {
   try {
@@ -55,7 +67,8 @@ export function translateFor(
   key: TranslationKey,
   vars?: TranslationVars,
 ): string {
-  const value = resolvePath(DICTS[language], key) ?? resolvePath(DICTS.en, key) ?? key;
+  const dict = DICTS[language] ?? DICTS.en!;
+  const value = resolvePath(dict, key) ?? resolvePath(DICTS.en!, key) ?? key;
   return interpolate(value, vars);
 }
 
@@ -83,14 +96,14 @@ export function describeErrorFor(
     if (error.status === 403) return translateFor(language, "errors.forbidden");
     // In Hindi, translate known backend error codes first; in English, preserve detailed server messages.
     if (language === "hi" && error.code) {
-      const codeMsg = resolvePath(DICTS[language], `errors.codes.${error.code}`);
+      const codeMsg = resolvePath(DICTS.hi ?? DICTS.en!, `errors.codes.${error.code}`);
       if (codeMsg) return codeMsg;
     }
     if (error.message && !/^Request failed \(\d+\)$/.test(error.message)) {
       return error.message;
     }
     if (error.code) {
-      const codeMsg = resolvePath(DICTS[language], `errors.codes.${error.code}`);
+      const codeMsg = resolvePath(DICTS[language] ?? DICTS.en!, `errors.codes.${error.code}`);
       if (codeMsg) return codeMsg;
     }
     return translateFor(language, "errors.httpFallback", { status: error.status });
@@ -106,7 +119,7 @@ function lookupLabel(
 ): string {
   if (!raw) return translateFor(language, "common.noneDash");
   const normalized = raw.toLowerCase();
-  const translated = resolvePath(DICTS[language], `${prefix}.${normalized}`);
+  const translated = resolvePath(DICTS[language] ?? DICTS.en!, `${prefix}.${normalized}`);
   if (translated) return translated;
   return raw.replaceAll("_", " ");
 }
@@ -142,11 +155,22 @@ export function I18nProvider({
   const [language, setLanguageState] = useState<Language>(
     () => initialLanguage ?? readStoredLanguage(),
   );
+  const [hiRevision, setHiRevision] = useState(0);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
       document.documentElement.lang = language;
     }
+    if (language === "hi" && !DICTS.hi) {
+      let active = true;
+      void loadHindiDictionary().then(() => {
+        if (active) setHiRevision((r) => r + 1);
+      });
+      return () => {
+        active = false;
+      };
+    }
+    return undefined;
   }, [language]);
 
   const setLanguage = useCallback((next: Language) => {
@@ -158,12 +182,18 @@ export function I18nProvider({
     } catch {
       /* ignore */
     }
+    if (next === "hi" && !DICTS.hi) {
+      void loadHindiDictionary().then(() => {
+        setHiRevision((r) => r + 1);
+      });
+    }
     setLanguageState(next);
   }, []);
 
   const value = useMemo<I18nValue>(() => {
     const locale = LOCALE_BY_LANGUAGE[language];
     const t = (key: TranslationKey, vars?: TranslationVars) => translateFor(language, key, vars);
+    const activeDict = DICTS[language] ?? DICTS.en!;
     return {
       language,
       locale,
@@ -180,19 +210,19 @@ export function I18nProvider({
       localizeOrigin: (o: string) => lookupLabel(language, "origins", o),
       localizeMaterialName: (code: string | null | undefined, fallbackName?: string) => {
         if (!code) return fallbackName ?? "";
-        const translated = resolvePath(DICTS[language], `taxonomy.${code}.name`);
+        const translated = resolvePath(activeDict, `taxonomy.${code}.name`);
         if (translated) return translated;
         return fallbackName ?? code.replaceAll("_", " ");
       },
       localizeMaterialNote: (cls: MaterialClass | undefined) => {
         if (!cls) return undefined;
-        const translated = resolvePath(DICTS[language], `taxonomy.${cls.code}.note`);
+        const translated = resolvePath(activeDict, `taxonomy.${cls.code}.note`);
         if (translated !== undefined) return translated || undefined;
         return cls.note;
       },
       localizeError: (err: unknown) => describeErrorFor(err, language),
     };
-  }, [language, setLanguage]);
+  }, [language, hiRevision, setLanguage]);
 
   return <I18nContext value={value}>{children}</I18nContext>;
 }
@@ -213,12 +243,12 @@ const DEFAULT_VALUE: I18nValue = {
   localizeOrigin: (o) => lookupLabel("en", "origins", o),
   localizeMaterialName: (code, fallbackName) =>
     code
-      ? (resolvePath(DICTS.en, `taxonomy.${code}.name`) ??
+      ? (resolvePath(DICTS.en!, `taxonomy.${code}.name`) ??
         fallbackName ??
         code.replaceAll("_", " "))
       : (fallbackName ?? ""),
   localizeMaterialNote: (cls) =>
-    cls ? resolvePath(DICTS.en, `taxonomy.${cls.code}.note`) || cls.note : undefined,
+    cls ? resolvePath(DICTS.en!, `taxonomy.${cls.code}.note`) || cls.note : undefined,
   localizeError: (err) => describeErrorFor(err, "en"),
 };
 

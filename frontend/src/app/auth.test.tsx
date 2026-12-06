@@ -13,10 +13,10 @@ async function signIn(password = "correct horse") {
 describe("login and logout", () => {
   it("signs in with CSRF protection and lands where the user was going", async () => {
     const backend = new FakeBackend({ signedIn: false });
-    const { router } = renderApp(backend, `/orgs/${ORG_A}/inventory`);
+    const { router } = renderApp(backend, `/orgs/${ORG_A}/loads`);
     await signIn();
-    expect(await screen.findByRole("heading", { name: "Inventory" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/orgs/${ORG_A}/inventory`);
+    expect(await screen.findByRole("heading", { name: "Incoming loads" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG_A}/loads`);
     // The login POST carried the anonymous CSRF token fetched from /auth/csrf first.
     const login = backend.requests.find((r) => r.path === "/api/v1/auth/login");
     expect(login?.csrf).toBe("anon-csrf");
@@ -67,7 +67,7 @@ describe("login and logout", () => {
     const { router } = renderApp(backend, "/dashboard");
     await signIn();
     await screen.findByRole("heading", { name: "Alpha" });
-    await userEvent.click(screen.getByRole("button", { name: "Ada Admin" }));
+    await userEvent.click(screen.getByRole("button", { name: /Ada Admin/ }));
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("heading", { name: "Sign in to CORE" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/login");
@@ -94,7 +94,7 @@ describe("CSRF", () => {
     await signIn();
     await screen.findByRole("heading", { name: "Alpha" });
     backend.csrf = "rotated-csrf"; // the server's token changed under the page
-    await userEvent.click(screen.getByRole("button", { name: "Ada Admin" }));
+    await userEvent.click(screen.getByRole("button", { name: /Ada Admin/ }));
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("heading", { name: "Sign in to CORE" })).toBeInTheDocument();
     const logouts = backend.requests.filter((r) => r.path === "/api/v1/auth/logout");
@@ -117,8 +117,8 @@ describe("session expiry", () => {
     const { router } = renderApp(backend, "/");
     await screen.findByRole("heading", { name: "Alpha" });
     backend.expireSession();
-    // Going back to Home refetches its (stale) data and gets 401.
-    await userEvent.click(screen.getByRole("link", { name: "Inventory" }));
+    // Navigating away and back to Home refetches /model-runs and gets 401.
+    await userEvent.click(screen.getByRole("link", { name: "Projects" }));
     await userEvent.click(screen.getByRole("link", { name: "Home" }));
     expect(await screen.findByRole("heading", { name: "Sign in to CORE" })).toBeInTheDocument();
     expect(screen.getByText("Your session ended. Sign in again to continue.")).toBeInTheDocument();

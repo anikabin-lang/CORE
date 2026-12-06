@@ -35,13 +35,15 @@
 .brand span {
   opacity: 0.45;
 }
-.col h3 {
+.col h2 {
   margin: 0;
   font: inherit;
   font-weight: 500;
   opacity: 0.4;
 }
 .col ul {
+  display: grid;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -50,7 +52,10 @@
   opacity: 0.6;
 }
 .link {
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 4px 0;
   border: 0;
   background: none;
   background-image: linear-gradient(currentColor, currentColor);

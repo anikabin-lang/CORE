@@ -1066,8 +1066,6 @@ export interface components {
          * @description Minimal onboarding payload: creates a project/hierarchy or attaches to an existing one.
          */
         GuidedInspectionCreate: {
-            /** Building Name */
-            building_name?: string | null;
             /** Level */
             level?: string | null;
             /** Load Reference */
@@ -1087,9 +1085,10 @@ export interface components {
             weighbridge?: components["schemas"]["WeighbridgeCreate"] | null;
             /**
              * Workflow Type
-             * @enum {string}
+             * @default after_demolition
+             * @constant
              */
-            workflow_type: "before_demolition" | "after_demolition";
+            workflow_type: "after_demolition";
             /** Zone Or Room */
             zone_or_room?: string | null;
         };
@@ -1126,9 +1125,9 @@ export interface components {
             weighbridge_id: string | null;
             /**
              * Workflow Type
-             * @enum {string}
+             * @constant
              */
-            workflow_type: "before_demolition" | "after_demolition";
+            workflow_type: "after_demolition";
         };
         /** HTTPValidationError */
         HTTPValidationError: {

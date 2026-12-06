@@ -21,15 +21,19 @@ export function AccountMenu() {
   const { t, localizeRole } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const logout = useLogout();
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => {
-      if (
-        e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)
-      ) {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === "Escape") {
+          setOpen(false);
+          triggerRef.current?.focus();
+        }
+      } else if (!ref.current?.contains(e.target as Node)) {
         setOpen(false);
       }
     };
@@ -41,18 +45,22 @@ export function AccountMenu() {
     };
   }, [open]);
 
+  const code = initials(me.user.display_name);
+
   return (
     <div ref={ref} className={styles.wrap}>
       <button
+        ref={triggerRef}
         type="button"
         className={styles.trigger}
-        aria-label={me.user.display_name}
+        aria-label={`${code} — ${me.user.display_name}`}
+        title={me.user.display_name}
         aria-expanded={open}
         aria-haspopup="true"
         onClick={() => setOpen(!open)}
       >
         <span className={styles.avatar} aria-hidden="true">
-          {initials(me.user.display_name)}
+          {code}
         </span>
       </button>
       {open ? (

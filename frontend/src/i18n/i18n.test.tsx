@@ -86,6 +86,8 @@ describe("i18n dictionaries & helpers", () => {
   });
 
   it("localises API problem codes and HTTP errors according to active language", async () => {
+    const { loadHindiDictionary } = await import("./I18nProvider");
+    await loadHindiDictionary();
     const b = new FakeBackend({ signedIn: false });
     renderApp(b, "/login");
 
@@ -97,7 +99,7 @@ describe("i18n dictionaries & helpers", () => {
     expect(describeError(apiErr)).toBe("Invalid credentials");
 
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Switch language to Hindi" }));
+    await user.click(await screen.findByRole("button", { name: /Switch language to Hindi/ }));
 
     await waitFor(() => {
       expect(document.documentElement.lang).toBe("hi");
@@ -119,11 +121,11 @@ describe("Bilingual language switcher & persistence", () => {
     ).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull();
-    expect(screen.getByRole("button", { name: "Switch language to English" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: /Switch language to English/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(screen.getByRole("button", { name: "Switch language to Hindi" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: /Switch language to Hindi/ })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -138,7 +140,7 @@ describe("Bilingual language switcher & persistence", () => {
       await screen.findByRole("heading", { name: /what would you like to inspect today\?/i }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Switch language to Hindi" }));
+    await user.click(screen.getByRole("button", { name: /Switch language to Hindi/ }));
 
     await waitFor(() => {
       expect(document.documentElement.lang).toBe("hi");
@@ -151,7 +153,7 @@ describe("Bilingual language switcher & persistence", () => {
     expect(screen.getAllByText("निरीक्षण").length).toBeGreaterThan(0);
 
     // Switch back to English without reload
-    await user.click(screen.getByRole("button", { name: /अंग्रेज़ी \(EN\)/ }));
+    await user.click(screen.getByRole("button", { name: /भाषा बदलकर अंग्रेज़ी/ }));
     await waitFor(() => {
       expect(document.documentElement.lang).toBe("en");
       expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("en");
@@ -170,7 +172,7 @@ describe("Bilingual language switcher & persistence", () => {
       await screen.findByRole("heading", { name: "Start a new inspection" }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Switch language to Hindi" }));
+    await user.click(screen.getByRole("button", { name: /Switch language to Hindi/ }));
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "नया निरीक्षण शुरू करें" })).toBeInTheDocument();
       expect(
@@ -365,10 +367,10 @@ describe("Bilingual language switcher & persistence", () => {
     expect(screen.getByRole("button", { name: "AI हाइलाइट्स" })).toBeInTheDocument();
 
     // Taxonomy & Legend & Table in Hindi, while MOCK DATA badge token (D-005) and percentages stay intact
+    expect(await screen.findByText("42%")).toBeInTheDocument();
     expect(screen.getAllByText("कंक्रीट").length).toBeGreaterThan(0);
     expect(screen.getAllByText("लोहा (धातु)").length).toBeGreaterThan(0);
     expect(screen.getAllByText("MOCK DATA").length).toBeGreaterThan(0);
-    expect(screen.getByText("42%")).toBeInTheDocument();
 
     // Human review actions in Hindi
     expect(screen.getAllByRole("button", { name: "पुष्टि करें" }).length).toBeGreaterThan(0);

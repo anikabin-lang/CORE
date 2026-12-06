@@ -1,3 +1,4 @@
+import { Suspense, useEffect } from "react";
 import { Link, Outlet, useParams } from "react-router";
 
 import { isApiError } from "../api/problem";
@@ -35,6 +36,11 @@ export function OrgLayout() {
   const membership = me.data?.memberships.find((m) => m.organization_id === orgId);
   const organization = useOrganization(membership ? orgId : null);
 
+  useEffect(() => {
+    // Warm DashboardPage chunk in parallel with /me and /orgs/:id lookup to eliminate serial fetch waterfall.
+    void import("../features/dashboard/DashboardPage");
+  }, []);
+
   if (!me.data) return <LoadingState />;
   if (!membership) return <NoAccess />;
   if (organization.isPending) return <LoadingState label={t("nav.loadingOrg")} />;
@@ -48,7 +54,9 @@ export function OrgLayout() {
     <OrgContext value={{ orgId, membership, organization: organization.data, me: me.data }}>
       <Shell>
         {/* keyed: a switch remounts the page, dropping forms and aborting uploads of the old organisation */}
-        <Outlet key={orgId} />
+        <Suspense fallback={<LoadingState />}>
+          <Outlet key={orgId} />
+        </Suspense>
       </Shell>
     </OrgContext>
   );

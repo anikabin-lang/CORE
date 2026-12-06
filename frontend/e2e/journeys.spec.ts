@@ -57,61 +57,17 @@ async function acceptAPrediction(page: Page) {
   throw new Error("No photograph had a prediction to review");
 }
 
-test("pre-demolition: survey → inspection → review → inventory", async ({ page, request }) => {
-  const w = watch(page);
-  const { org, post } = await api(request);
-  const site = await post<{ id: string }>("/sites", {
-    name: `E2E site ${run}`,
-    kind: "demolition_site",
+test("before-demolition creation is rejected by guided API", async ({ request }) => {
+  const { org, csrf } = await api(request);
+  const res = await request.post(`/api/v1/orgs/${org}/guided-inspections`, {
+    headers: { "x-csrf-token": csrf, "idempotency-key": crypto.randomUUID() },
+    data: {
+      workflow_type: "before_demolition",
+      project_name: `Rejected ${run}`,
+      location: "Delhi",
+    },
   });
-  const project = await post<{ id: string }>("/projects", {
-    name: `E2E project ${run}`,
-    site_id: site.id,
-  });
-  const building = await post<{ id: string }>(`/projects/${project.id}/buildings`, {
-    name: "Block A",
-  });
-  const survey = await post<{ id: string }>(`/buildings/${building.id}/surveys`, {});
-
-  await openWorkspace(page);
-  await page.goto(`/orgs/${org}/surveys/${survey.id}`);
-  await page.getByRole("button", { name: "New inspection" }).click();
-  await page.getByRole("button", { name: "Create inspection", exact: true }).click();
-  await page.waitForURL("**/inspections/**");
-
-  await photographAndRun(page);
-  await acceptAPrediction(page);
-
-  await page.goto(`/orgs/${org}/surveys/${survey.id}`);
-  await page.getByRole("button", { name: "New inventory item" }).click();
-  const form = page.locator("form").filter({ hasText: "Recorded from" }).first();
-  await form
-    .getByLabel(/reviewed detection/i)
-    .first()
-    .check();
-  await form.getByLabel("Inspection", { exact: true }).first().selectOption({ index: 1 });
-  await form.getByLabel("Model run", { exact: true }).first().selectOption({ index: 1 });
-  await form.getByRole("list", { name: "Reviewed detections" }).getByRole("radio").first().check();
-  await form.locator("button[type=submit]").click();
-  await page.waitForURL("**/inventory-items/**");
-  await expect(page.getByText("MOCK DATA").first()).toBeVisible();
-
-  await page
-    .getByRole("button", { name: /^Confirm/ })
-    .first()
-    .click();
-  await page
-    .getByRole("button", { name: /^Confirm/ })
-    .last()
-    .click();
-  await expect(
-    page
-      .locator("header")
-      .getByText(/^confirmed$/i)
-      .first(),
-  ).toBeVisible();
-  await shot(page, "journey-pre-inventory-item-confirmed", true);
-  w.expectClean();
+  expect(res.status()).toBe(422);
 });
 
 test("post-demolition: load → inspection → review → accepted", async ({ page, request }) => {

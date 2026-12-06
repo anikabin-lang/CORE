@@ -80,15 +80,44 @@ function DrawLayer({
     if (box && box.w >= 0.01 && box.h >= 0.01) onEnd();
   };
 
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const base = box ?? { x: 0.25, y: 0.25, w: 0.3, h: 0.3 };
+    const step = 0.02;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (base.w >= 0.01 && base.h >= 0.01) onEnd();
+      return;
+    }
+    let next: Box | null = null;
+    if (e.shiftKey) {
+      if (e.key === "ArrowRight") next = { ...base, w: Math.min(1 - base.x, base.w + step) };
+      else if (e.key === "ArrowLeft") next = { ...base, w: Math.max(0.02, base.w - step) };
+      else if (e.key === "ArrowDown") next = { ...base, h: Math.min(1 - base.y, base.h + step) };
+      else if (e.key === "ArrowUp") next = { ...base, h: Math.max(0.02, base.h - step) };
+    } else {
+      if (e.key === "ArrowRight") next = { ...base, x: Math.min(1 - base.w, base.x + step) };
+      else if (e.key === "ArrowLeft") next = { ...base, x: Math.max(0, base.x - step) };
+      else if (e.key === "ArrowDown") next = { ...base, y: Math.min(1 - base.h, base.y + step) };
+      else if (e.key === "ArrowUp") next = { ...base, y: Math.max(0, base.y - step) };
+    }
+    if (next) {
+      e.preventDefault();
+      onChange(clampBox(next));
+    }
+  };
+
   return (
     <div
       ref={layer}
+      tabIndex={0}
+      role="application"
       className={styles.drawLayer}
       aria-label={t("review.dragToOutlineAria")}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
+      onKeyDown={onKeyDown}
     />
   );
 }
@@ -484,6 +513,7 @@ export function PhotoViewer({
                       ref={stageImgRef}
                       src={src}
                       alt={t("review.stageImgAlt", { title })}
+                      decoding="async"
                       className={styles.image}
                     />
                     <Overlay
@@ -602,6 +632,8 @@ export function PhotoViewer({
                             <img
                               src={(item.thumbnail_url ?? item.preview_url)!}
                               alt=""
+                              loading="lazy"
+                              decoding="async"
                               className={styles.thumbImg}
                             />
                           ) : (

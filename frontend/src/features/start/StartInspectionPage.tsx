@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Building2, Truck } from "lucide-react";
+import { Truck } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
@@ -31,12 +31,10 @@ import styles from "./StartInspectionPage.module.css";
 function buildGuidedSchema(t: ReturnType<typeof useI18n>["t"]) {
   return z
     .object({
-      workflow_type: z.enum(["before_demolition", "after_demolition"]),
       project_mode: z.enum(["new", "existing"]),
       project_id: z.string(),
       project_name: z.string().max(200, t("common.maxChars", { max: 200 })),
       location: z.string().max(1000, t("common.maxChars", { max: 1000 })),
-      building_name: z.string().max(200, t("common.maxChars", { max: 200 })),
       load_reference: z.string().max(100, t("common.maxChars", { max: 100 })),
       vehicle_registration: z.string().max(50, t("common.maxChars", { max: 50 })),
       level: z.string().max(100, t("common.maxChars", { max: 100 })),
@@ -67,7 +65,7 @@ function buildGuidedSchema(t: ReturnType<typeof useI18n>["t"]) {
           message: t("start.errExistingProjectRequired"),
         });
       }
-      if (v.workflow_type === "after_demolition" && v.withWeighbridge) {
+      if (v.withWeighbridge) {
         checkWeighbridge(v, ctx, t);
       }
     });
@@ -79,7 +77,6 @@ const SERVER_FIELDS = [
   "project_id",
   "project_name",
   "location",
-  "building_name",
   "load_reference",
   "vehicle_registration",
   "level",
@@ -106,9 +103,6 @@ export function StartInspectionPage() {
     (p) => p.status === "planned" || p.status === "active",
   );
 
-  const rawType = params.get("type");
-  const initialType: Values["workflow_type"] =
-    rawType === "before_demolition" ? "before_demolition" : "after_demolition";
   const initialProjectId = params.get("project_id") ?? "";
   const initialMode: Values["project_mode"] =
     !canCreateProject || initialProjectId !== "" ? "existing" : "new";
@@ -120,12 +114,10 @@ export function StartInspectionPage() {
     resolver: zodResolver(guidedSchema),
     defaultValues: {
       ...wbDefaults,
-      workflow_type: initialType,
       project_mode: initialMode,
       project_id: initialProjectId,
       project_name: "",
       location: "",
-      building_name: "",
       load_reference: "",
       vehicle_registration: "",
       level: "",
@@ -134,7 +126,6 @@ export function StartInspectionPage() {
     },
   });
 
-  const workflowType = useWatch({ control, name: "workflow_type" });
   const projectMode = useWatch({ control, name: "project_mode" });
   const withWb = useWatch({ control, name: "withWeighbridge" });
   const wbMode = useWatch({ control, name: "mode" });
@@ -153,28 +144,17 @@ export function StartInspectionPage() {
 
   const onSubmit = handleSubmit(async (v) => {
     setFormError(null);
-    const body =
-      v.workflow_type === "before_demolition"
-        ? {
-            workflow_type: "before_demolition" as const,
-            project_id: v.project_mode === "existing" ? v.project_id : null,
-            project_name: v.project_mode === "new" ? blank(v.project_name) : null,
-            location: v.project_mode === "new" ? blank(v.location) : null,
-            building_name: blank(v.building_name),
-            level: blank(v.level),
-            zone_or_room: blank(v.zone_or_room),
-          }
-        : {
-            workflow_type: "after_demolition" as const,
-            project_id: v.project_mode === "existing" ? v.project_id : null,
-            project_name: v.project_mode === "new" ? blank(v.project_name) : null,
-            location: v.project_mode === "new" ? blank(v.location) : null,
-            load_reference: blank(v.load_reference),
-            vehicle_registration: blank(v.vehicle_registration),
-            level: blank(v.level),
-            zone_or_room: blank(v.zone_or_room),
-            weighbridge: v.withWeighbridge ? toWeighbridgeBody(v) : null,
-          };
+    const body = {
+      workflow_type: "after_demolition" as const,
+      project_id: v.project_mode === "existing" ? v.project_id : null,
+      project_name: v.project_mode === "new" ? blank(v.project_name) : null,
+      location: v.project_mode === "new" ? blank(v.location) : null,
+      load_reference: blank(v.load_reference),
+      vehicle_registration: blank(v.vehicle_registration),
+      level: blank(v.level),
+      zone_or_room: blank(v.zone_or_room),
+      weighbridge: v.withWeighbridge ? toWeighbridgeBody(v) : null,
+    };
     try {
       const res = await create.mutateAsync({ body, idempotencyKey: idemKey });
       toast.push("info", t("start.readyToast"));
@@ -207,40 +187,14 @@ export function StartInspectionPage() {
         onSubmit={(e) => void onSubmit(e)}
         noValidate
       >
-        <fieldset className={styles.fieldset}>
-          <legend className={styles.legend}>{t("start.step1Legend")}</legend>
-          <div className={styles.choices}>
-            <label className={styles.choice}>
-              <input
-                type="radio"
-                className={styles.radio}
-                value="before_demolition"
-                {...register("workflow_type")}
-              />
-              <span className={`${styles.choiceTag} ${styles.tagSky}`}>
-                <Building2 size={14} aria-hidden="true" />
-                {t("dashboard.workflowBefore")}
-              </span>
-              <strong>{t("start.beforeTitle")}</strong>
-              <span>{t("start.beforeDesc")}</span>
-            </label>
-
-            <label className={styles.choice}>
-              <input
-                type="radio"
-                className={styles.radio}
-                value="after_demolition"
-                {...register("workflow_type")}
-              />
-              <span className={`${styles.choiceTag} ${styles.tagMint}`}>
-                <Truck size={14} aria-hidden="true" />
-                {t("dashboard.workflowAfter")}
-              </span>
-              <strong>{t("start.afterTitle")}</strong>
-              <span>{t("start.afterDesc")}</span>
-            </label>
-          </div>
-        </fieldset>
+        <div className={styles.workflowSummary} aria-label={t("dashboard.afterCardAria")}>
+          <span className={`${styles.choiceTag} ${styles.tagMint}`}>
+            <Truck size={14} aria-hidden="true" />
+            {t("dashboard.workflowAfter")}
+          </span>
+          <strong>{t("start.afterTitle")}</strong>
+          <span>{t("start.afterDesc")}</span>
+        </div>
 
         {canCreateProject && reusableProjects.length > 0 ? (
           <div className={styles.modeBar}>
@@ -311,36 +265,21 @@ export function StartInspectionPage() {
         )}
 
         <details className={styles.optional}>
-          <summary>
-            {workflowType === "before_demolition"
-              ? t("start.beforeOptionalToggle")
-              : t("start.afterOptionalToggle")}
-          </summary>
+          <summary>{t("start.afterOptionalToggle")}</summary>
           <div className={styles.optionalBody}>
             <FormGrid>
-              {workflowType === "before_demolition" ? (
-                <TextField
-                  label={t("start.buildingNameLabel")}
-                  placeholder={t("start.buildingPlaceholderDefault")}
-                  error={err.building_name?.message}
-                  {...register("building_name")}
-                />
-              ) : (
-                <>
-                  <TextField
-                    label={t("start.loadRefLabel")}
-                    placeholder={t("start.loadRefPlaceholder")}
-                    error={err.load_reference?.message}
-                    {...register("load_reference")}
-                  />
-                  <TextField
-                    label={t("start.vehicleRegLabel")}
-                    placeholder={t("start.vehicleRegPlaceholder")}
-                    error={err.vehicle_registration?.message}
-                    {...register("vehicle_registration")}
-                  />
-                </>
-              )}
+              <TextField
+                label={t("start.loadRefLabel")}
+                placeholder={t("start.loadRefPlaceholder")}
+                error={err.load_reference?.message}
+                {...register("load_reference")}
+              />
+              <TextField
+                label={t("start.vehicleRegLabel")}
+                placeholder={t("start.vehicleRegPlaceholder")}
+                error={err.vehicle_registration?.message}
+                {...register("vehicle_registration")}
+              />
               <TextField
                 label={t("start.levelLabel")}
                 placeholder={t("start.levelPlaceholder")}
@@ -355,17 +294,11 @@ export function StartInspectionPage() {
               />
             </FormGrid>
 
-            {workflowType === "after_demolition" ? (
-              <>
-                <label className={styles.check}>
-                  <input type="checkbox" {...register("withWeighbridge")} />
-                  {t("start.recordWeighbridgeNow")}
-                </label>
-                {withWb ? (
-                  <WeighbridgeFields register={register} errors={err} mode={wbMode} />
-                ) : null}
-              </>
-            ) : null}
+            <label className={styles.check}>
+              <input type="checkbox" {...register("withWeighbridge")} />
+              {t("start.recordWeighbridgeNow")}
+            </label>
+            {withWb ? <WeighbridgeFields register={register} errors={err} mode={wbMode} /> : null}
           </div>
         </details>
 

@@ -266,25 +266,15 @@ export class OpsBackend {
             building_id: String(params["id"]),
           }),
       ),
-      http.post(`${O}/buildings/:id/surveys`, async ({ request, params }) => {
+      http.post(`${O}/buildings/:id/surveys`, ({ request, params }) => {
         const denied = this.gate(request, org(params), "project");
         if (denied) return denied;
         const building = this.find(org(params), "buildings", String(params["id"]));
-        const body = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json(
-          this.add(org(params), "surveys", {
-            building_id: params["id"],
-            project_id: building?.["project_id"],
-            site_id: building?.["site_id"],
-            status: "draft",
-            surveyor_user_id: null,
-            surveyor_name: null,
-            started_on: null,
-            completed_on: null,
-            summary: null,
-            ...body,
-          }),
-          { status: 201 },
+        if (!building) return problem(404, "not_found", "Building not found.");
+        return problem(
+          422,
+          "validation_error",
+          "Pre-demolition surveys are not supported; CORE focuses exclusively on after-demolition workflows.",
         );
       }),
       http.get(`${O}/surveys/:id`, ({ request, params }) => {
@@ -384,17 +374,23 @@ export class OpsBackend {
         const denied = this.gate(request, orgId, "inspection");
         if (denied) return denied;
         const body = (await request.json()) as {
-          workflow_type: "before_demolition" | "after_demolition";
+          workflow_type: string;
           project_id?: string | null;
           project_name?: string | null;
           location?: string | null;
-          building_name?: string | null;
           load_reference?: string | null;
           vehicle_registration?: string | null;
           level?: string | null;
           zone_or_room?: string | null;
           weighbridge?: Record<string, unknown> | null;
         };
+        if (body.workflow_type !== "after_demolition") {
+          return problem(
+            422,
+            "validation_error",
+            "Only after_demolition inspections are supported.",
+          );
+        }
         if (!body.project_id) {
           const deniedProj = this.gate(request, orgId, "project");
           if (deniedProj) return deniedProj;
@@ -404,8 +400,7 @@ export class OpsBackend {
         if (!project) {
           const site = this.add(orgId, "sites", {
             name: body.location ?? "Site",
-            kind:
-              body.workflow_type === "before_demolition" ? "demolition_site" : "recovery_facility",
+            kind: "recovery_facility",
             address: body.location ?? null,
             latitude: null,
             longitude: null,
@@ -421,59 +416,6 @@ export class OpsBackend {
             end_date: null,
             description: null,
           });
-        }
-        if (body.workflow_type === "before_demolition") {
-          const building = this.add(orgId, "buildings", {
-            project_id: project.id,
-            site_id: siteId,
-            name: body.building_name ?? project["name"],
-            address_or_reference: body.location ?? null,
-            use_type: null,
-            storeys: null,
-            year_built: null,
-            gross_floor_area_m2: null,
-            notes: null,
-            archived_at: null,
-          });
-          const survey = this.add(orgId, "surveys", {
-            building_id: building.id,
-            project_id: project.id,
-            site_id: siteId,
-            status: "in_progress",
-            surveyor_user_id: null,
-            surveyor_name: null,
-            started_on: null,
-            completed_on: null,
-            summary: null,
-          });
-          const inspection = this.add(orgId, "inspections", {
-            context: "pre_demolition",
-            survey_id: survey.id,
-            load_id: null,
-            level: body.level ?? null,
-            zone_or_room: body.zone_or_room ?? null,
-            location_note: null,
-            status: "open",
-            completed_at: null,
-            voided_at: null,
-            void_reason: null,
-            created_by: null,
-          });
-          return HttpResponse.json(
-            {
-              inspection_id: inspection.id,
-              workflow_type: body.workflow_type,
-              context: "pre_demolition",
-              site_id: siteId,
-              project_id: project.id,
-              building_id: building.id,
-              survey_id: survey.id,
-              load_id: null,
-              weighbridge_id: null,
-              inspection: this.inspectionOut(inspection),
-            },
-            { status: 201 },
-          );
         }
         const loadRec = this.add(orgId, "loads", {
           site_id: siteId,
@@ -563,31 +505,39 @@ export class OpsBackend {
         if (body.status === "void") rec["void_reason"] = body.void_reason ?? null;
         return HttpResponse.json(this.inspectionOut(rec));
       }),
-      ...(["surveys", "loads"] as const).map((kind) =>
-        http.post(`${O}/${kind}/:id/inspections`, async ({ request, params }) => {
-          const denied = this.gate(request, org(params), "inspection");
-          if (denied) return denied;
-          const parent = this.find(org(params), kind, String(params["id"]));
-          if (!parent) return problem(404, "not_found", "Not found.");
-          if (!INSPECTION_ACCEPTS[kind].includes(String(parent["status"])))
-            return problem(
-              409,
-              "conflict",
-              `A ${String(parent["status"])} ${kind === "surveys" ? "survey" : "load"} accepts no new inspections.`,
-            );
-          const body = (await request.json()) as Record<string, unknown>;
-          const rec = this.add(org(params), "inspections", {
-            context: kind === "surveys" ? "pre_demolition" : "incoming_load",
-            [kind === "surveys" ? "survey_id" : "load_id"]: parent.id,
-            status: "open",
-            ...body,
-          });
-          // the first inspection starts the parent, as the server does
-          if (parent["status"] === "draft") parent["status"] = "in_progress";
-          if (parent["status"] === "received") parent["status"] = "inspecting";
-          return HttpResponse.json(this.inspectionOut(rec), { status: 201 });
-        }),
-      ),
+      http.post(`${O}/surveys/:id/inspections`, ({ request, params }) => {
+        const denied = this.gate(request, org(params), "inspection");
+        if (denied) return denied;
+        const parent = this.find(org(params), "surveys", String(params["id"]));
+        if (!parent) return problem(404, "not_found", "Not found.");
+        return problem(
+          422,
+          "validation_error",
+          "Before-demolition inspections are not supported; CORE focuses exclusively on after-demolition inspections.",
+        );
+      }),
+      http.post(`${O}/loads/:id/inspections`, async ({ request, params }) => {
+        const denied = this.gate(request, org(params), "inspection");
+        if (denied) return denied;
+        const parent = this.find(org(params), "loads", String(params["id"]));
+        if (!parent) return problem(404, "not_found", "Not found.");
+        if (!INSPECTION_ACCEPTS.loads.includes(String(parent["status"])))
+          return problem(
+            409,
+            "conflict",
+            `A ${String(parent["status"])} load accepts no new inspections.`,
+          );
+        const body = (await request.json()) as Record<string, unknown>;
+        const rec = this.add(org(params), "inspections", {
+          context: "incoming_load",
+          load_id: parent.id,
+          status: "open",
+          ...body,
+        });
+        // the first inspection starts the parent, as the server does
+        if (parent["status"] === "received") parent["status"] = "inspecting";
+        return HttpResponse.json(this.inspectionOut(rec), { status: 201 });
+      }),
       // media
       http.get(`${O}/media`, ({ request, params }) => {
         if (this.failList)

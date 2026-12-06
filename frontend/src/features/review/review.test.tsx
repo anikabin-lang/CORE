@@ -62,14 +62,19 @@ interface Seen {
   addedPosts: { mediaId: string; body: Record<string, unknown> }[];
 }
 
-function boot(role: Role, status = "open", runStatus: string = "succeeded") {
+function boot(
+  role: Role,
+  status = "open",
+  runStatus: string = "succeeded",
+  context: "incoming_load" | "pre_demolition" = "incoming_load",
+) {
   const backend = new FakeBackend({ memberships: [membership(ORG_A, "Alpha", role)] });
   const ops = new OpsBackend(backend);
   const site = ops.add(ORG_A, "sites", { name: "Site", kind: "demolition_site" });
   const inspection: Rec = ops.add(ORG_A, "inspections", {
-    context: "pre_demolition",
-    survey_id: "s-1",
-    load_id: null,
+    context,
+    survey_id: context === "pre_demolition" ? "s-1" : null,
+    load_id: context === "incoming_load" ? "loa-1" : null,
     status,
     site_id: site.id,
   });
@@ -331,6 +336,22 @@ describe("model runs and automatic workbench opening", () => {
     expect(
       within(panel).queryByRole("button", { name: "Start AI analysis" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("preserves historical pre-demolition results without offering Start AI analysis", async () => {
+    boot("reviewer", "open", "succeeded", "pre_demolition");
+    const panel = await screen.findByRole("region", { name: "AI analysis" });
+    expect(
+      await within(panel).findByText(
+        /AI analysis is currently active only for after-demolition debris loads/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(panel).queryByRole("button", { name: "Start AI analysis" }),
+    ).not.toBeInTheDocument();
+    expect(
+      await within(panel).findByRole("button", { name: "View AI results" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -674,9 +695,9 @@ describe("photograph viewer and review", () => {
     const ops = new OpsBackend(backend);
     const site = ops.add(ORG_A, "sites", { name: "Site", kind: "demolition_site" });
     const inspection: Rec = ops.add(ORG_A, "inspections", {
-      context: "pre_demolition",
-      survey_id: "s-1",
-      load_id: null,
+      context: "incoming_load",
+      survey_id: null,
+      load_id: "loa-1",
       status: "open",
       site_id: site.id,
     });
@@ -734,7 +755,7 @@ describe("photograph viewer and review", () => {
         inspection_id: inspection.id,
         status: "succeeded",
         source: "live",
-        context: "pre_demolition_components",
+        context: "incoming_load_materials",
         tasks: ["region", "composition"],
         progress: { succeeded: 2, failed: 0, cancelled: 0, pending: 0, total: 2 },
       },

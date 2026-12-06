@@ -553,19 +553,6 @@
         "additionalProperties": false,
         "description": "Minimal onboarding payload: creates a project/hierarchy or attaches to an existing one.",
         "properties": {
-          "building_name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Building Name"
-          },
           "level": {
             "anyOf": [
               {
@@ -679,10 +666,8 @@
             ]
           },
           "workflow_type": {
-            "enum": [
-              "before_demolition",
-              "after_demolition"
-            ],
+            "const": "after_demolition",
+            "default": "after_demolition",
             "title": "Workflow Type",
             "type": "string"
           },
@@ -700,9 +685,6 @@
             "title": "Zone Or Room"
           }
         },
-        "required": [
-          "workflow_type"
-        ],
         "title": "GuidedInspectionCreate",
         "type": "object"
       },
@@ -783,10 +765,7 @@
             "title": "Weighbridge Id"
           },
           "workflow_type": {
-            "enum": [
-              "before_demolition",
-              "after_demolition"
-            ],
+            "const": "after_demolition",
             "title": "Workflow Type",
             "type": "string"
           }

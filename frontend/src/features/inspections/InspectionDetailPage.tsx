@@ -172,11 +172,13 @@ export function InspectionDetailPage() {
           <MediaSection
             title={t("media.sectionTitle")}
             target={{ inspectionId: i.id }}
-            canUpload={canWrite}
+            canUpload={canWrite && i.context !== "pre_demolition"}
             closedReason={
-              i.status === "open"
-                ? null
-                : t("inspections.closedMediaReason", { status: localizeStatus(i.status) })
+              i.context === "pre_demolition"
+                ? t("inspections.beforeDeferredNote")
+                : i.status === "open"
+                  ? null
+                  : t("inspections.closedMediaReason", { status: localizeStatus(i.status) })
             }
             onOpen={(m) => setOpenMediaId(m.id)}
             selectedId={openMediaId}

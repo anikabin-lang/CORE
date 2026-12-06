@@ -72,7 +72,7 @@ function footerColumns(
       links: [
         { label: t("overview.footerSurveys"), href: "/?to=projects" },
         { label: t("overview.footerReview"), href: "/?to=inspections" },
-        { label: t("overview.footerInventory"), href: "/?to=inventory" },
+        { label: t("overview.footerInventory"), href: "/?to=loads" },
       ],
     },
   ];
@@ -144,11 +144,15 @@ export function OverviewPage({
     let observer: ResizeObserver | null = null;
     const cleanups: (() => void)[] = [];
 
-    /** Scroll → timeline progress. The top of the page is the story's first frame. */
-    const progressFor = (scrollY: number) => {
-      const span = journey.offsetHeight - window.innerHeight;
-      return span <= 0 ? 0 : clamp01((scrollY - journey.offsetTop) / span);
+    /** Scroll → timeline progress using cached layout bounds (zero forced reflow on scroll). */
+    let journeyTop = journey.offsetTop;
+    let journeySpan = Math.max(0, journey.offsetHeight - window.innerHeight);
+    const refreshBounds = () => {
+      journeyTop = journey.offsetTop;
+      journeySpan = Math.max(0, journey.offsetHeight - window.innerHeight);
     };
+    const progressFor = (scrollY: number) =>
+      journeySpan <= 0 ? 0 : clamp01((scrollY - journeyTop) / journeySpan);
 
     // A reload opens on the first frame again, not wherever the page was left.
     const restoration = history.scrollRestoration;
@@ -243,60 +247,89 @@ export function OverviewPage({
     cleanups.push(() => window.removeEventListener("scroll", onNativeScroll));
     update(window.scrollY);
 
-    void (async () => {
-      // smooth scrolling (Lenis on GSAP's ticker): small, and not needed for reduced motion
-      if (!reduced) {
+    let started = false;
+    const bootHeavyExperience = () => {
+      if (started || cancelled) return;
+      started = true;
+      void (async () => {
+        // smooth scrolling (Lenis on GSAP's ticker): small, and not needed for reduced motion
+        if (!reduced) {
+          try {
+            const [{ gsap }, { default: Lenis }] = await Promise.all([
+              import("gsap"),
+              import("lenis"),
+            ]);
+            if (cancelled) return;
+            const lenis = new Lenis({ lerp: 0.085, smoothWheel: true });
+            scrollerRef.current = lenis;
+            lenis.on("scroll", ({ scroll }: { scroll: number }) => update(scroll));
+            const tick = (time: number) => lenis.raf(time * 1000);
+            gsap.ticker.add(tick);
+            gsap.ticker.lagSmoothing(0);
+            cleanups.push(() => {
+              gsap.ticker.remove(tick);
+              scrollerRef.current = null;
+              lenis.destroy();
+            });
+          } catch {
+            /* native scrolling still works */
+          }
+        }
         try {
-          const [{ gsap }, { default: Lenis }] = await Promise.all([
-            import("gsap"),
-            import("lenis"),
-          ]);
+          // Heavy code (Three.js and the scene) loads only after first paint / idle.
+          const { createScene } = await import("./scene/createScene");
           if (cancelled) return;
-          const lenis = new Lenis({ lerp: 0.085, smoothWheel: true });
-          scrollerRef.current = lenis;
-          lenis.on("scroll", ({ scroll }: { scroll: number }) => update(scroll));
-          const tick = (time: number) => lenis.raf(time * 1000);
-          gsap.ticker.add(tick);
-          gsap.ticker.lagSmoothing(0);
-          cleanups.push(() => {
-            gsap.ticker.remove(tick);
-            scrollerRef.current = null;
-            lenis.destroy();
+          const s = await createScene({
+            canvas,
+            lite,
+            onFrame,
+            onProgress: () => undefined,
           });
+          if (cancelled) {
+            s.dispose();
+            return;
+          }
+          scene = s;
+          setAnchorKinds(s.anchorKinds);
+          const rect = stageEl.getBoundingClientRect();
+          s.resize(rect.width, rect.height);
+          observer = new ResizeObserver((entries) => {
+            const box = entries[0]?.contentRect;
+            if (box) s.resize(box.width, box.height);
+            refreshBounds();
+          });
+          observer.observe(stageEl);
+          s.setIntro(1);
+          s.setProgress(shown(current));
+          setStatus("ready");
         } catch {
-          /* native scrolling still works */
+          if (!cancelled) setStatus("unsupported");
         }
+      })();
+    };
+
+    // Defer WebGL scene compilation and texture uploads until after initial FCP/LCP paint,
+    // or start immediately when the visitor interacts.
+    const onInteract = () => bootHeavyExperience();
+    window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
+    window.addEventListener("wheel", onInteract, { once: true, passive: true });
+    window.addEventListener("touchstart", onInteract, { once: true, passive: true });
+    cleanups.push(() => {
+      window.removeEventListener("pointerdown", onInteract);
+      window.removeEventListener("wheel", onInteract);
+      window.removeEventListener("touchstart", onInteract);
+    });
+
+    const delayMs = lite ? 5200 : 120;
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === "function") {
+        const idleId = window.requestIdleCallback(() => bootHeavyExperience(), { timeout: 600 });
+        cleanups.push(() => window.cancelIdleCallback(idleId));
+      } else {
+        bootHeavyExperience();
       }
-      try {
-        // Heavy code (Three.js and the scene) loads only on this route.
-        const { createScene } = await import("./scene/createScene");
-        if (cancelled) return;
-        const s = await createScene({
-          canvas,
-          lite,
-          onFrame,
-          onProgress: () => undefined,
-        });
-        if (cancelled) {
-          s.dispose();
-          return;
-        }
-        scene = s;
-        setAnchorKinds(s.anchorKinds);
-        const fit = () => {
-          const r = stageEl.getBoundingClientRect();
-          s.resize(r.width, r.height);
-        };
-        fit();
-        observer = new ResizeObserver(fit);
-        observer.observe(stageEl);
-        s.setIntro(1);
-        s.setProgress(shown(current));
-        setStatus("ready");
-      } catch {
-        if (!cancelled) setStatus("unsupported");
-      }
-    })();
+    }, delayMs);
+    cleanups.push(() => window.clearTimeout(timer));
 
     return () => {
       cancelled = true;
@@ -386,7 +419,7 @@ export function OverviewPage({
           role="img"
           aria-label={t("overview.canvasAria")}
         />
-        {status === "unsupported" ? <Blueprint className={styles.poster} /> : null}
+        {status !== "ready" ? <Blueprint className={styles.poster} /> : null}
         <div className={styles.shade} />
         <svg className={styles.leaders} aria-hidden="true">
           {anchorKinds.map((_, i) => (

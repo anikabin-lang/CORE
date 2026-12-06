@@ -2,7 +2,7 @@ import { useParams } from "react-router";
 
 import { Badge } from "../../components/Badge";
 import { useI18n } from "../../i18n/I18nProvider";
-import { nextStates, SURVEY, SURVEY_ACCEPTS_INSPECTIONS } from "../../lib/lifecycle";
+import { nextStates, SURVEY } from "../../lib/lifecycle";
 import { can } from "../../lib/permissions";
 import { StatusActions } from "../common/StatusActions";
 import { Breadcrumbs, Facts, Loaded, PageHeader, Section } from "../common/ui";
@@ -67,8 +67,9 @@ export function SurveyDetailPage() {
           ) : null}
           <InspectionsSection
             parent={{ surveyId: s.id }}
-            accepts={SURVEY_ACCEPTS_INSPECTIONS.includes(s.status)}
+            accepts={false}
             stateLabel={localizeStatus(s.status)}
+            deferredNote={t("inspections.beforeDeferredNote")}
           />
           <SurveyInventorySection survey={s} />
         </>
