@@ -1,0 +1,263 @@
+{
+ "architecture": "frozen DINOv2 ViT-S/14 patch tokens + linear 1x1 convolution (384 -> 9), bilinear upsampling",
+ "backbone": {
+  "checkpoint_sha256": "ae1e99fcefd534ed978cdeb8326f08030c96e28b7a81ffcbc98a857c84d14be1",
+  "files": [
+   {
+    "git_blob_sha1": "5664b325e6258d3960fad8c4c1cff958f3cc2272",
+    "name": "config.json",
+    "sha256": null,
+    "size": 547
+   },
+   {
+    "git_blob_sha1": "ff5b47c2edcd1d3556d63c01a65d93b58b9efce1",
+    "name": "preprocessor_config.json",
+    "sha256": null,
+    "size": 436
+   },
+   {
+    "git_blob_sha1": null,
+    "name": "model.safetensors",
+    "sha256": "ae1e99fcefd534ed978cdeb8326f08030c96e28b7a81ffcbc98a857c84d14be1",
+    "size": 88249960
+   }
+  ],
+  "licence": {
+   "basis": "facebookresearch/dinov2 README: 'DINOv2 code and model weights are released under the Apache License 2.0'; LICENSE file Apache-2.0 (checked 2026-12-03)",
+   "canonical_revision_model_card_tag": "apache-2.0",
+   "effective": "Apache-2.0 (per upstream statement; commercial legal clearance NOT independently established)",
+   "files_identical_across_revisions": true,
+   "later_revision": {
+    "change": "README.md only",
+    "date": "2023-09-06",
+    "model_card_tag": "apache-2.0",
+    "sha": "ed25f3a31f01632728cabb09d1542f84ab7b0056"
+   },
+   "note": "Pinned card tag predates the README-only relicensing update; weights/config blobs are identical. Recorded, not resolved; review before commercial use.",
+   "pinned_revision_model_card_tag": "cc-by-nc-4.0"
+  },
+  "local_dir_relative": "models/facebook__dinov2-small/150c8e7bb7cef2d30ec31b13a517af14840ee3f7",
+  "repo": "facebook/dinov2-small",
+  "revision": "ed25f3a31f01632728cabb09d1542f84ab7b0056",
+  "storage_revision": "150c8e7bb7cef2d30ec31b13a517af14840ee3f7",
+  "verified_files": [
+   {
+    "bytes": 547,
+    "file": "config.json",
+    "git_blob_sha1": "5664b325e6258d3960fad8c4c1cff958f3cc2272",
+    "sha256": "1809f83e3bdb1609a501a610ad4a742f4fd8ae44d72ca4aa0df52d1f2ac8628d"
+   },
+   {
+    "bytes": 436,
+    "file": "preprocessor_config.json",
+    "git_blob_sha1": "ff5b47c2edcd1d3556d63c01a65d93b58b9efce1",
+    "sha256": "14e780d86fa1861f8751f868d7f45425b5feb55c38ca26f152ca5097ab30f828"
+   },
+   {
+    "bytes": 88249960,
+    "file": "model.safetensors",
+    "sha256": "ae1e99fcefd534ed978cdeb8326f08030c96e28b7a81ffcbc98a857c84d14be1"
+   }
+  ]
+ },
+ "classes": [
+  {
+   "colour": [
+    127,
+    127,
+    127
+   ],
+   "index": 0,
+   "name": "ignore_container",
+   "role": "non_material_scored",
+   "source_id": 1
+  },
+  {
+   "colour": [
+    31,
+    119,
+    180
+   ],
+   "index": 1,
+   "name": "concrete",
+   "role": "material",
+   "source_id": 2
+  },
+  {
+   "colour": [
+    140,
+    86,
+    75
+   ],
+   "index": 2,
+   "name": "soil_fines",
+   "role": "material",
+   "source_id": 3
+  },
+  {
+   "colour": [
+    255,
+    127,
+    14
+   ],
+   "index": 3,
+   "name": "timber",
+   "role": "material",
+   "source_id": 4
+  },
+  {
+   "colour": [
+    214,
+    39,
+    40
+   ],
+   "index": 4,
+   "name": "plastic_rigid",
+   "role": "material",
+   "source_id": 5
+  },
+  {
+   "colour": [
+    227,
+    119,
+    194
+   ],
+   "index": 5,
+   "name": "plastic_film",
+   "role": "material",
+   "source_id": 6
+  },
+  {
+   "colour": [
+    23,
+    190,
+    207
+   ],
+   "index": 6,
+   "name": "metal_ferrous",
+   "role": "material",
+   "source_id": 7
+  },
+  {
+   "colour": [
+    148,
+    103,
+    189
+   ],
+   "index": 7,
+   "name": "textile",
+   "role": "material",
+   "source_id": 8
+  },
+  {
+   "colour": [
+    188,
+    189,
+    34
+   ],
+   "index": 8,
+   "name": "gypsum_plasterboard",
+   "role": "material",
+   "source_id": 10
+  }
+ ],
+ "contract_taxonomy": {
+  "id": "core-materials-cdwseg",
+  "version": "0.1"
+ },
+ "created_utc": "2026-12-04T21:18:21Z",
+ "environment": {
+  "cuda_available": false,
+  "deterministic_algorithms": false,
+  "numpy": "2.5.3",
+  "pillow": "12.3.0",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "torch": "2.14.0+cpu",
+  "torch_num_threads": 6,
+  "torchvision": "0.29.0+cpu",
+  "transformers": "5.17.0"
+ },
+ "extraction": {
+  "attn_implementation": "eager",
+  "drop_cls": true,
+  "dtype": "float32",
+  "layout": "C,H_patch,W_patch from row-major patch tokens",
+  "output": "last_hidden_state",
+  "register_tokens": 0
+ },
+ "head": {
+  "file": "head.safetensors",
+  "parameters": 3465,
+  "sha256": "8ecdf94e7ab1f42f84420778bf10cc8a0e8a047be496bf41a8d205b442ec9af5"
+ },
+ "inference_defaults": {
+  "device": "cpu",
+  "dtype": "float32",
+  "low_confidence_threshold": 0.5,
+  "low_confidence_threshold_source": "not used by the service"
+ },
+ "input": {
+  "batch_size": 1,
+  "colour": "RGB; transparency flattened on white",
+  "formats": [
+   "JPEG",
+   "PNG",
+   "WEBP"
+  ],
+  "max_pixels": 25000000,
+  "orientation": "EXIF orientation applied before inference"
+ },
+ "limitations": [
+  "Research baseline, not validated for production use or on field sites.",
+  "Recognises only the materials listed here. Brick, glass, ceramics, aerated concrete, stone, PVC and reusable components are not recognised.",
+  "No unknown class: every pixel is assigned one of these classes, including sky, ground, people and unfamiliar materials.",
+  "Percentages are estimated visible area in the photograph, never weight, volume or quantity.",
+  "Rigid plastic and textile are recognised poorly.",
+  "Trained on 301 public photographs of skip bins in one city; selected on 65 validation images.",
+  "Not evaluated on the sealed test set and not field-validated."
+ ],
+ "name": "core-seg-e2-seed123-repro",
+ "output": {
+  "composition_basis": "visible_area_fraction over predicted material pixels (container excluded)",
+  "confidence": "none reported: the softmax values are uncalibrated",
+  "mask": "one class per pixel at the input's upright size"
+ },
+ "package": "core-seg-e2-seed123-repro-v1.0",
+ "preprocessing": {
+  "exif_transpose": false,
+  "long_side": 518,
+  "mean": [
+   0.485,
+   0.456,
+   0.406
+  ],
+  "pad_multiple": 14,
+  "pad_side": "bottom_right",
+  "pad_value_after_normalisation": 0.0,
+  "resample": "BILINEAR",
+  "resize_library": "PIL.Image.resize",
+  "rounding": "round_half_up_exact_integer",
+  "std": [
+   0.229,
+   0.224,
+   0.225
+  ]
+ },
+ "provenance": {
+  "backbone_licence": "see backbone.licence; commercial clearance not independently established",
+  "data_licence": "CDW-Seg v1, CC0-1.0, doi:10.6084/m9.figshare.28573229.v1"
+ },
+ "status": "research_baseline",
+ "taxonomy_version": "candidates-0.1",
+ "test_split_accessed": false,
+ "training": {
+  "dataset": "cdw-seg@v1",
+  "run_id": "e2-20261204T111812Z-1ee8683a",
+  "seed": 123,
+  "selected_epoch": 30,
+  "snapshot": "core-cdw-seg-v1.0-97fac8e5448ccca4",
+  "split": "cdw-seg-v1-inferred-groups-v0"
+ },
+ "version": "v1.0"
+}

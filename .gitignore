@@ -39,6 +39,9 @@ ml/runs/
 *.onnx
 *.ckpt
 *.safetensors
+# the trained linear head (14 KB) is the one weights file that belongs in the repository;
+# the 88 MB DINOv2 backbone is fetched at start-up from its pinned revision and hash-checked
+!ml/model/**/head.safetensors
 
 # Frontend build info
 *.tsbuildinfo

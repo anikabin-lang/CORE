@@ -16,3 +16,6 @@ datasets/manifests/public/codd/v3/reports/evaluation.md -whitespace
 datasets/tools/field/cvat/docker-compose.core.yml -whitespace
 docs/03-ai-and-data/ANNOTATION_WORKFLOW_GUIDE.md -whitespace
 docs/03-ai-and-data/CORE_E5_COMPARISON_REPORT_v0.1.md -whitespace
+
+# the model package is hash-checked byte for byte: never convert its line endings
+ml/model/** -text
