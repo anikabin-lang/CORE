@@ -42,6 +42,9 @@ function ProgressSummary({ run }: { run: ModelRun }) {
   );
 }
 
+const isViewable = (run: ModelRun) =>
+  run.status === "succeeded" || run.status === "partially_succeeded";
+
 function RunActions({
   orgId,
   run,
@@ -63,37 +66,33 @@ function RunActions({
   const retryable = run.progress.failed + run.progress.cancelled > 0;
   const active = isActiveRun(run);
   const busy = actions.cancel.isPending || actions.reconcile.isPending || actions.retry.isPending;
+  const retry = () =>
+    actions.retry.mutate(retryKey, {
+      onSuccess: (next) => {
+        setRetryKey(newIdempotencyKey());
+        onStarted(next.id);
+      },
+    });
 
   return (
     <div className={styles.runActions}>
-      {run.status === "succeeded" || run.status === "partially_succeeded" ? (
+      {isViewable(run) ? (
         <Button variant={selected ? "secondary" : "primary"} onClick={() => onSelect(run.id)}>
           {selected ? t("review.viewingResults") : t("review.viewAiResultsButton")}
         </Button>
       ) : null}
       {canRun && active ? (
-        <Button variant="danger" busy={busy} onClick={() => actions.cancel.mutate()}>
-          {t("review.cancelRun")}
-        </Button>
-      ) : null}
-      {canRun && active ? (
-        <Button variant="secondary" busy={busy} onClick={() => actions.reconcile.mutate()}>
-          {t("review.reconcile")}
-        </Button>
+        <>
+          <Button variant="danger" busy={busy} onClick={() => actions.cancel.mutate()}>
+            {t("review.cancelRun")}
+          </Button>
+          <Button variant="secondary" busy={busy} onClick={() => actions.reconcile.mutate()}>
+            {t("review.reconcile")}
+          </Button>
+        </>
       ) : null}
       {canRun && !active && retryable ? (
-        <Button
-          variant="secondary"
-          busy={busy}
-          onClick={() =>
-            actions.retry.mutate(retryKey, {
-              onSuccess: (next) => {
-                setRetryKey(newIdempotencyKey());
-                onStarted(next.id);
-              },
-            })
-          }
-        >
+        <Button variant="secondary" busy={busy} onClick={retry}>
           {t("review.retryFailedPhotos")}
         </Button>
       ) : null}
@@ -145,6 +144,82 @@ function RunInputs({ orgId, runId, photos }: { orgId: string; runId: string; pho
   );
 }
 
+interface Readiness {
+  aiEnabled: boolean;
+  open: boolean;
+  processingVideos: number;
+  ready: number;
+  videoFrames: number;
+  inspectionStatus: string;
+}
+
+/** The one line under the heading: what the inspection is waiting for, or why it is closed. */
+function useAnalysisSummary(r: Readiness): string {
+  const { t, formatNumber, localizeStatus } = useI18n();
+  if (!r.aiEnabled) return t("review.beforeAiDeferredNote");
+  if (!r.open) {
+    return t("review.closedInspectionNoRuns", { status: localizeStatus(r.inspectionStatus) });
+  }
+  if (r.processingVideos > 0) {
+    return r.processingVideos === 1
+      ? t("review.extractingFramesSingle")
+      : t("review.extractingFramesBanner", { count: formatNumber(r.processingVideos) });
+  }
+  if (r.ready === 0) return t("review.uploadPrompt");
+  let framesPart = "";
+  if (r.videoFrames === 1) framesPart = t("review.readyFramesPartSingle");
+  else if (r.videoFrames > 1) {
+    framesPart = t("review.readyFramesPart", { frames: formatNumber(r.videoFrames) });
+  }
+  return r.ready === 1
+    ? t("review.readySummarySingle", { framesPart })
+    : t("review.readySummary", { count: formatNumber(r.ready), framesPart });
+}
+
+/** The banner for the selected run: working, partly failed, or failed. */
+function RunNotice({ run }: { run: ModelRun }) {
+  const { t, formatNumber } = useI18n();
+  if (isActiveRun(run)) {
+    return (
+      <div className={styles.activeBanner} role="status" aria-live="polite">
+        <div className={styles.activeBannerHeader}>
+          <StatusBadge status={run.status} />
+          <strong>{t("review.analysingHeading")}</strong>
+          {run.source === "mock" ? <SourceBadge source="mock" /> : null}
+        </div>
+        <ProgressSummary run={run} />
+        <p className={styles.small}>{t("review.autoOpenNote")}</p>
+      </div>
+    );
+  }
+  if (run.status === "partially_succeeded") {
+    const failed = formatNumber(run.progress.failed);
+    return (
+      <div className={styles.partialAlert} role="status">
+        <strong>
+          {run.progress.succeeded === 1
+            ? t("review.partialSucceededSingle", { failed })
+            : t("review.partialSucceededTitle", {
+                succeeded: formatNumber(run.progress.succeeded),
+                failed,
+              })}
+        </strong>{" "}
+        {t("review.partialSucceededBody")}
+      </div>
+    );
+  }
+  if (run.status === "failed") {
+    return (
+      <div className={styles.partialAlert} role="alert">
+        {run.error
+          ? t("review.failedRunAlert", { code: run.error.code })
+          : t("review.failedRunGeneric")}
+      </div>
+    );
+  }
+  return null;
+}
+
 /**
  * Primary AI analysis trigger, honest progress indicator, and expandable technical
  * run history. Technical tables stay tucked away so the segmented photograph workbench
@@ -177,14 +252,19 @@ export function ModelRunsSection({
   onStarted: (runId: string) => void;
   showHistoryDrawer?: boolean;
 }) {
-  const { t, formatNumber, localizeStatus } = useI18n();
+  const { t } = useI18n();
   const start = useStartRun(orgId, inspectionId);
   const [startKey, setStartKey] = useState(newIdempotencyKey);
   const selectedRun = runs.find((r) => r.id === selectedRunId) ?? runs[0] ?? null;
-  const open = inspectionStatus === "open";
-  const aiEnabledForWorkflow = inspectionContext !== "pre_demolition";
-  const readyCount = photos.length;
-  const videoFramesCount = photos.filter((p) => p.parent_media_id).length;
+  const canStart = inspectionStatus === "open" && inspectionContext !== "pre_demolition";
+  const summary = useAnalysisSummary({
+    aiEnabled: inspectionContext !== "pre_demolition",
+    open: inspectionStatus === "open",
+    processingVideos: processingVideosCount,
+    ready: photos.length,
+    videoFrames: photos.filter((p) => p.parent_media_id).length,
+    inspectionStatus,
+  });
 
   const startAnalysis = () =>
     start.mutate(startKey, {
@@ -194,54 +274,22 @@ export function ModelRunsSection({
       },
     });
 
-  const latestViewable = runs.find(
-    (r) => r.status === "succeeded" || r.status === "partially_succeeded",
-  );
+  const latestViewable = runs.find(isViewable);
   const activeRun = runs.find((r) => isActiveRun(r));
-
-  const framesPart =
-    videoFramesCount === 0
-      ? ""
-      : videoFramesCount === 1
-        ? t("review.readyFramesPartSingle")
-        : t("review.readyFramesPart", { frames: formatNumber(videoFramesCount) });
 
   return (
     <section className={styles.analysisPanel} aria-label={t("review.aiSectionAria")}>
       <div className={styles.analysisBar}>
         <div>
           <h2 className={styles.analysisHeading}>{t("review.aiHeading")}</h2>
-          {!aiEnabledForWorkflow ? (
-            <p className={styles.small}>{t("review.beforeAiDeferredNote")}</p>
-          ) : open ? (
-            <p className={styles.small}>
-              {processingVideosCount > 0
-                ? processingVideosCount === 1
-                  ? t("review.extractingFramesSingle")
-                  : t("review.extractingFramesBanner", {
-                      count: formatNumber(processingVideosCount),
-                    })
-                : readyCount > 0
-                  ? readyCount === 1
-                    ? t("review.readySummarySingle", { framesPart })
-                    : t("review.readySummary", {
-                        count: formatNumber(readyCount),
-                        framesPart,
-                      })
-                  : t("review.uploadPrompt")}
-            </p>
-          ) : (
-            <p className={styles.small}>
-              {t("review.closedInspectionNoRuns", { status: localizeStatus(inspectionStatus) })}
-            </p>
-          )}
+          <p className={styles.small}>{summary}</p>
         </div>
 
         <div className={styles.buttons}>
-          {open && aiEnabledForWorkflow ? (
+          {canStart ? (
             <Button
               busy={start.isPending}
-              disabled={readyCount === 0 || Boolean(activeRun)}
+              disabled={photos.length === 0 || Boolean(activeRun)}
               onClick={startAnalysis}
             >
               {activeRun ? t("review.runningAiButton") : t("review.startAiButton")}
@@ -256,42 +304,7 @@ export function ModelRunsSection({
       </div>
 
       <ActionError error={start.error} />
-
-      {selectedRun && isActiveRun(selectedRun) ? (
-        <div className={styles.activeBanner} role="status" aria-live="polite">
-          <div className={styles.activeBannerHeader}>
-            <StatusBadge status={selectedRun.status} />
-            <strong>{t("review.analysingHeading")}</strong>
-            {selectedRun.source === "mock" ? <SourceBadge source="mock" /> : null}
-          </div>
-          <ProgressSummary run={selectedRun} />
-          <p className={styles.small}>{t("review.autoOpenNote")}</p>
-        </div>
-      ) : null}
-
-      {selectedRun && selectedRun.status === "partially_succeeded" ? (
-        <div className={styles.partialAlert} role="status">
-          <strong>
-            {selectedRun.progress.succeeded === 1
-              ? t("review.partialSucceededSingle", {
-                  failed: formatNumber(selectedRun.progress.failed),
-                })
-              : t("review.partialSucceededTitle", {
-                  succeeded: formatNumber(selectedRun.progress.succeeded),
-                  failed: formatNumber(selectedRun.progress.failed),
-                })}
-          </strong>{" "}
-          {t("review.partialSucceededBody")}
-        </div>
-      ) : null}
-
-      {selectedRun && selectedRun.status === "failed" ? (
-        <div className={styles.partialAlert} role="alert">
-          {selectedRun.error
-            ? t("review.failedRunAlert", { code: selectedRun.error.code })
-            : t("review.failedRunGeneric")}
-        </div>
-      ) : null}
+      {selectedRun ? <RunNotice run={selectedRun} /> : null}
 
       {showHistoryDrawer && runs.length > 0 ? (
         <TechnicalRunHistory
