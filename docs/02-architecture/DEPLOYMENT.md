@@ -45,7 +45,7 @@ The frontend and API are served from **one origin** (`/` for static files, `/api
 
 **Secrets** (`POSTGRES_PASSWORD`, `CORE_APP_PASSWORD`, `CORE_MIGRATOR_PASSWORD`, `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `INFERENCE_API_TOKEN`) live only in the hosts' environment settings. Set `INFERENCE_API_TOKEN` on Render and the same value as `CORE_INFERENCE_TOKEN` on `core-model` together.
 
-**Limits of the free tiers:** the API wakes in about 50 s after a quiet spell; video frame extraction may exceed 512 MB.
+**Limits of the free tiers:** the API wakes in about 50 s after a quiet spell (`.github/workflows/keep-warm.yml` pings `/healthz` every 10 minutes so it rarely sleeps; one always-on service fits in the free 750 instance hours a month); video frame extraction may exceed 512 MB.
 
 ## 4a. Production hosting options (decision deferred to Phase 3)
 

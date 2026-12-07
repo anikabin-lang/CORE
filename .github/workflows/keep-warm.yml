@@ -1,0 +1,24 @@
+name: keep-warm
+
+# The free Render instance sleeps after 15 idle minutes, and waking it takes about
+# a minute. A light health check every 10 minutes keeps the live API responsive.
+# It reads only /healthz (no database, no data) and needs no secrets.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: ping the live API
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Health check (waits out a cold start)
+        run: curl -fsS -o /dev/null --retry 3 --retry-delay 10 -m 120 https://core-api-6ubz.onrender.com/healthz
