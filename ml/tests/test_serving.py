@@ -206,3 +206,17 @@ def test_synchronous_mode_answers_with_the_finished_result_and_keeps_no_state(tm
     assert client.get(f"/v1/inferences/{body['request_id']}").status_code == 404  # the application resubmits
     assert not engine.worker.is_alive()
     engine.close()
+
+
+def test_a_configured_token_guards_inference_but_not_health(tmp_path):
+    engine = Engine(tmp_path, Stub, {ORIGIN}, lambda url: DATA, synchronous=True)
+    client = TestClient(create_app(engine, "s3cret-token"))
+    body = request_body()
+    assert client.get("/v1/health").status_code == 200  # the host's probe needs no secret
+    for headers in ({}, {"Authorization": "Bearer wrong"}, {"Authorization": "s3cret-token"}):
+        r = client.post("/v1/inferences", json=body, headers=headers)
+        assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer"
+        assert client.get("/v1/models", headers=headers).status_code == 401
+    ok = client.post("/v1/inferences", json=body, headers={"Authorization": "Bearer s3cret-token"})
+    assert ok.status_code == 200 and ok.json()["status"] == "succeeded"
+    engine.close()

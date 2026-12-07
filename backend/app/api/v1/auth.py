@@ -115,6 +115,14 @@ async def logout(
     clear_session_cookies(response, settings)
 
 
+@router.get("/session", summary="The signed-in user, or null when nobody is signed in")
+async def session(user: OptionalUser, identity: Identity, response: Response) -> MeResponse | None:
+    """Like ``/me`` but answers 200 either way, so a signed-out visitor's first page load does
+    not log a failed request (D-055). A session that is presented but expired reads as null."""
+    response.headers["Cache-Control"] = "no-store"
+    return None if user is None else await identity.me(user.user_id)
+
+
 @router.get("/me", summary="The signed-in user and their active memberships")
 async def me(user: CurrentUser, identity: Identity, response: Response) -> MeResponse:
     response.headers["Cache-Control"] = "no-store"

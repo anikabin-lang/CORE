@@ -55,7 +55,12 @@ def build_handlers(
 
     if storage is None:
         return {}
-    client: InferenceClient = HttpInferenceClient(settings.inference_url)
+    token = settings.inference_api_token
+    client: InferenceClient = HttpInferenceClient(
+        settings.inference_url,
+        timeout_s=settings.inference_timeout_s,
+        token=token.get_secret_value() if token else None,
+    )
     return {
         JobKind.MEDIA_PENDING_EXPIRY: PendingExpiryHandler(db, storage),
         JobKind.MEDIA_RENDITION: RenditionHandler(db, storage, settings),

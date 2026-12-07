@@ -55,3 +55,27 @@ async def test_an_unreachable_service_is_retryable() -> None:
     with pytest.raises(InferenceUnavailable) as caught:
         await client.get(uuid.uuid4())
     assert caught.value.retryable
+
+
+class _Captured(Exception):
+    pass
+
+
+@pytest.mark.parametrize(("token", "expected"), [("t0ken", "Bearer t0ken"), (None, None)])
+async def test_the_shared_secret_is_sent_only_when_configured(
+    token: str | None, expected: str | None
+) -> None:
+    """D-054: the model service may require a Bearer token; it never goes anywhere else."""
+    seen: dict[str, str | None] = {}
+
+    class Opener:
+        def open(self, call: object, timeout: float) -> None:
+            seen["auth"] = call.get_header("Authorization")  # type: ignore[attr-defined]
+            seen["timeout"] = str(timeout)
+            raise _Captured
+
+    client = HttpInferenceClient("http://model.invalid", timeout_s=45, token=token)
+    client._opener = Opener()  # type: ignore[assignment]
+    with pytest.raises(_Captured):
+        await client.get(uuid.uuid4())
+    assert seen == {"auth": expected, "timeout": "45"}

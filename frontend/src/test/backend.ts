@@ -33,6 +33,8 @@ export function membership(orgId: string, name: string, role: Me["memberships"][
 
 /** A small stand-in for the real API contract: sessions, CSRF double submit, problem+json. */
 export class FakeBackend {
+  /** Set by OpsBackend: the dashboard summary counted from its rows. */
+  summaryOf?: (orgId: string) => unknown;
   signedIn: boolean;
   publicRegistrationEnabled: boolean;
   registeredEmails = new Set<string>(["ada@example.org"]);
@@ -150,6 +152,10 @@ export class FakeBackend {
         this.expireSession();
         return new HttpResponse(null, { status: 204 });
       }),
+      http.get("*/api/v1/auth/session", ({ request }) => {
+        this.record(request);
+        return HttpResponse.json(this.signedIn ? this.me : null);
+      }),
       http.get("*/api/v1/auth/me", ({ request }) => {
         this.record(request);
         return this.signedIn
@@ -170,6 +176,24 @@ export class FakeBackend {
           slug: m?.organization_slug ?? "unknown",
           kind: "recovery_facility",
           created_at: "2026-12-01T09:00:00Z",
+        });
+      }),
+      // An empty organisation's summary; OpsBackend answers with counts from its rows.
+      http.get("*/api/v1/orgs/:orgId/dashboard", ({ request, params }) => {
+        this.record(request);
+        if (!this.signedIn) return problem(401, "not_authenticated", "Sign in first.");
+        const counted = this.summaryOf?.(String(params["orgId"]));
+        if (counted) return HttpResponse.json(counted);
+        const zero = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, 0]));
+        return HttpResponse.json({
+          time_zone: "UTC",
+          loads_by_status: zero(["received", "inspecting", "reviewed", "accepted", "rejected"]),
+          loads_by_origin: zero(["own_project", "external", "unknown"]),
+          inspections_by_status: zero(["open", "completed", "void"]),
+          projects_by_status: zero(["planned", "active", "completed", "archived"]),
+          weeks: [],
+          heatmap: [0, 1, 2, 3].map(() => [0, 0, 0, 0, 0, 0, 0]),
+          loads_last_28_days: 0,
         });
       }),
       http.get("*/api/v1/orgs/:orgId/model-runs", ({ request }) => {

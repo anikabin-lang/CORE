@@ -26,13 +26,14 @@ export function useAuthOptions() {
   });
 }
 
+/** ``/auth/session`` answers 200 with the user or ``null``, so checking costs a signed-out
+ *  visitor no failed request (D-055). */
 async function fetchMe(): Promise<Me | null> {
-  const { data, error, response } = await api.GET("/api/v1/auth/me");
-  if (response.status === 401) return null; // not signed in (or the session ended)
-  if (!response.ok || !data) {
+  const { data, error, response } = await api.GET("/api/v1/auth/session");
+  if (!response.ok) {
     throw new ApiError(response.status, error && typeof error === "object" ? error : undefined);
   }
-  return data;
+  return data ?? null;
 }
 
 /** The signed-in user and memberships (the backend decides who that is). ``null`` = signed out. */

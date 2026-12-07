@@ -16,6 +16,7 @@ from app.api import health
 from app.api.deps import csrf_protect
 from app.api.v1 import (
     auth,
+    dashboard,
     guided,
     inspections,
     inventory,
@@ -105,4 +106,5 @@ def create_app(settings: Settings | None = None, *, email: EmailSender | None = 
     app.include_router(reviews.router, prefix=API_PREFIX)
     app.include_router(inventory.router, prefix=API_PREFIX)
     app.include_router(guided.router, prefix=API_PREFIX)
+    app.include_router(dashboard.router, prefix=API_PREFIX)
     return app

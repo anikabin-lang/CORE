@@ -187,6 +187,10 @@ class Settings(BaseSettings):
     # Inference (D-046, D-050): the inference service at INFERENCE_URL, which
     # fetches media through URLs signed for S3_ENDPOINT_URL.
     inference_url: str = Field(default="http://127.0.0.1:8100", pattern=r"^https?://[^\s?#]+$")
+    # Shared secret sent as a Bearer token when the model service requires one (D-054).
+    inference_api_token: SecretStr | None = None
+    # One HTTP call to the model service; a serverless host may need a cold start first.
+    inference_timeout_s: float = Field(default=60.0, gt=0, le=600)
     # Inputs per chunk (one inference request each); still to be decided.
     inference_chunk_size: int = Field(default=8, ge=1, le=64)
     inference_max_media_per_run: int = Field(default=200, ge=1, le=1000)
@@ -260,6 +264,11 @@ class Settings(BaseSettings):
         if self.job_backoff_max_s < self.job_backoff_base_s:
             raise ValueError("JOB_BACKOFF_MAX_S must not be below JOB_BACKOFF_BASE_S")
         return self
+
+    @field_validator("inference_api_token", mode="after")
+    @classmethod
+    def _blank_inference_token_is_unset(cls, value: SecretStr | None) -> SecretStr | None:
+        return _blank_is_none(value)
 
     @field_validator("s3_access_key_id", "s3_secret_access_key", mode="after")
     @classmethod

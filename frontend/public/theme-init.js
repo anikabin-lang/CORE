@@ -10,7 +10,17 @@
     h.lang = "en";
   }
   var p = location.pathname;
-  if (p !== "/" && p.indexOf("/orgs/") !== 0) return;
+  if (p !== "/" && p.indexOf("/orgs/") !== 0) {
+    // The public pages headline in the display serif: fetch it now, not after the CSS.
+    var f = document.createElement("link");
+    f.rel = "preload";
+    f.as = "font";
+    f.type = "font/woff2";
+    f.href = "/fonts/fraunces-latin.woff2";
+    f.crossOrigin = "anonymous";
+    document.head.appendChild(f);
+    return;
+  }
   var get = function (k, ok, d) {
     try {
       var v = localStorage.getItem(k);

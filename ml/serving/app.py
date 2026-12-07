@@ -6,6 +6,7 @@ Request state is kept as JSON files outside Git so a repeated request replays in
 """
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import os
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -202,8 +203,24 @@ class Engine:
             self.worker.join(timeout=120)
 
 
-def create_app(engine: Engine) -> FastAPI:
+def bearer_guard(token: str | None):
+    """With a token configured, inference calls need ``Authorization: Bearer <token>`` (D-054).
+    Compared in constant time; the health check stays open for the host's probes."""
+    expected = f"Bearer {token}".encode() if token else None
+
+    def check(request: Request) -> None:
+        if expected is None:
+            return
+        presented = request.headers.get("authorization", "").encode()
+        if not hmac.compare_digest(presented, expected):
+            raise HTTPException(401, "unauthorized", headers={"WWW-Authenticate": "Bearer"})
+
+    return check
+
+
+def create_app(engine: Engine, token: str | None = None) -> FastAPI:
     app = FastAPI(title="CORE inference service", version=CONTRACT_VERSION)
+    guarded = [Depends(bearer_guard(token))]
 
     @app.exception_handler(RequestValidationError)
     async def invalid(_: Request, exc: RequestValidationError):  # never echo the signed URLs back
@@ -217,16 +234,16 @@ def create_app(engine: Engine) -> FastAPI:
             "status": "ok" if ready else "model_unavailable", "device": "cpu", "error": engine.load_error,
             "model_load_seconds": engine.load_seconds, "queued": engine.jobs.qsize()})
 
-    @app.get("/v1/models")
+    @app.get("/v1/models", dependencies=guarded)
     def models():
         return {**load_contract("models.json"), "taxonomy": engine.taxonomy, "available": engine.predictor is not None}
 
-    @app.post("/v1/inferences")
+    @app.post("/v1/inferences", dependencies=guarded)
     def submit(request: InferenceRequest):
         status, body = engine.submit(request)
         return JSONResponse(status_code=status, content=body)
 
-    @app.get("/v1/inferences/{request_id}")
+    @app.get("/v1/inferences/{request_id}", dependencies=guarded)
     def get(request_id: uuid.UUID):
         record = engine.read(request_id)
         # an unfinished record from before a restart has no worker: treat it as unknown

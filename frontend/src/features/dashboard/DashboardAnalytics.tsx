@@ -17,20 +17,9 @@ import {
   type Week,
 } from "./DashboardCharts";
 import styles from "./DashboardPage.module.css";
-import {
-  COUNT_LIMIT,
-  WEEKS,
-  tally,
-  tallyText,
-  useInspectionsByStatus,
-  useLoadTimeline,
-  useLoadsByOrigin,
-  useLoadsByStatus,
-  useProjectsByStatus,
-  weekStart,
-  type Tally,
-  type Timeline,
-} from "./queries";
+import type { DashboardSummary } from "../../api/types";
+
+import { COUNT_LIMIT, WEEKS, exact, tallyText, useDashboardSummary, type Tally } from "./queries";
 
 type Tone = "sky" | "mint" | "lemon" | "coral";
 
@@ -85,31 +74,18 @@ function Tile({
   );
 }
 
-const DAY = 86_400_000;
-
-/** Weekly counts and the weekday-by-hour grid from the loads read, by date received. */
-function shape(t: Timeline) {
-  const weeks: Week[] = Array.from({ length: WEEKS }, (_, i) => {
-    const start = new Date(t.from);
-    start.setDate(start.getDate() + i * 7);
-    return { start, count: 0, partial: t.completeFrom > start };
+/** Weekly counts and the weekday-by-part-of-day grid, as the server counted them (D-053). */
+function shape(summary: DashboardSummary) {
+  const weeks: Week[] = summary.weeks.map((w) => {
+    // "YYYY-MM-DD" is a calendar date in the viewer's zone: midnight local, not UTC.
+    return { start: new Date(`${w.start}T00:00:00`), count: w.count, partial: false };
   });
-  const cells = Array.from({ length: 4 }, () => Array<number>(7).fill(0));
-  const since28 = Date.now() - 28 * DAY;
-  let last28 = 0;
-  for (const l of t.loads) {
-    const at = new Date(l.received_at);
-    if (at < t.from) continue;
-    const w = Math.round((weekStart(at).getTime() - t.from.getTime()) / (7 * DAY));
-    const week = weeks[w];
-    if (week) week.count++;
-    const part = Math.min(3, Math.floor(at.getHours() / 6));
-    const day = (at.getDay() + 6) % 7;
-    cells[part]![day]!++;
-    if (at.getTime() >= since28) last28++;
-  }
-  const last28Tally: Tally = { n: last28, more: t.completeFrom.getTime() > since28 };
-  return { weeks, cells, last28: last28Tally, partial: weeks.some((w) => w.partial) };
+  return {
+    weeks,
+    cells: summary.heatmap,
+    last28: { n: summary.loads_last_28_days, more: false } satisfies Tally,
+    partial: false,
+  };
 }
 
 /** The share of decided loads that were accepted, only when both counts are exact. */
@@ -357,7 +333,7 @@ function HeatmapPane({
   timeline,
   series,
 }: {
-  timeline: { isError: boolean; data: Timeline | undefined };
+  timeline: { isError: boolean };
   series: Series | null;
 }) {
   const { t, formatNumber } = useI18n();
@@ -371,9 +347,7 @@ function HeatmapPane({
         <span className={styles.paneNote}>
           {t("dashboard.heatmapSub", { weeks: WEEKS })}
           {series?.partial
-            ? t("dashboard.heatmapSubPartial", {
-                count: formatNumber(timeline.data?.loads.length ?? 0),
-              })
+            ? t("dashboard.heatmapSubPartial", { count: formatNumber(COUNT_LIMIT) })
             : ""}
         </span>
       </header>
@@ -382,47 +356,36 @@ function HeatmapPane({
   );
 }
 
-interface OriginQuery {
-  data: Parameters<typeof tally>[0];
-  isError: boolean;
-}
-
 function OriginsPane({
-  own,
-  external,
-  unknown,
+  counts,
+  failed,
 }: {
-  own: OriginQuery;
-  external: OriginQuery;
-  unknown: OriginQuery;
+  counts: DashboardSummary["loads_by_origin"] | undefined;
+  failed: boolean;
 }) {
   const { t, formatNumber } = useI18n();
   const origins = [
-    { kind: "own_project" as const, label: t("dashboard.originsOwn"), q: own },
-    { kind: "external" as const, label: t("dashboard.originsExternal"), q: external },
-    { kind: "unknown" as const, label: t("dashboard.originsUnknown"), q: unknown },
+    { kind: "own_project" as const, label: t("dashboard.originsOwn") },
+    { kind: "external" as const, label: t("dashboard.originsExternal") },
+    { kind: "unknown" as const, label: t("dashboard.originsUnknown") },
   ];
-  const tallies = origins.map((o) => tally(o.q.data));
-  const ready = tallies.filter((x): x is Tally => x !== undefined);
-  const complete = ready.length === tallies.length;
-  const sum = ready.reduce((acc, x) => acc + x.n, 0);
-  const anyMore = ready.some((x) => x.more);
+  const sum = counts ? origins.reduce((acc, o) => acc + (counts[o.kind] ?? 0), 0) : 0;
   return (
     <section className={`${styles.pane} ${styles.span5}`} aria-label={t("dashboard.originsTitle")}>
       <header className={styles.paneHead}>
         <h2>{t("dashboard.originsTitle")}</h2>
         <span className={styles.paneNote}>{t("dashboard.originsNote")}</span>
       </header>
-      {origins.some((o) => o.q.isError) ? (
+      {failed ? (
         <p className={styles.quiet}>{t("dashboard.originsError")}</p>
-      ) : complete ? (
+      ) : counts ? (
         <Donut
-          total={`${formatNumber(sum)}${anyMore ? "+" : ""}`}
-          exact={!anyMore}
-          parts={origins.map((o, i) => ({
+          total={formatNumber(sum)}
+          exact
+          parts={origins.map((o) => ({
             label: o.label,
-            value: ready[i]!.n,
-            text: tallyText(ready[i]),
+            value: counts[o.kind] ?? 0,
+            text: tallyText(exact(counts[o.kind] ?? 0)),
             colour: ORIGIN_COLOURS[o.kind],
           }))}
         />
@@ -448,31 +411,22 @@ export function DashboardAnalytics({
   activeTally,
   activeFailed,
 }: DashboardAnalyticsProps) {
-  const received = useLoadsByStatus(orgId, "received");
-  const inspecting = useLoadsByStatus(orgId, "inspecting");
-  const accepted = useLoadsByStatus(orgId, "accepted");
-  const rejected = useLoadsByStatus(orgId, "rejected");
-  const doneInspections = useInspectionsByStatus(orgId, "completed");
-  const planned = useProjectsByStatus(orgId, "planned");
-  const completed = useProjectsByStatus(orgId, "completed");
-  const own = useLoadsByOrigin(orgId, "own_project");
-  const external = useLoadsByOrigin(orgId, "external");
-  const unknown = useLoadsByOrigin(orgId, "unknown");
-  const timeline = useLoadTimeline(orgId);
-
+  const summary = useDashboardSummary(orgId);
+  const d = summary.data;
   const tallies: Tallies = {
-    received: tally(received.data),
-    inspecting: tally(inspecting.data),
+    received: exact(d?.loads_by_status.received),
+    inspecting: exact(d?.loads_by_status.inspecting),
     reviewed: reviewedTally,
-    accepted: tally(accepted.data),
-    rejected: tally(rejected.data),
+    accepted: exact(d?.loads_by_status.accepted),
+    rejected: exact(d?.loads_by_status.rejected),
     open: openTally,
-    done: tally(doneInspections.data),
-    planned: tally(planned.data),
+    done: exact(d?.inspections_by_status.completed),
+    planned: exact(d?.projects_by_status.planned),
     active: activeTally,
-    completed: tally(completed.data),
+    completed: exact(d?.projects_by_status.completed),
   };
-  const series = timeline.data ? shape(timeline.data) : null;
+  const series = d ? shape(d) : null;
+  const timeline = { isPending: summary.isPending, isError: summary.isError };
 
   return (
     <div className={styles.analyticsBody}>
@@ -489,7 +443,7 @@ export function DashboardAnalytics({
         <AcceptancePane base={base} accepted={tallies.accepted} rejected={tallies.rejected} />
         <WeeklyPane timeline={timeline} series={series} />
         <HeatmapPane timeline={timeline} series={series} />
-        <OriginsPane own={own} external={external} unknown={unknown} />
+        <OriginsPane counts={d?.loads_by_origin} failed={summary.isError} />
       </div>
     </div>
   );

@@ -709,3 +709,36 @@ Amends D-008 (PostgreSQL 18): 18 stays the reference and what CI and local devel
 - **Why:** the free hosts that can run the application offer PostgreSQL 17 and no superuser. The roles, RLS and grants are unchanged.
 - **Evidence:** the migration, bootstrap, worker, queue and RLS tests, and the rest of the backend suite, pass on PostgreSQL 17.12 and on 18.7; new tests cover the non-superuser path and refusing a role without `BYPASSRLS`. The bootstrap was also run against a PostgreSQL 17 server as a non-superuser with `CREATEROLE`, `CREATEDB` and `BYPASSRLS`, twice (idempotent), then migrated to head.
 - **Consequence:** `core.uuidv7()` is created by the runner rather than a revision, so it remains after a downgrade to base.
+
+
+### D-053 — The dashboard reads one summary endpoint with exact counts
+
+**Proposed** · shared · 2026-12-07
+
+**Supersedes** the "dashboard reads existing list endpoints only" rule of D-031 and D-040. The earlier entries remain in the log as history.
+
+- **What:** `GET /api/v1/orgs/{org_id}/dashboard?tz=<IANA zone>` returns, for the caller's organisation, exact counts of loads by status and by declared origin, inspections by status and projects by status, plus loads received per local week (12 weeks), a part-of-day by weekday grid of those loads, and the count received in the last 28 days. It runs two SQL statements inside a tenant session (so row-level security applies), answers `Cache-Control: private, max-age=15`, and needs `org.read`. The zone is checked against a strict name pattern (422 otherwise); old aliases browsers still report (`Asia/Calcutta`) map to current names, and a well-formed name the database lacks is counted in UTC and reported as such. Migration `0014` adds `(organization_id, status)`, `(organization_id, origin_kind)` and `(organization_id, received_at)` indexes for these counts and for the list filters.
+- **Why:** the dashboard used to page through up to sixteen list requests (some of 200 rows, the weekly chart up to 1,000 loads) and count the rows in the browser, and still showed "200+" instead of exact numbers. Each response also re-rendered the page. One request is faster on the network, on the database and in the browser, and every figure is now exact.
+- **Kept:** the panels still read the list endpoints, now five rows each. No figure is estimated or invented (D-040).
+- **Tests:** `backend/tests/integration/test_dashboard_api.py` (exact counts, time zones and aliases, tenant isolation, input checks, authentication); the dashboard's frontend tests read the summary through the fake backend.
+
+
+### D-054 — The model service can require a shared secret
+
+**Proposed** · shared · 2026-12-07
+
+Amends the transport of `contracts/inference/v1`; the request and result documents are unchanged.
+
+- **What:** when `CORE_INFERENCE_TOKEN` is set on the model service, `POST /v1/inferences`, `GET /v1/inferences/{id}` and `GET /v1/models` need `Authorization: Bearer <token>` (compared in constant time; `401` with `WWW-Authenticate: Bearer` otherwise). `/v1/health` stays open for the host's probes. The API sends `INFERENCE_API_TOKEN` when it is set. `INFERENCE_TIMEOUT_S` (default 60 s) bounds one call, so a serverless cold start is not mistaken for an outage.
+- **Why:** the hosted model is a public URL. The media-origin allowlist already stops it fetching from anywhere but CORE's bucket, but anyone could still spend its compute. With the token, only CORE's API can.
+- **Rollout:** set the token on the model service and the API in the same change window; with neither set, behaviour is as before.
+- **Tests:** `ml/tests/test_serving.py` (wrong, missing or malformed tokens are refused; health stays open) and `backend/tests/unit/test_live_contract.py` (the client sends the token only when configured, with the configured timeout).
+
+
+### D-055 — `GET /auth/session` answers 200 for signed-out visitors
+
+**Proposed** · shared · 2026-12-07
+
+- **What:** `GET /api/v1/auth/session` returns the same body as `/auth/me` for a signed-in user and `null` otherwise, always with status 200 and `Cache-Control: no-store`. An unknown or expired session cookie reads as `null`. The frontend's session check uses it; `/auth/me` is unchanged and still answers 401 without a session.
+- **Why:** every first visit to a public page asked `/auth/me` and logged a failed request (401) in the browser console, which tools and reviewers read as an error. Not being signed in is an expected state, not a failure.
+- **Tests:** `backend/tests/integration/test_auth.py::test_session_answers_200_signed_in_or_not`; the frontend's app and auth tests use it through the fake backend.

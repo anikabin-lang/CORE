@@ -3,6 +3,7 @@
 CORE_MODEL_DIR                  model package (default ml/model/core-seg-e2-seed123-repro-v1.0 in this repository)
 CORE_DATA_ROOT                  where the pinned DINOv2 backbone is kept; fetched and hash-checked at start-up if missing
 CORE_INFERENCE_STATE_DIR        request state (default $CORE_DATA_ROOT/runtime/inference)
+CORE_INFERENCE_TOKEN            shared secret; when set, inference calls need it as a Bearer token
 CORE_INFERENCE_MEDIA_ORIGINS    comma-separated storage origins media may come from (default: port 8333 on 127.0.0.1 and localhost)
 CORE_INFERENCE_PORT             default 8100; the service listens on 127.0.0.1 only
 """
@@ -44,7 +45,7 @@ def main() -> None:
         lambda: Predictor(package),
         set(os.environ.get("CORE_INFERENCE_MEDIA_ORIGINS", "http://127.0.0.1:8333,http://localhost:8333").split(",")),
     )
-    uvicorn.run(create_app(engine), host="127.0.0.1", port=int(os.environ.get("CORE_INFERENCE_PORT", "8100")))
+    uvicorn.run(create_app(engine, os.environ.get("CORE_INFERENCE_TOKEN") or None), host="127.0.0.1", port=int(os.environ.get("CORE_INFERENCE_PORT", "8100")))
 
 
 if __name__ == "__main__":

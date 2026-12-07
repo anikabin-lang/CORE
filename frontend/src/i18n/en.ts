@@ -326,8 +326,7 @@ export const en = {
 
     analyticsAria: "Facility overview and charts",
     sectionOverviewTitle: "Facility overview & charts",
-    analyticsNote:
-      "Record counts and weekly arrival charts (loads only; “{limit}+” stops at {limit})",
+    analyticsNote: "Exact record counts and weekly arrival charts (loads only)",
     keyFiguresAria: "Key figures",
     tileWaitingTitle: "Loads awaiting a decision",
     tileWaitingNote: "Loads whose inspection is reviewed: they need an accept or reject decision.",

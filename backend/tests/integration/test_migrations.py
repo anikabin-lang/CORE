@@ -151,7 +151,7 @@ INFERENCE_TABLES = {  # revision 0006
     "human_review",
 }
 INVENTORY_TABLES = {"component_inventory_item", "component_evidence"}  # revision 0007
-HEAD = "0013"
+HEAD = "0014"
 
 
 def pg_function_def(snap: dict[str, list[tuple[Any, ...]]], name: str) -> str:
@@ -250,7 +250,11 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     command.upgrade(cfg, "0012")
     at_0012 = snapshot(db)
 
-    # Head (0013): model runs and predictions come only from the model service.
+    # Revision 0013: model runs and predictions come only from the model service.
+    command.upgrade(cfg, "0013")
+    at_0013 = snapshot(db)
+
+    # Head (0014): indexes for the dashboard summary and the status filters (D-053).
     command.upgrade(cfg, "head")
     first = snapshot(db)
     assert _tables(first) == (
@@ -319,7 +323,18 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
         [f"{APP_ROLE}=X/{JOB_CLAIMER_ROLE}", f"{JOB_CLAIMER_ROLE}=X/{JOB_CLAIMER_ROLE}"]
     )
 
+    dashboard_indexes = {
+        "incoming_load_status_idx",
+        "incoming_load_origin_kind_idx",
+        "incoming_load_received_idx",
+        "inspection_status_idx",
+        "project_status_idx",
+    }
+    assert dashboard_indexes <= {r[0] for r in first["indexes"]}
+
     # Downgrade one revision at a time: exactly the earlier catalogs again.
+    command.downgrade(cfg, "-1")
+    assert snapshot(db) == at_0013
     command.downgrade(cfg, "-1")
     assert snapshot(db) == at_0012
     command.downgrade(cfg, "-1")

@@ -324,7 +324,7 @@ export const hi: DeepStringTree<TranslationDictionary> = {
 
     analyticsAria: "सुविधा सारांश और चार्ट",
     sectionOverviewTitle: "सुविधा सारांश और चार्ट",
-    analyticsNote: "रिकॉर्ड गिनती और साप्ताहिक लोड चार्ट (गिनती {limit}+ पर रुकती है)",
+    analyticsNote: "सटीक रिकॉर्ड गिनती और साप्ताहिक लोड चार्ट",
     keyFiguresAria: "मुख्य आंकड़े",
     tileWaitingTitle: "निर्णय के लिए बाकी लोड",
     tileWaitingNote: "जिन लोड की जांच पूरी हो चुकी है और अब स्वीकृति या अस्वीकृति बाकी है।",

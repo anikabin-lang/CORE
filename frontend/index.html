@@ -18,6 +18,36 @@
       html,
       body {
         background: #eef2f6;
+        margin: 0;
+      }
+      :root[data-theme="dark"],
+      :root[data-theme="dark"] body {
+        background: #0f1214;
+      }
+      /* Painted before the scripts run; React replaces it when it mounts. */
+      .boot {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 1.25rem 1.75rem;
+        font:
+          600 0.95rem/1 system-ui,
+          sans-serif;
+        letter-spacing: 0.32em;
+        color: #1b2128;
+      }
+      .boot::before {
+        content: "";
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: 0.5rem;
+        background: #1b2128;
+      }
+      :root[data-theme="dark"] .boot {
+        color: #e8edf1;
+      }
+      :root[data-theme="dark"] .boot::before {
+        background: #e8edf1;
       }
     </style>
     <script src="/theme-init.js"></script>
@@ -26,7 +56,7 @@
     <noscript>
       <p style="padding: 2rem; font-family: system-ui">CORE needs JavaScript to run.</p>
     </noscript>
-    <div id="root"></div>
+    <div id="root"><div class="boot" aria-hidden="true">CORE</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

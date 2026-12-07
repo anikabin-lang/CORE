@@ -18,4 +18,5 @@ export type LoadDetail = Schemas["LoadDetail"];
 export type Weighbridge = Schemas["WeighbridgeOut"];
 export type Inspection = Schemas["InspectionOut"];
 export type Media = Schemas["MediaOut"];
+export type DashboardSummary = Schemas["DashboardSummary"];
 export type UploadInstructions = Schemas["UploadInstructions"];

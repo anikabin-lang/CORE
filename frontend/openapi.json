@@ -360,6 +360,107 @@
         "title": "CsrfResponse",
         "type": "object"
       },
+      "DashboardSummary": {
+        "description": "Every figure is an exact count of the organisation's rows; nothing is estimated.",
+        "properties": {
+          "heatmap": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Heatmap",
+            "type": "array"
+          },
+          "inspections_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "open",
+                "completed",
+                "void"
+              ]
+            },
+            "title": "Inspections By Status",
+            "type": "object"
+          },
+          "loads_by_origin": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "own_project",
+                "external",
+                "unknown"
+              ]
+            },
+            "title": "Loads By Origin",
+            "type": "object"
+          },
+          "loads_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "received",
+                "inspecting",
+                "reviewed",
+                "accepted",
+                "rejected"
+              ]
+            },
+            "title": "Loads By Status",
+            "type": "object"
+          },
+          "loads_last_28_days": {
+            "title": "Loads Last 28 Days",
+            "type": "integer"
+          },
+          "projects_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "planned",
+                "active",
+                "completed",
+                "archived"
+              ]
+            },
+            "title": "Projects By Status",
+            "type": "object"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekCount"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "time_zone",
+          "loads_by_status",
+          "loads_by_origin",
+          "inspections_by_status",
+          "projects_by_status",
+          "weeks",
+          "heatmap",
+          "loads_last_28_days"
+        ],
+        "title": "DashboardSummary",
+        "type": "object"
+      },
       "EvidenceCreate": {
         "additionalProperties": false,
         "description": "Exactly one of: a reviewed prediction, an added review, or a plain photograph.",
@@ -5272,6 +5373,25 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WeekCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "count"
+        ],
+        "title": "WeekCount",
+        "type": "object"
+      },
       "WeighbridgeCreate": {
         "additionalProperties": false,
         "description": "A ticket: net only, or gross and tare (net is then computed or checked).",
@@ -5759,6 +5879,36 @@
         ]
       }
     },
+    "/api/v1/auth/session": {
+      "get": {
+        "description": "Like ``/me`` but answers 200 either way, so a signed-out visitor's first page load does\nnot log a failed request (D-055). A session that is presented but expired reads as null.",
+        "operationId": "session_api_v1_auth_session_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MeResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Session Api V1 Auth Session Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The signed-in user, or null when nobody is signed in",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}": {
       "get": {
         "operationId": "get_organization_api_v1_orgs__org_id__get",
@@ -5999,6 +6149,63 @@
         "summary": "Start a pre-demolition survey of a building",
         "tags": [
           "sites and projects"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/dashboard": {
+      "get": {
+        "operationId": "get_dashboard_api_v1_orgs__org_id__dashboard_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "IANA time zone",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "IANA time zone",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Exact counts and weekly load figures for the dashboard",
+        "tags": [
+          "dashboard"
         ]
       }
     },

@@ -374,23 +374,16 @@
     left 0.55s var(--expo),
     top 0.55s var(--expo),
     transform 0.55s var(--expo);
-  animation: fade 0.4s 1.95s both;
 }
 .tip b {
   font-weight: 600;
 }
 .tip span {
-  opacity: 0.75;
+  opacity: 0.88; /* stays above 4.5:1 on the pill */
 }
 .tip em {
   font-style: normal;
-  opacity: 0.75;
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-    scale: 0.9;
-  }
+  opacity: 0.88;
 }
 
 /* ---------- heatmap ---------- */

@@ -12,14 +12,19 @@ const still = () =>
   typeof window.matchMedia !== "function" ||
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** A number that counts up to its value. Screen readers get the final value at once. */
+/** A number that counts up to its value. Screen readers get the final value at once.
+ *  Frames write the text node directly, so the count-up costs no React renders. */
 export function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
   const { locale } = useI18n();
-  const [shown, setShown] = useState(0);
+  const shown = useRef<HTMLSpanElement>(null);
   const from = useRef(0);
   const reduce = still();
+  const final = `${value.toLocaleString(locale)}${suffix}`;
+  // React renders the starting text once and never changes it, so it never overwrites a frame.
+  const [start] = useState(() => `${(0).toLocaleString(locale)}${suffix}`);
   useEffect(() => {
-    if (reduce) return;
+    const el = shown.current;
+    if (reduce || !el) return;
     const a = from.current;
     const t0 = performance.now();
     let raf = 0;
@@ -27,17 +32,16 @@ export function CountUp({ value, suffix = "" }: { value: number; suffix?: string
       const k = Math.min(1, (t - t0) / 1100);
       const v = a + (value - a) * (1 - (1 - k) ** 3);
       from.current = v;
-      setShown(v);
+      el.textContent = `${Math.round(v).toLocaleString(locale)}${suffix}`;
       if (k < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [value, reduce]);
-  const final = `${value.toLocaleString(locale)}${suffix}`;
+  }, [value, reduce, locale, suffix]);
   return (
     <>
-      <span aria-hidden="true">
-        {reduce ? final : `${Math.round(shown).toLocaleString(locale)}${suffix}`}
+      <span aria-hidden="true" ref={shown}>
+        {reduce ? final : start}
       </span>
       <span className="visually-hidden">{final}</span>
     </>

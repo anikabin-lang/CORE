@@ -221,6 +221,23 @@ async def test_me_requires_a_session(api: TestClient) -> None:
     assert api.get("/api/v1/auth/me").status_code == 401
 
 
+async def test_session_answers_200_signed_in_or_not(
+    api: TestClient, app_db: Database, auth_settings: Settings
+) -> None:
+    """D-055: the first page load of a signed-out visitor makes no failed request."""
+    r = api.get("/api/v1/auth/session")
+    assert r.status_code == 200
+    assert r.json() is None
+    assert r.headers["cache-control"] == "no-store"
+    set_cookie(api, "core_session", "A" * 43)  # unknown or expired: still null, still 200
+    assert api.get("/api/v1/auth/session").json() is None
+    member = await add_member(app_db, auth_settings, await create_org(app_db), "viewer")
+    assert login(api, member.email).status_code == 200
+    me = api.get("/api/v1/auth/session").json()
+    assert me == api.get("/api/v1/auth/me").json()
+    assert me["user"]["email"] == member.email
+
+
 async def test_login_rotates_the_session(
     api: TestClient, app_db: Database, auth_settings: Settings
 ) -> None:

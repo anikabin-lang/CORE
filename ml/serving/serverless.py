@@ -4,6 +4,7 @@ Entry point for hosts that import an ASGI ``app`` (Vercel). Configuration:
 CORE_INFERENCE_MEDIA_ORIGINS   comma-separated storage origins media may come from (required)
 CORE_MODEL_DIR                 model package (default ml/model/core-seg-e2-seed123-repro-v1.0)
 CORE_ONNX_MODEL                path of model.onnx (default: next to the package's onnx.json)
+CORE_INFERENCE_TOKEN           shared secret; when set, inference calls need it as a Bearer token
 """
 from __future__ import annotations
 
@@ -21,4 +22,4 @@ app = create_app(Engine(
     lambda: OnnxPredictor(PACKAGE),
     {o for o in os.environ.get("CORE_INFERENCE_MEDIA_ORIGINS", "").split(",") if o},
     synchronous=True,
-))
+), os.environ.get("CORE_INFERENCE_TOKEN") or None)

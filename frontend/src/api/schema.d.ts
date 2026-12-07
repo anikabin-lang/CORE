@@ -127,6 +127,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in user, or null when nobody is signed in
+         * @description Like ``/me`` but answers 200 either way, so a signed-out visitor's first page load does
+         *     not log a failed request (D-055). A session that is presented but expired reads as null.
+         */
+        get: operations["session_api_v1_auth_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}": {
         parameters: {
             query?: never;
@@ -173,6 +194,23 @@ export interface paths {
         put?: never;
         /** Start a pre-demolition survey of a building */
         post: operations["create_survey_api_v1_orgs__org_id__buildings__building_id__surveys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exact counts and weekly load figures for the dashboard */
+        get: operations["get_dashboard_api_v1_orgs__org_id__dashboard_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -995,6 +1033,36 @@ export interface components {
         CsrfResponse: {
             /** Csrf Token */
             csrf_token: string;
+        };
+        /**
+         * DashboardSummary
+         * @description Every figure is an exact count of the organisation's rows; nothing is estimated.
+         */
+        DashboardSummary: {
+            /** Heatmap */
+            heatmap: number[][];
+            /** Inspections By Status */
+            inspections_by_status: {
+                [key: string]: number;
+            };
+            /** Loads By Origin */
+            loads_by_origin: {
+                [key: string]: number;
+            };
+            /** Loads By Status */
+            loads_by_status: {
+                [key: string]: number;
+            };
+            /** Loads Last 28 Days */
+            loads_last_28_days: number;
+            /** Projects By Status */
+            projects_by_status: {
+                [key: string]: number;
+            };
+            /** Time Zone */
+            time_zone: string;
+            /** Weeks */
+            weeks: components["schemas"]["WeekCount"][];
         };
         /**
          * EvidenceCreate
@@ -2492,6 +2560,16 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** WeekCount */
+        WeekCount: {
+            /** Count */
+            count: number;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
         /**
          * WeighbridgeCreate
          * @description A ticket: net only, or gross and tare (net is then computed or checked).
@@ -2768,6 +2846,26 @@ export interface operations {
             };
         };
     };
+    session_api_v1_auth_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"] | null;
+                };
+            };
+        };
+    };
     get_organization_api_v1_orgs__org_id__get: {
         parameters: {
             query?: never;
@@ -2891,6 +2989,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurveyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_api_v1_orgs__org_id__dashboard_get: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone */
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSummary"];
                 };
             };
             /** @description Validation Error */

@@ -1,6 +1,6 @@
 # Deployment
 
-**Owner:** Application workstream · **Status:** Phase 1.0 outline, revised 2026-12-03. Nothing is deployed yet, and the hosting provider has **not** been chosen. The local stack exists (Phase 1.1, Task 01).
+**Owner:** Application workstream · **Status:** revised 2026-12-07. The competition deployment is live on free tiers (§4); a production host is still to be chosen. The local stack exists (Phase 1.1, Task 01).
 
 ## 1. Environments
 
@@ -18,7 +18,7 @@
 | `worker` | Same image, `python -m app.worker` | One or more replicas; jobs use SKIP LOCKED |
 | `frontend` | Static build (`vite build`) | Served by CDN/static host, or by the API's reverse proxy |
 | `inference` | Built by the AI workstream from `ml/` | GPU or CPU; private network; separate scaling |
-| `postgres` | Managed PostgreSQL 18 | Daily backups and point-in-time recovery in production |
+| `postgres` | Managed PostgreSQL 18 (17 supported, D-052) | Daily backups and point-in-time recovery in production |
 | `object storage` | Managed S3-compatible bucket (SeaweedFS locally) | Versioning on |
 
 The frontend and API are served from **one origin** (`/` for static files, `/api` for the API). This keeps cookies `SameSite=Lax` and avoids CORS for the API.
@@ -27,7 +27,27 @@ The frontend and API are served from **one origin** (`/` for static files, `/api
 
 `infrastructure/docker-compose.yml` (Compose project `core-local`) runs `postgres` (PostgreSQL 18), `s3` (SeaweedFS) and the one-shot `s3-init`, which sets up the bucket and CORS. An `s3-tools` container is available for checks. `api` and `worker` are added in later Phase 1.1 tasks. Vite runs on the host. Mailpit is optional; invitation emails can go to the console. The inference service is **not** part of the default local stack. Analyses need `ml/serving` running; the API and worker reach it at `INFERENCE_URL`. See `docs/04-development/LOCAL_SETUP.md`.
 
-## 4. Hosting options (decision deferred to Phase 3)
+## 4. The live deployment (competition, free tiers)
+
+| Unit | Host | Notes |
+|---|---|---|
+| `frontend` | Vercel project `core-app`, Root Directory `frontend` | `frontend/vercel.json` rewrites `/api/*` to the API, so the browser sees one origin |
+| `api` + `worker` | Render free web service `core-api` (Singapore), `backend/Dockerfile` | One container: bootstrap, migrations, the worker, then the API (`backend/docker-entrypoint.sh`). 512 MB; sleeps after 15 minutes idle |
+| `inference` | Vercel project `core-model`: the ONNX serverless function (D-051) | Synchronous; `CORE_INFERENCE_MEDIA_ORIGINS` is the storage origin; `CORE_INFERENCE_TOKEN` guards it (D-054) |
+| `postgres` | Supabase (PostgreSQL 17, `ap-southeast-1`), session pooler | Bootstrapped as the project's `postgres` role, which is not a superuser (D-052) |
+| `object storage` | Supabase Storage, private bucket `core-media`, S3 protocol | Browser uploads use presigned URLs |
+
+**Deploying.** None of the three services deploys automatically from `main`:
+
+1. Frontend: `python infrastructure/deploy/stage.py frontend OUT`, then `npx vercel deploy OUT --prod` with `OUT/.vercel` linked to `core-app`.
+2. Model: export once (`cd ml && python -m serving.export_onnx DIR`), then `python infrastructure/deploy/stage.py model OUT --onnx DIR/model.onnx` and `npx vercel deploy OUT --prod` linked to `core-model`. The script refuses an ONNX file whose hash differs from `onnx.json`.
+3. API and worker: Render dashboard → *Manual Deploy* → *Deploy latest commit*. Migrations run on start.
+
+**Secrets** (`POSTGRES_PASSWORD`, `CORE_APP_PASSWORD`, `CORE_MIGRATOR_PASSWORD`, `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `INFERENCE_API_TOKEN`) live only in the hosts' environment settings. Set `INFERENCE_API_TOKEN` on Render and the same value as `CORE_INFERENCE_TOKEN` on `core-model` together.
+
+**Limits of the free tiers:** the API wakes in about 50 s after a quiet spell; video frame extraction may exceed 512 MB.
+
+## 4a. Production hosting options (decision deferred to Phase 3)
 
 | Option | Fit |
 |---|---|
@@ -47,7 +67,7 @@ S3_ENDPOINT_URL  S3_PUBLIC_ENDPOINT_URL  S3_INTERNAL_ENDPOINT_URL  S3_ADDRESSING
 S3_BUCKET  S3_REGION  S3_ACCESS_KEY_ID  S3_SECRET_ACCESS_KEY  S3_CORS_ALLOWED_ORIGINS
 SESSION_SECRET  SESSION_IDLE_MINUTES  SESSION_MAX_DAYS  SESSION_COOKIE_SECURE
 PUBLIC_APP_URL  PUBLIC_REGISTRATION_ENABLED (default false; D-047)  TRUSTED_PROXY_CIDRS (default empty, D-047)
-INFERENCE_URL  INFERENCE_API_TOKEN  INFERENCE_TIMEOUT_S
+INFERENCE_URL  INFERENCE_API_TOKEN (D-054)  INFERENCE_TIMEOUT_S (default 60)
 INFERENCE_MEDIA_URL_TTL_S  INFERENCE_CHUNK_SIZE  INFERENCE_RENDITION_MAX_PX
 JOB_LEASE_SECONDS  JOB_MAX_ATTEMPTS
 MEDIA_MAX_IMAGE_MB  MEDIA_MAX_VIDEO_MB

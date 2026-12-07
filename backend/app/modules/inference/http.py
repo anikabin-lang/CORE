@@ -36,9 +36,10 @@ class HttpInferenceClient:
     adapter: Literal["http"] = "http"
     source: Literal["live"] = "live"
 
-    def __init__(self, base_url: str, timeout_s: float = 30.0) -> None:
+    def __init__(self, base_url: str, timeout_s: float = 30.0, token: str | None = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_s = timeout_s
+        self._auth = {"Authorization": f"Bearer {token}"} if token else {}
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
 
     async def submit(self, request: InferenceRequest) -> Submission:
@@ -53,7 +54,11 @@ class HttpInferenceClient:
         call = urllib.request.Request(  # noqa: S310 - the scheme is validated in Settings
             self.base_url + path,
             data=body,
-            headers={"Content-Type": "application/json", "X-Request-ID": str(request_id)},
+            headers={
+                "Content-Type": "application/json",
+                "X-Request-ID": str(request_id),
+                **self._auth,
+            },
             method="GET" if body is None else "POST",
         )
         try:

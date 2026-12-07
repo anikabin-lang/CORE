@@ -70,7 +70,9 @@ export class OpsBackend {
   completeResult: (media: Rec) => Rec | null = () => null;
   failList = false;
 
-  constructor(readonly backend: FakeBackend) {}
+  constructor(readonly backend: FakeBackend) {
+    backend.summaryOf = (orgId) => this.dashboard(orgId);
+  }
 
   store(orgId: string): Store {
     let s = this.stores.get(orgId);
@@ -130,6 +132,63 @@ export class OpsBackend {
     };
   }
 
+  /** What ``GET /dashboard`` answers (D-053), counted from the stored rows in local time. */
+  private dashboard(orgId: string) {
+    const s = this.store(orgId);
+    const by = (rows: Rec[], key: (r: Rec) => unknown, keys: string[]) =>
+      Object.fromEntries(keys.map((k) => [k, rows.filter((r) => key(r) === k).length]));
+    const DAY = 86_400_000;
+    const monday = (d: Date) => {
+      const m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
+      return m;
+    };
+    const iso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const first = monday(new Date());
+    first.setDate(first.getDate() - 7 * 11);
+    const weeks = Array.from({ length: 12 }, (_, i) => {
+      const start = new Date(first);
+      start.setDate(start.getDate() + 7 * i);
+      return { start: iso(start), count: 0 };
+    });
+    const heatmap = Array.from({ length: 4 }, () => Array<number>(7).fill(0));
+    let recent = 0;
+    for (const l of s.loads) {
+      const at = new Date(String(l["received_at"]));
+      if (at.getTime() >= Date.now() - 28 * DAY) recent++;
+      if (at < first) continue;
+      const week = weeks.find((w) => w.start === iso(monday(at)));
+      if (week) week.count++;
+      heatmap[Math.floor(at.getHours() / 6)]![(at.getDay() + 6) % 7]!++;
+    }
+    return {
+      time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      loads_by_status: by(s.loads, (r) => r["status"], [
+        "received",
+        "inspecting",
+        "reviewed",
+        "accepted",
+        "rejected",
+      ]),
+      loads_by_origin: by(s.loads, (r) => (r["origin"] as Rec | undefined)?.["kind"], [
+        "own_project",
+        "external",
+        "unknown",
+      ]),
+      inspections_by_status: by(s.inspections, (r) => r["status"], ["open", "completed", "void"]),
+      projects_by_status: by(s.projects, (r) => r["status"], [
+        "planned",
+        "active",
+        "completed",
+        "archived",
+      ]),
+      weeks,
+      heatmap,
+      loads_last_28_days: recent,
+    };
+  }
+
   handlers(): HttpHandler[] {
     const O = "*/api/v1/orgs/:orgId";
     const org = (p: { orgId?: string | readonly string[] }) => String(p.orgId);
@@ -179,6 +238,11 @@ export class OpsBackend {
           denied ?? (rec ? HttpResponse.json(rec) : problem(404, "not_found", "Site not found."))
         );
       }),
+      http.get(
+        `${O}/dashboard`,
+        ({ request, params }) =>
+          this.gate(request, org(params)) ?? HttpResponse.json(this.dashboard(org(params))),
+      ),
       // projects
       http.get(
         `${O}/projects`,

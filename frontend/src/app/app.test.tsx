@@ -174,7 +174,7 @@ describe("waiting for the session", () => {
   it("waits for /me before deciding", async () => {
     const backend = new FakeBackend();
     renderApp(backend, "/");
-    await waitFor(() => expect(backend.count("GET", "/api/v1/auth/me")).toBe(1));
+    await waitFor(() => expect(backend.count("GET", "/api/v1/auth/session")).toBe(1));
     expect(await screen.findByRole("heading", { name: "Alpha" })).toBeInTheDocument();
   });
 });

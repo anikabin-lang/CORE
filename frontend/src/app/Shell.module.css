@@ -13,18 +13,20 @@
   line-height: 1.45;
 }
 
-/* three slow, blurred lights in the palette's mesh colours */
+/* three soft lights in the palette's mesh colours. They are static: a blur filter and an
+   endless drift on viewport-sized layers kept the GPU repainting and the page never "settled"
+   (Lighthouse Speed Index ~9 s). The radial gradients alone give the same soft edge. */
 .mesh {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  contain: strict;
 }
 .mesh i {
   position: absolute;
   border-radius: 50%;
-  filter: blur(60px);
   opacity: 0.95;
 }
 .mesh i:nth-child(1) {
@@ -33,7 +35,6 @@
   left: -18vmax;
   top: -24vmax;
   background: radial-gradient(closest-side, var(--cb-mesh-a), transparent);
-  animation: drift-a 26s ease-in-out infinite alternate;
 }
 .mesh i:nth-child(2) {
   width: 70vmax;
@@ -41,7 +42,6 @@
   right: -24vmax;
   bottom: -30vmax;
   background: radial-gradient(closest-side, var(--cb-mesh-b), transparent);
-  animation: drift-b 32s ease-in-out infinite alternate;
 }
 .mesh i:nth-child(3) {
   width: 46vmax;
@@ -49,22 +49,6 @@
   right: 8vmax;
   top: -16vmax;
   background: radial-gradient(closest-side, var(--cb-mesh-c), transparent);
-  animation: drift-c 22s ease-in-out infinite alternate;
-}
-@keyframes drift-a {
-  to {
-    transform: translate3d(8vmax, 6vmax, 0) scale(1.08);
-  }
-}
-@keyframes drift-b {
-  to {
-    transform: translate3d(-7vmax, -5vmax, 0) scale(1.1);
-  }
-}
-@keyframes drift-c {
-  to {
-    transform: translate3d(-6vmax, 7vmax, 0) scale(0.92);
-  }
 }
 
 .skip {
@@ -384,6 +368,12 @@
   }
   .main {
     padding: 0.25rem 1.5rem 1.5rem;
+  }
+  /* The dock follows the page here: the page is at least a screen tall, so the dock starts
+     below the fold instead of being pushed down as the content loads (layout shift). */
+  .main {
+    min-height: 100vh;
+    min-height: 100dvh;
   }
   .dockWrap {
     position: static;

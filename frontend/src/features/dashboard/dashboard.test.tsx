@@ -146,10 +146,13 @@ describe("dashboard", () => {
     expect(within(open).getAllByRole("listitem")).toHaveLength(5);
     expect(urls.some((u) => u.includes("/inspections?") && u.includes("status=open"))).toBe(true);
     expect(urls.some((u) => u.includes("/loads?") && u.includes("status=reviewed"))).toBe(true);
+    // Every figure comes from one summary request in the viewer's time zone (D-053),
+    // never from paging through list endpoints.
     await waitFor(() => {
-      expect(urls.some((u) => u.includes("origin_kind="))).toBe(true);
-      expect(urls.some((u) => u.includes("status=accepted"))).toBe(true);
+      expect(urls.some((u) => u.includes("/dashboard?") && u.includes("tz="))).toBe(true);
     });
+    expect(urls.some((u) => u.includes("origin_kind="))).toBe(false);
+    expect(urls.some((u) => u.includes("limit=200"))).toBe(false);
     expect(
       screen.queryByRole("button", { name: /facility overview & charts/i }),
     ).not.toBeInTheDocument();
@@ -192,7 +195,7 @@ describe("dashboard", () => {
 describe("dashboard figures", () => {
   const tile = (name: string) => screen.findByRole("article", { name });
 
-  it("counts each figure from the records and marks a count that stopped at 200", async () => {
+  it("shows exact counts from the summary, even past one list page", async () => {
     boot("viewer", (o) => {
       for (let i = 0; i < 3; i++) load(o, `R-${i}`, "reviewed");
       for (let i = 0; i < 201; i++) inspection(o, "open", `Zone ${i}`);
@@ -204,9 +207,9 @@ describe("dashboard figures", () => {
     ).toBeInTheDocument();
     const open = await tile("Open inspections");
     expect(
-      await within(open).findByText("200+", { selector: ".visually-hidden" }),
+      await within(open).findByText("201", { selector: ".visually-hidden" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/stops at 200/)).toBeInTheDocument();
+    expect(screen.queryByText(/stops at 200/)).not.toBeInTheDocument();
   });
 
   it("shows the acceptance rate only from exact counts", async () => {

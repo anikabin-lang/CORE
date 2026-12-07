@@ -15,9 +15,9 @@ import chartStyles from "./DashboardCharts.module.css";
 import { DashboardPanel, PanelRow } from "./DashboardPanel";
 import styles from "./DashboardPage.module.css";
 import {
-  COUNT_LIMIT,
   DASHBOARD_LIMIT,
-  tally,
+  headlineTallies,
+  useDashboardSummary,
   useInspectionsByStatus,
   useLoadsByStatus,
   useProjectsByStatus,
@@ -267,9 +267,13 @@ export function DashboardPage() {
   const reviewed = useLoadsByStatus(orgId, "reviewed");
   const recentRuns = useRecentModelRuns(orgId);
 
-  const openTally = tally(openInspections.data);
-  const reviewedTally = tally(reviewed.data);
-  const activeTally = tally(active.data);
+  // Tiles show exact counts from the summary (D-053); the panels list a few rows each.
+  const summary = useDashboardSummary(orgId);
+  const {
+    open: openTally,
+    reviewed: reviewedTally,
+    active: activeTally,
+  } = headlineTallies(summary.data);
 
   const today = new Date().toLocaleDateString(locale, {
     weekday: "long",
@@ -437,9 +441,7 @@ export function DashboardPage() {
       <section aria-label={t("dashboard.analyticsAria")} className={styles.analyticsWrap}>
         <div className={styles.analyticsHead}>
           <h2 className={styles.listsTitle}>{t("dashboard.sectionOverviewTitle")}</h2>
-          <span className={styles.paneNote}>
-            {t("dashboard.analyticsNote", { limit: COUNT_LIMIT })}
-          </span>
+          <span className={styles.paneNote}>{t("dashboard.analyticsNote")}</span>
         </div>
 
         {analyticsReady ? (
@@ -448,11 +450,11 @@ export function DashboardPage() {
               orgId={orgId}
               base={base}
               openTally={openTally}
-              openFailed={openInspections.isError}
+              openFailed={summary.isError}
               reviewedTally={reviewedTally}
-              reviewedFailed={reviewed.isError}
+              reviewedFailed={summary.isError}
               activeTally={activeTally}
-              activeFailed={active.isError}
+              activeFailed={summary.isError}
             />
           </Suspense>
         ) : (
