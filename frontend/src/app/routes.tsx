@@ -59,7 +59,7 @@ function HomePage() {
   return <Navigate to="/login" replace />;
 }
 
-export const routes: RouteObject[] = [
+const pages: RouteObject[] = [
   { index: true, element: <HomePage />, errorElement: <RouteError /> },
   {
     path: "/register",
@@ -205,3 +205,18 @@ export const routes: RouteObject[] = [
   },
   { path: "*", element: <NotFound />, errorElement: <RouteError /> },
 ];
+
+/**
+ * Shown while the first page's code loads: the same placeholder as index.html, so the
+ * first paint does not change (and React Router has a fallback for the initial render).
+ */
+const BOOT = (
+  <div className="boot" aria-hidden="true">
+    CORE
+  </div>
+);
+
+export const routes: RouteObject[] = pages.map((route) => ({
+  hydrateFallbackElement: BOOT,
+  ...route,
+}));

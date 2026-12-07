@@ -188,7 +188,7 @@ production build served by `vite preview` and a local API, database and storage.
 ## Testing
 
 ```bash
-cd backend  && uv run pytest --cov=app        # 763 tests, 94% line coverage of app/ (CI fails below 90%)
+cd backend  && uv run pytest --cov=app        # 773 tests, 94% line coverage of app/ (CI fails below 90%)
 cd frontend && pnpm test:coverage             # 162 tests; 82% statements, 72% branches, 83% functions, 84% lines (CI fails below 75/66/78/77)
 cd frontend && pnpm e2e                       # Playwright in real Chrome + axe audit (WCAG 2.2 AA + best practice); needs a disposable stack
 cd backend  && uv run ruff check . && uv run mypy app   # lint (security rules, complexity limit 10) and types
@@ -196,7 +196,7 @@ cd frontend && pnpm lint && pnpm typecheck    # eslint, prettier, strict TypeScr
 ```
 
 What is covered:
-- **Backend:** 763 tests, 267 unit and the rest integration against a real PostgreSQL 18 and S3. Row-level security is tested by running queries as the restricted `core_app` role.
+- **Backend:** 773 tests, 269 unit and the rest integration against a real PostgreSQL 18 and S3. Row-level security is tested by running queries as the restricted `core_app` role.
 - **Audit rules:** predictions are write-once, reviews are separate rows, corrections are new records, and another organisation's record is hidden.
 - **Security:** sessions, CSRF, rate limits, roles, security headers, upload validation.
 - **Browser:** the load → inspection → review → accepted journey, the refusal of before-demolition work, a photograph segmented by the real model, and 12 accessibility tests. In all, 27 browser tests (25 run in the last full run; 2 need a second organisation and a viewer account), against a real API, worker, database, storage and model service.
