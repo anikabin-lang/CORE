@@ -256,12 +256,22 @@ async def bootstrap_database(
         await ensure_claimer_membership(conn, keep=None if is_superuser else admin["name"])
 
     db = _ident(database)
+    # On a managed host the database also serves the host's own services (Supabase Storage,
+    # Auth, ...), which rely on PUBLIC's CONNECT; only a superuser-run bootstrap, on a database
+    # CORE owns outright, takes it away (D-052).
+    lock_down_public = (
+        [
+            # Only the two login roles may connect; no temporary tables for anyone.
+            f"REVOKE ALL ON DATABASE {db} FROM PUBLIC",
+            # Nobody may create objects in public (already the PG15+ default).
+            "REVOKE CREATE ON SCHEMA public FROM PUBLIC",
+        ]
+        if is_superuser
+        else []
+    )
     statements = [
-        # Only the two login roles may connect; no temporary tables for anyone.
-        f"REVOKE ALL ON DATABASE {db} FROM PUBLIC",
+        *lock_down_public,
         f"GRANT CONNECT ON DATABASE {db} TO {_ident(MIGRATOR_ROLE)}, {_ident(APP_ROLE)}",
-        # Nobody may create objects in public (already the PG15+ default).
-        "REVOKE CREATE ON SCHEMA public FROM PUBLIC",
         f"CREATE SCHEMA IF NOT EXISTS {_ident(SCHEMA)} AUTHORIZATION {_ident(MIGRATOR_ROLE)}",
         f"ALTER SCHEMA {_ident(SCHEMA)} OWNER TO {_ident(MIGRATOR_ROLE)}",
         f"REVOKE ALL ON SCHEMA {_ident(SCHEMA)} FROM PUBLIC",
