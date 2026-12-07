@@ -276,7 +276,7 @@ export const en = {
     afterCardAria: "After demolition workflow",
     afterCardTitle: "Identify materials in debris",
     afterCardBody:
-      "Inspect incoming debris loads to segment concrete, bricks, timber, plastic, and metal with visual AI overlays.",
+      "Inspect incoming debris loads to segment concrete, soil, timber, plastic, and metal with visual AI overlays.",
     startAfterBtn: "Start After-demolition inspection",
     browseLoadsBtn: "Browse incoming loads",
 
@@ -423,7 +423,7 @@ export const en = {
     beforeTitle: "Building components",
     beforeDesc: "Identify reusable doors, windows, timber, metal frames, and fixtures.",
     afterTitle: "Demolition debris",
-    afterDesc: "Segment concrete, bricks, timber, plastic, and metal in incoming debris.",
+    afterDesc: "Segment concrete, soil, timber, plastic, and metal in incoming debris.",
     step2New: "2. New project details",
     step2Existing: "2. Choose a project",
     switchToExisting: "Use an existing project instead",
