@@ -33,6 +33,7 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     nothingHereYet: "अभी यहां कोई जानकारी नहीं है",
     more: "अन्य",
     coreHome: "CORE होम",
+    coreStory: "CORE कैसे काम करता है",
     backToWorkspace: "वर्कस्पेस पर वापस जाएं",
     reloadPage: "पेज फिर से लोड करें",
     somethingWentWrong: "कुछ गड़बड़ हो गई",
@@ -152,6 +153,7 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     account: "खाता",
     signOut: "साइन आउट करें",
     dockAria: "डिस्प्ले विकल्प",
+    dockStoryTooltip: "CORE कैसे काम करता है",
     dockPaletteLabel: "रंग",
     dockPaletteNote: "यह इसी डिवाइस पर तुरंत लागू होता है। हर थीम में स्थिति के रंगों का अर्थ वही रहता है।",
     dockPaletteAria: "रंग विकल्प",
@@ -184,7 +186,9 @@ export const hi: DeepStringTree<TranslationDictionary> = {
   auth: {
     checkingSession: "आपका सत्र जांचा जा रहा है…",
     signingOut: "साइन आउट हो रहा है…",
+    loadingCore: "CORE लोड हो रहा है…",
     aboutCore: "CORE के बारे में",
+    coreOverviewLink: "CORE परिचय",
     workspaceAccess: "वर्कस्पेस लॉगिन",
     signInHeading: "CORE में साइन इन करें",
     sessionEndedNotice: "आपका सत्र समाप्त हो गया। जारी रखने के लिए फिर से साइन इन करें।",
@@ -192,6 +196,7 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     emailLabel: "ईमेल",
     passwordLabel: "पासवर्ड",
     signInButton: "साइन इन करें",
+    seeHowItWorks: "कैसे काम करता है देखें →",
     loginStatement:
       "हर इमारत सामग्री का भंडार है। तोड़फोड़ के बाद क्या निकलता है और कहां जाता है, CORE उसका पूरा रिकॉर्ड रखता है।",
     needWorkspace: "क्या आपको नया संगठन वर्कस्पेस चाहिए?",
@@ -205,6 +210,7 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     regDisabledTitle: "सार्वजनिक पंजीकरण बंद है",
     regDisabledBody:
       "इस वातावरण में स्व-पंजीकरण बंद है। मौजूदा खाते से साइन इन करें या अपने संगठन एडमिन से आमंत्रण लिंक मांगें।",
+    backToOverview: "मुख्य परिचय पर लौटें",
     invitedHint: "आमंत्रण मिला है? कृपया ईमेल में आए लिंक को खोलें।",
     emailRequired: "अपना ईमेल पता दर्ज करें",
     emailInvalid: "मान्य ईमेल पता दर्ज करें",
@@ -252,6 +258,96 @@ export const hi: DeepStringTree<TranslationDictionary> = {
     invMaxChars: "अधिकतम {max} अक्षर",
     invMinPassword: "कम से कम {min} अक्षर उपयोग करें",
     invGoToSignIn: "साइन इन पेज पर जाएं",
+  },
+
+  overview: {
+    skipStory: "परिचय छोड़ें",
+    meta: "निर्माण सामग्री इंटेलिजेंस और रिकवरी प्लेटफॉर्म।",
+    openWorkspace: "वर्कस्पेस खोलें",
+    openWorkspaceShort: "वर्कस्पेस खोलें",
+    howCoreWorks: "CORE कैसे काम करता है",
+    hudTitle: "डेमो प्रदर्शनी",
+    hudNote: "प्रदर्शनात्मक मॉडल, वास्तविक AI आउटपुट नहीं।",
+    chaptersAria: "अध्याय",
+    recoveryStreamsAria: "रिकवरी श्रेणियां",
+    canvasAria:
+      "3D दृश्य: शहर से निर्माण स्थल पर पहुंचकर टावर की तोड़फोड़, मलबे की जांच और अलग-अलग सामग्री की रिकवरी का प्रदर्शन।",
+    regionPrefix: "क्षेत्र {num}",
+    awaitingReview: "प्रस्तावित · जांच बाकी",
+    footerWorkspace: "वर्कस्पेस",
+    footerPlatform: "प्लेटफॉर्म",
+    footerSurveys: "परियोजनाएं",
+    footerReview: "निरीक्षण और समीक्षा",
+    footerInventory: "आने वाले लोड",
+    pipeline: {
+      captured: "फोटो लिए गए",
+      segmented: "क्षेत्र चिह्नित हुए",
+      proposed: "सामग्री पहचानी गई",
+      reviewed: "मानव जांच",
+    },
+    chapters: {
+      arrival: {
+        title: "परिचय",
+        headline: "हर शहर निर्माण सामग्री का भंडार है।",
+        lede: "CORE एक निर्माण सामग्री इंटेलिजेंस प्लेटफॉर्म है: यह दर्ज करता है कि इमारतें किन सामग्रियों से बनी हैं और तोड़फोड़ के बाद उनका क्या उपयोग होता है।",
+      },
+      site: {
+        title: "निर्माण स्थल",
+        headline: "शुरुआत असली कार्यस्थल से होती है।",
+        lede: "सबसे पहले साइट, परियोजना और इमारत दर्ज की जाती है, ताकि हर फोटो, सर्वेक्षण और आने वाला लोड सही जगह से जुड़ा रहे।",
+      },
+      building: {
+        title: "आगामी विस्तार",
+        headline: "मलबे से शुरू होकर तोड़फोड़-पूर्व आकलन तक विस्तार।",
+        lede: "वर्तमान प्लेटफॉर्म मुख्य रूप से तोड़फोड़ के बाद आने वाले मलबे के लोड पर केंद्रित है; तोड़फोड़ से पहले के भवन सर्वेक्षण भविष्य के रोडमैप में शामिल हैं।",
+      },
+      demolition: {
+        title: "तोड़फोड़",
+        headline: "फिर पूरे ढांचे को गिराया जाता है।",
+        lede: "पहले बाहरी हिस्सा, फिर मुख्य ढांचा। तोड़फोड़ में व्यवस्थित इमारत मिले-जुले मलबे में बदल जाती है, यहीं सबसे अधिक मूल्य नष्ट होता है।",
+      },
+      debris: {
+        title: "मलबे का ढेर",
+        headline: "इमारत अब मलबे के ढेर में बदल चुकी है।",
+        lede: "कंक्रीट, लोहा, लकड़ी, कांच और फिटिंग सब एक साथ। सही रिकॉर्ड के बिना यह उपयोगी सामग्री कचरे में चली जाती है।",
+      },
+      scanning: {
+        title: "AI जांच",
+        headline: "मलबे के फोटो और वीडियो की जांच।",
+        lede: "कंप्यूटर विज़न हर फोटो और वीडियो फ़्रेम को देखकर अलग-अलग हिस्सों की पहचान करता है और सामग्री का सुझाव देता है।",
+      },
+      identification: {
+        title: "मानव समीक्षा",
+        headline: "AI के सुझाव की जांच विशेषज्ञ करते हैं।",
+        lede: "जब तक समीक्षक पुष्टि, सुधार या अस्वीकार न करे, कोई निर्णय अंतिम नहीं होता। AI सुझाव और मानव निर्णय अलग-अलग दर्ज रहते हैं।",
+      },
+      recovery: {
+        title: "रिकवरी श्रेणियां",
+        headline: "अलग-अलग श्रेणियों में सामग्री की रिकवरी।",
+        lede: "जांची गई सामग्री छांटी जाती है: एग्रीगेट के लिए कंक्रीट, पुनः उपयोग के लिए लोहा, लकड़ी और कांच। हर रिकॉर्ड सबूत से जुड़ा रहता है।",
+      },
+      workspace: {
+        title: "वर्कस्पेस",
+        headline: "आने वाले लोड से पक्के रिकॉर्ड तक।",
+        lede: "परियोजनाएं, निरीक्षण, आने वाले लोड, AI परिणाम और मानव समीक्षा—सब एक ही सुरक्षित संगठन वर्कस्पेस में।",
+      },
+    },
+    kinds: {
+      slab: "स्लैब का टुकड़ा",
+      beam: "लोहे का बीम",
+      rubble: "टूटा हुआ कंक्रीट",
+      frame: "फसाड फ्रेम",
+      rebar: "सरिया (रीबार)",
+      formwork: "प्लाईवुड शटरिंग",
+      glass: "कांच पैनल",
+      column: "स्टील कॉलम",
+    },
+    streams: {
+      concrete: { label: "कंक्रीट", stream: "कुचला एग्रीगेट" },
+      steel: { label: "लोहा / स्टील", stream: "री-मेल्ट व पुनः उपयोग" },
+      timber: { label: "लकड़ी", stream: "पुनः उपयोगी लकड़ी" },
+      glazing: { label: "कांच", stream: "कलेट व रीसाइक्लिंग" },
+    },
   },
 
   dashboard: {

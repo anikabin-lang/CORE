@@ -4,6 +4,8 @@
 
 **Live app: https://core-app-omega-three.vercel.app** (register to get your own organisation; the first load after a quiet spell can take up to a minute while the free API server wakes up)
 
+The home page is an interactive 3D story of a building's material journey (tower → deconstruction → scanning → human review → recovery), built with Three.js and scroll-driven. Scroll through it, or press **Open workspace** to go straight to the app.
+
 Every day, demolition sites send loads of debris to recovery facilities. Each load is judged by eye, and the
 record is a weighbridge slip or a spreadsheet row. That record has to answer three questions:
 

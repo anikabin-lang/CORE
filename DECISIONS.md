@@ -742,3 +742,14 @@ Amends the transport of `contracts/inference/v1`; the request and result documen
 - **What:** `GET /api/v1/auth/session` returns the same body as `/auth/me` for a signed-in user and `null` otherwise, always with status 200 and `Cache-Control: no-store`. An unknown or expired session cookie reads as `null`. The frontend's session check uses it; `/auth/me` is unchanged and still answers 401 without a session.
 - **Why:** every first visit to a public page asked `/auth/me` and logged a failed request (401) in the browser console, which tools and reviewers read as an error. Not being signed in is an expected state, not a failure.
 - **Tests:** `backend/tests/integration/test_auth.py::test_session_answers_200_signed_in_or_not`; the frontend's app and auth tests use it through the fake backend.
+
+### D-056 — Restore the 3D overview as the public landing page
+
+**Proposed** · shared · 2026-12-08
+
+**Supersedes** D-049's removal of `/overview`. Restores the D-030, D-037, D-038 and D-039 overview.
+
+- **What:** the scroll-driven 3D overview, its scene code and assets (`public/scene/`), the wordmark footer, its strings and the `three`, `gsap` and `lenis` dependencies come back from the commit before D-049. A signed-out visitor at `/` sees the overview, with Create account and Sign in links; `/overview` stays reachable from the brand mark, the dock, the sign-in page and the not-found page.
+- **Kept from D-049 and later:** after sign-in the user lands on the dashboard; the display-options landmark; coverage thresholds; static-host headers; the dashboard summary (D-053) and session check (D-055).
+- **Why:** after the automated evaluation, the project is presented to a human jury. The overview tells the product's story (building → deconstruction → scanning → recovery) better than a sign-in form.
+- **Cost:** the overview's code loads only on `/` (signed out) and `/overview` (dynamic imports); the dashboard and workspace bundles are unchanged. Its procedural scene builders are exempt from the complexity lint rule. The WebGL canvas still cannot be audited for contrast, so the automated accessibility audit covers the workspace and the sign-in pages, not the canvas.

@@ -23,7 +23,15 @@ export default tseslint.config(
   {
     // No function in the app may grow past 20 branches; tests are exempt.
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/**/*.test.{ts,tsx}", "src/test/**"],
+    // The 3D overview's procedural scene builders (and the halftone footer's draw loop)
+    // lay out geometry step by step; splitting them would scatter one model across
+    // many functions, so they are exempt. They load only on the public overview.
+    ignores: [
+      "src/**/*.test.{ts,tsx}",
+      "src/test/**",
+      "src/features/overview/scene/**",
+      "src/components/ui/HalftoneWordmarkFooter.tsx",
+    ],
     rules: { complexity: ["error", 20] },
   },
 );

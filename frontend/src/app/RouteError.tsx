@@ -36,6 +36,7 @@ export function NotFound() {
       actions={
         <>
           <Link to="/">{t("common.backToWorkspace")}</Link>
+          <Link to="/overview">{t("common.coreStory")}</Link>
         </>
       }
     >

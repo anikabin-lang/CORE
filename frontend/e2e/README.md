@@ -9,7 +9,7 @@ Everything runs in a real browser against a real API, worker and object storage.
 
 `app.spec.ts` covers the rest:
 
-- signed-out visitors being sent to sign-in, and sign-in landing on the dashboard;
+- the public Overview at `/` (the 3D scene reaching `ready`, the chapter rail, scrolling, the footer), and sign-in landing on the dashboard;
 - sign-in failure and success, sign-out, protected pages, and the API refusing a write without a CSRF token;
 - every workspace section, and every in-app link on it;
 - organisation switching, and another organisation's record staying hidden;

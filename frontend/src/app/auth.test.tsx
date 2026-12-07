@@ -115,6 +115,8 @@ describe("session expiry", () => {
     backend.expireSession();
     // Navigating away and back to Home refetches /model-runs and gets 401.
     await userEvent.click(screen.getByRole("link", { name: "Projects" }));
+    // wait for the (lazily loaded) Projects page, so Home really remounts and refetches
+    await screen.findByRole("heading", { level: 1, name: "Projects" });
     await userEvent.click(screen.getByRole("link", { name: "Home" }));
     expect(await screen.findByRole("heading", { name: "Sign in to CORE" })).toBeInTheDocument();
     expect(screen.getByText("Your session ended. Sign in again to continue.")).toBeInTheDocument();
@@ -135,11 +137,15 @@ describe("session expiry", () => {
 });
 
 describe("homepage, self-registration, logout and dashboard", () => {
-  it("sends signed-out visitors from / to the sign-in page, which links to Create account", async () => {
-    const { router } = renderApp(new FakeBackend({ signedIn: false }), "/");
-    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
-    const createLink = await screen.findByRole("link", { name: "Create account" });
-    expect(createLink).toHaveAttribute("href", "/register");
+  it("shows the CORE overview with Create account and Sign in links when unauthenticated at /", async () => {
+    renderApp(new FakeBackend({ signedIn: false }), "/");
+    expect(
+      await screen.findByRole("heading", { name: /Every city is a stock of materials/i }),
+    ).toBeInTheDocument();
+    const createLinks = await screen.findAllByRole("link", { name: "Create account" });
+    expect(createLinks[0]).toHaveAttribute("href", "/register");
+    const signInLinks = screen.getAllByRole("link", { name: "Sign in" });
+    expect(signInLinks[0]).toHaveAttribute("href", "/login");
   });
 
   it("validates registration inputs before calling the API", async () => {

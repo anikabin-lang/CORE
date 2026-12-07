@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { Check, Moon, Palette as PaletteIcon, Sun } from "lucide-react";
+import { Check, CirclePlay, Moon, Palette as PaletteIcon, Sun } from "lucide-react";
 
 import { useOrg } from "../features/organizations/OrgContext";
 import { useI18n, type TranslationKey } from "../i18n/I18nProvider";
@@ -55,8 +55,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <header className={styles.topbar}>
         <div className={styles.brand}>
-          {/* the mark leads home: the dashboard */}
-          <Link to="/" className={styles.mark} aria-label={t("common.coreHome")}>
+          {/* the mark leads home to the landing page; the dashboard is the first tab */}
+          <Link to="/overview" className={styles.mark} aria-label={t("common.coreHome")}>
             <BrandMark size={24} />
           </Link>
           <span className={styles.brandText}>
@@ -145,6 +145,11 @@ function Dock({
   return (
     <aside className={styles.dockWrap} aria-label={t("nav.dockAria")}>
       <div className={styles.dock} ref={wrap}>
+        <Link to="/overview" className={styles.dockBtn}>
+          <CirclePlay size={18} aria-hidden="true" />
+          <span className={styles.tip}>{t("nav.dockStoryTooltip")}</span>
+        </Link>
+        <span className={styles.rule} aria-hidden="true" />
         <button
           ref={trigger}
           type="button"

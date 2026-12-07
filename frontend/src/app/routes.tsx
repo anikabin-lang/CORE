@@ -1,7 +1,8 @@
+import { lazy, Suspense } from "react";
 import { Link, Navigate, useSearchParams, type RouteObject } from "react-router";
 
 import { ErrorState, LoadingState } from "../components/States";
-import { useMe } from "../features/auth/queries";
+import { useAuthOptions, useMe } from "../features/auth/queries";
 import { useI18n } from "../i18n/I18nProvider";
 
 import { NAV_GROUPS } from "./navigation";
@@ -13,6 +14,9 @@ import { StatusScreen } from "./StatusScreen";
 
 /** Sections ``/?to=`` may open: the workspace navigation's own entries, nothing else. */
 const SECTIONS = new Set(NAV_GROUPS.flatMap((g) => g.items.map((i) => i.to)).filter(Boolean));
+const LazyOverviewPage = lazy(async () => ({
+  default: (await import("../features/overview/OverviewPage")).OverviewPage,
+}));
 
 /**
  * ``/`` and ``/dashboard``: the first organisation of the signed-in user (validated again by OrgLayout).
@@ -31,7 +35,12 @@ function OrgRedirect() {
       <StatusScreen
         code={t("nav.noOrgCode")}
         title={t("nav.noOrgTitle")}
-        actions={<Link to="/logout">{t("nav.signOut")}</Link>}
+        actions={
+          <>
+            <Link to="/logout">{t("nav.signOut")}</Link>
+            <Link to="/overview">{t("common.coreStory")}</Link>
+          </>
+        }
       >
         <p>{t("nav.noOrgBody")}</p>
       </StatusScreen>
@@ -40,13 +49,28 @@ function OrgRedirect() {
   return <Navigate to={`/orgs/${first.organization_id}${section}`} replace />;
 }
 
+function OverviewRoute() {
+  const { t } = useI18n();
+  const me = useMe();
+  const options = useAuthOptions();
+  return (
+    <Suspense fallback={<LoadingState label={t("auth.loadingCore")} />}>
+      <LazyOverviewPage
+        signedIn={Boolean(me.data)}
+        registrationEnabled={options.data?.public_registration_enabled ?? false}
+      />
+    </Suspense>
+  );
+}
+
 /**
- * ``/``: signed-in visitors land on their organisation dashboard; everyone else is sent to sign in
- * (the sign-in page links to account creation when public registration is enabled, D-047).
+ * ``/``: authenticated visitors continue to their organisation dashboard; unauthenticated
+ * visitors see the public CORE overview with Create Account and Sign In actions (D-047).
  */
 function HomePage() {
   const { t } = useI18n();
   const me = useMe();
+  const options = useAuthOptions();
   if (me.isPending) {
     return (
       <main aria-busy="true">
@@ -56,11 +80,24 @@ function HomePage() {
   }
   if (me.isError) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
   if (me.data) return <OrgRedirect />;
-  return <Navigate to="/login" replace />;
+  return (
+    <Suspense fallback={<LoadingState label={t("auth.loadingCore")} />}>
+      <LazyOverviewPage
+        signedIn={false}
+        registrationEnabled={options.data?.public_registration_enabled ?? false}
+      />
+    </Suspense>
+  );
 }
 
 const pages: RouteObject[] = [
   { index: true, element: <HomePage />, errorElement: <RouteError /> },
+  {
+    // The cinematic Overview. Public and data-free; its heavy 3D code loads only here and at /.
+    path: "/overview",
+    element: <OverviewRoute />,
+    errorElement: <RouteError />,
+  },
   {
     path: "/register",
     lazy: async () => ({

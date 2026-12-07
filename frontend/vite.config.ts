@@ -14,6 +14,7 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes("node_modules/three/")) return "vendor-three";
           if (id.includes("node_modules/@tanstack/react-query/")) return "vendor-query";
           if (
             id.includes("node_modules/react/") ||
@@ -37,7 +38,13 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/api/schema.d.ts"],
+      // The overview's WebGL scene cannot render in jsdom; Playwright covers it (e2e/app.spec.ts).
+      exclude: [
+        "src/**/*.test.{ts,tsx}",
+        "src/test/**",
+        "src/api/schema.d.ts",
+        "src/features/overview/scene/**",
+      ],
       reporter: ["text-summary", "json-summary", "html"],
       // A floor a little below the measured figures (78 / 70 / 81 / 80), so coverage can't
       // slip unnoticed. Raise it when the tests grow.
