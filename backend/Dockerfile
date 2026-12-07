@@ -21,6 +21,8 @@ RUN cd backend && uv sync --frozen --no-dev --no-install-project
 
 COPY backend/app backend/app
 COPY database database
+# The inference contract (models.json, taxonomy.json) is read at run time (D-046).
+COPY contracts contracts
 COPY backend/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 # The API never runs as root.
