@@ -697,3 +697,15 @@ CORE's initial product and active MVP focus exclusively on **After-demolition (`
 - **Evidence:** `python -m serving.export_onnx` builds the file and records its SHA-256 and the head it came from in `ml/model/<package>/onnx.json`; the loader refuses a file that does not match. On the three e2e photographs the ONNX masks agree with the PyTorch masks on more than 99.5% of pixels (`ml/tests/test_onnx_model.py`); the logits differ by at most 0.0002 on a 960 x 720 photograph. The upsampling is checked against torch's bilinear interpolation on random logits.
 - **Not committed:** `model.onnx` (over the 10 MB repository limit; `*.onnx` is ignored). It is built by the export command and deployed with the function.
 - **Consequence:** the PyTorch service (`python -m serving`) remains the reference and the default for local use and CI. The ONNX path is the deployment runtime and must pass the agreement test whenever the model package changes.
+
+
+### D-052 — The database can be a managed PostgreSQL without a superuser, before version 18
+
+**Proposed** · shared · 2026-12-07
+
+Amends D-008 (PostgreSQL 18): 18 stays the reference and what CI and local development run; 17 is also supported.
+
+- **What:** (1) `python -m app.admin.bootstrap` accepts a superuser **or** a role with `CREATEROLE` and `BYPASSRLS` (what a managed host's admin role is, for example Supabase's `postgres`). It then also makes that role a member of the three CORE roles so it can hand the schema over, and it leaves out the `NOSUPERUSER`, `NOREPLICATION` and (without `CREATEDB`) `NOCREATEDB` keywords a non-superuser may not name; a pre-existing superuser or replication role is refused. An existing role's password is left alone as before. (2) The migration runner defines `core.uuidv7()` before the revisions run: a forwarder to the built-in on PostgreSQL 18, an equivalent SQL function on 17. The three job-claim functions call `core.uuidv7()`; column defaults still say `uuidv7()`. On a server before 18, `core` follows `pg_catalog` on the runner's `search_path`.
+- **Why:** the free hosts that can run the application offer PostgreSQL 17 and no superuser. The roles, RLS and grants are unchanged.
+- **Evidence:** the migration, bootstrap, worker, queue and RLS tests, and the rest of the backend suite, pass on PostgreSQL 17.12 and on 18.7; new tests cover the non-superuser path and refusing a role without `BYPASSRLS`. The bootstrap was also run against a PostgreSQL 17 server as a non-superuser with `CREATEROLE`, `CREATEDB` and `BYPASSRLS`, twice (idempotent), then migrated to head.
+- **Consequence:** `core.uuidv7()` is created by the runner rather than a revision, so it remains after a downgrade to base.

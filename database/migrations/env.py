@@ -59,10 +59,50 @@ def _check_identity(connection: Connection) -> None:
         )
 
 
+# core.uuidv7() is what the job-claim functions call. PostgreSQL 18 has uuidv7() built in and
+# core.uuidv7() just forwards to it; earlier servers (managed hosts such as Supabase) get this
+# equivalent. Column defaults bind to the function when they are created (D-052).
+UUIDV7_NATIVE = (
+    "CREATE OR REPLACE FUNCTION core.uuidv7() RETURNS uuid "
+    "LANGUAGE sql VOLATILE PARALLEL SAFE AS $$ SELECT pg_catalog.uuidv7() $$"
+)
+UUIDV7_SHIM = """
+CREATE OR REPLACE FUNCTION core.uuidv7() RETURNS uuid
+LANGUAGE sql VOLATILE PARALLEL SAFE AS $$
+  SELECT encode(
+    set_bit(set_bit(
+      overlay(uuid_send(gen_random_uuid())
+              placing substring(
+                int8send(floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint)
+                FROM 3)
+              FROM 1 FOR 6),
+      52, 1), 53, 1),
+    'hex')::uuid
+$$
+"""
+
+
+def _has_native_uuidv7(connection: Connection) -> bool:
+    return connection.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_proc WHERE proname = 'uuidv7' "
+            "AND pronamespace = 'pg_catalog'::regnamespace)"
+        )
+    ).scalar_one()
+
+
 def _run_migrations(connection: Connection) -> None:
     _check_identity(connection)
-    # Unqualified names must never resolve to another schema's objects.
+    # Unqualified names must never resolve to another schema's objects. The one exception is
+    # schema core on servers older than PostgreSQL 18, for core.uuidv7() (D-052).
     connection.execute(text("SET search_path = pg_catalog, pg_temp"))
+    native = _has_native_uuidv7(connection)
+    connection.execute(text(UUIDV7_NATIVE if native else UUIDV7_SHIM))
+    connection.execute(
+        text("GRANT EXECUTE ON FUNCTION core.uuidv7() TO core_app, core_job_claimer")
+    )
+    if not native:
+        connection.execute(text("SET search_path = pg_catalog, core, pg_temp"))
     context.configure(
         connection=connection,
         version_table_schema=SCHEMA,

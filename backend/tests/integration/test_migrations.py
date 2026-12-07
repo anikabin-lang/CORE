@@ -177,7 +177,8 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     assert at_0001["version"] == [("0001",)]
     assert at_0001["schema_usage"] == [(True, False, False)]
     assert {row[0] for row in at_0001["policies"]} == IDENTITY_TABLES - {"user", "session"}
-    assert {row[0] for row in at_0001["functions"]} == {
+    # core.uuidv7 exists only where the server lacks the built-in one (before PostgreSQL 18, D-052).
+    assert {row[0] for row in at_0001["functions"]} - {"uuidv7"} == {
         "current_org_id",
         "current_user_id",
         "reject_append_only_change",
@@ -346,7 +347,9 @@ def test_upgrade_downgrade_upgrade_cycle(migration_test_database: TestDatabase) 
     command.downgrade(cfg, "base")
     down = snapshot(db)
     assert {row[0] for row in down["tables"]} == {"alembic_version", "alembic_version_pkc"}
-    for key in ("policies", "functions", "triggers", "table_grants", "column_grants"):
+    # core.uuidv7() is created by the migration runner, not a revision, so it survives (D-052).
+    assert [f for f in down["functions"] if f[0] != "uuidv7"] == []
+    for key in ("policies", "triggers", "table_grants", "column_grants"):
         assert down[key] == [], key
     assert [i for i in down["indexes"] if i[0] != "alembic_version_pkc"] == []
     assert down["schema_usage"] == [(False, False, False)]

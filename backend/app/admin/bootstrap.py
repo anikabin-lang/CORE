@@ -1,7 +1,8 @@
 """Database bootstrap: roles, database privileges and the ``core`` schema.
 
 Run once per environment (and again safely at any time) **as the PostgreSQL
-superuser**, before ``alembic upgrade head``::
+superuser**
+(on managed PostgreSQL: a role with CREATEROLE and BYPASSRLS), before ``alembic upgrade head``::
 
     uv run python -m app.admin.bootstrap
 
@@ -118,6 +119,44 @@ class RoleAction(StrEnum):
     UNCHANGED = "unchanged"  # attributes re-asserted, password untouched
 
 
+async def _attributes_this_admin_may_set(
+    conn: asyncpg.Connection, role: str, attributes: str
+) -> str:
+    me = await conn.fetchrow(
+        "SELECT rolsuper, rolcreatedb FROM pg_catalog.pg_roles WHERE rolname = current_user"
+    )
+    if not me["rolsuper"]:
+        # A non-superuser may not name SUPERUSER or REPLICATION at all, not even to refuse
+        # them. Roles it creates never have them; a pre-existing role that does is refused.
+        bad = await conn.fetchval(
+            "SELECT bool_or(rolsuper OR rolreplication) "
+            "FROM pg_catalog.pg_roles WHERE rolname = $1",
+            role,
+        )
+        if bad:
+            raise PermissionError(f"role {role} is a superuser or replication role")
+        # Likewise NOCREATEDB, unless the administrator itself holds CREATEDB.
+        skip = {"NOSUPERUSER", "NOREPLICATION"} | (set() if me["rolcreatedb"] else {"NOCREATEDB"})
+        attributes = " ".join(a for a in attributes.split() if a not in skip)
+    return attributes
+
+
+async def _existing_role(conn: asyncpg.Connection, role: str) -> asyncpg.Record | None:
+    # Only a superuser can read pg_authid. Otherwise an existing role is assumed to have the
+    # password it was created with (this module always sets one), and is left alone.
+    if await conn.fetchval("SELECT has_table_privilege('pg_catalog.pg_authid', 'SELECT')"):
+        row = await conn.fetchrow(
+            "SELECT rolpassword IS NOT NULL AS has_password "
+            "FROM pg_catalog.pg_authid WHERE rolname = $1",
+            role,
+        )
+    else:
+        row = await conn.fetchrow(
+            "SELECT true AS has_password FROM pg_catalog.pg_roles WHERE rolname = $1", role
+        )
+    return row
+
+
 async def ensure_role(
     conn: asyncpg.Connection,
     role: str,
@@ -136,11 +175,8 @@ async def ensure_role(
     * an existing login role **keeps its password** unless ``rotate_password``.
     """
     can_login = " LOGIN " in f" {attributes} "
-    row = await conn.fetchrow(
-        "SELECT rolpassword IS NOT NULL AS has_password "
-        "FROM pg_catalog.pg_authid WHERE rolname = $1",
-        role,
-    )
+    attributes = await _attributes_this_admin_may_set(conn, role, attributes)
+    row = await _existing_role(conn, role)
     if row is None:
         if can_login and password is None:
             raise ValueError(f"a password is required to create login role {role}")
@@ -181,11 +217,17 @@ async def bootstrap_database(
     rotated (``rotate_passwords=True``, an explicit administrative action).
     Returns what happened to each role.
     """
-    is_superuser = await conn.fetchval(
-        "SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user"
+    admin = await conn.fetchrow(
+        "SELECT rolsuper, rolcreaterole, rolbypassrls, current_user AS name "
+        "FROM pg_catalog.pg_roles WHERE rolname = current_user"
     )
-    if not is_superuser:
-        raise PermissionError("the bootstrap must run as a PostgreSQL superuser")
+    is_superuser = bool(admin["rolsuper"])
+    # Managed PostgreSQL (Supabase, RDS, ...) has no superuser; its admin role can create
+    # roles and bypass RLS, which is all this needs (D-052).
+    if not is_superuser and not (admin["rolcreaterole"] and admin["rolbypassrls"]):
+        raise PermissionError(
+            "the bootstrap must run as a superuser, or a role with CREATEROLE and BYPASSRLS"
+        )
     current_db = await conn.fetchval("SELECT current_database()")
     if current_db != database:
         raise ValueError("the bootstrap connection is not to the target database")
@@ -202,8 +244,16 @@ async def bootstrap_database(
                 rotate_password=rotate_passwords,
             )
 
+    if not is_superuser:
+        # A CREATEROLE role administers what it creates but cannot SET ROLE to it or own
+        # objects for it until it is a member; it needs that to hand the schema over.
+        async with conn.transaction():
+            for role in (MIGRATOR_ROLE, APP_ROLE, JOB_CLAIMER_ROLE):
+                await conn.execute(
+                    f"GRANT {_ident(role)} TO {_ident(admin['name'])} WITH INHERIT TRUE, SET TRUE"
+                )
     async with conn.transaction():
-        await ensure_claimer_membership(conn)
+        await ensure_claimer_membership(conn, keep=None if is_superuser else admin["name"])
 
     db = _ident(database)
     statements = [
@@ -227,7 +277,7 @@ async def bootstrap_database(
     return actions
 
 
-async def ensure_claimer_membership(conn: asyncpg.Connection) -> None:
+async def ensure_claimer_membership(conn: asyncpg.Connection, keep: str | None = None) -> None:
     """Exactly one member of ``core_job_claimer``: ``core_migrator``, with
     INHERIT FALSE, SET TRUE, ADMIN FALSE. Any other membership (or the right
     member with other options) is drift and is revoked first."""
@@ -239,6 +289,9 @@ async def ensure_claimer_membership(conn: asyncpg.Connection) -> None:
         "WHERE m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = $1)",
         JOB_CLAIMER_ROLE,
     )
+    # ``keep`` is the non-superuser administrator, whose own membership is how it administers
+    # the role; it is not drift.
+    rows = [r for r in rows if r["member"] != keep]
     wanted = [r for r in rows if r["member"] == MIGRATOR_ROLE]
     exact = (
         len(rows) == 1

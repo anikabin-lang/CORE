@@ -93,7 +93,7 @@ BEGIN
       CONTINUE;
     END IF;
 
-    v_execution := pg_catalog.uuidv7();
+    v_execution := core.uuidv7();
     v_expires := pg_catalog.now() + pg_catalog.make_interval(secs => p_lease_seconds);
     INSERT INTO core.job_execution
       (id, organization_id, job_id, attempt_no, worker_id, status, lease_seconds)

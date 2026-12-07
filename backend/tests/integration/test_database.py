@@ -28,10 +28,11 @@ async def _outside_tenant(db: Database) -> tuple[int, str | None]:
     return pid, org
 
 
-async def test_server_is_postgresql_18(single_connection_db: Database) -> None:
+async def test_server_is_a_supported_postgresql(single_connection_db: Database) -> None:
     async with single_connection_db.engine.connect() as conn:
         version_num = (await conn.execute(text("SHOW server_version_num"))).scalar_one()
-    assert int(version_num) // 10000 == 18
+    # 18 is the reference; 17 is supported for managed hosts without it (D-052).
+    assert int(version_num) // 10000 in (17, 18)
 
 
 async def test_tenant_context_visible_inside_transaction(single_connection_db: Database) -> None:
