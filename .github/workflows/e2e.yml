@@ -60,13 +60,13 @@ jobs:
           echo "::add-mask::${app_pw}"
           echo "::add-mask::${migrator_pw}"
           docker run -d --name core-e2e-postgres -p 127.0.0.1:5432:5432 \
-            -e POSTGRES_USER=core -e POSTGRES_DB=core -e POSTGRES_PASSWORD="${admin_pw}" \
+            -e POSTGRES_USER=core -e POSTGRES_DB="${POSTGRES_DB}" -e POSTGRES_PASSWORD="${admin_pw}" \
             postgres:18.7 >/dev/null
           for _ in $(seq 1 60); do
-            if docker exec core-e2e-postgres pg_isready -h 127.0.0.1 -U core -d core -q; then break; fi
+            if docker exec core-e2e-postgres pg_isready -h 127.0.0.1 -U core -d "${POSTGRES_DB}" -q; then break; fi
             sleep 1
           done
-          docker exec core-e2e-postgres pg_isready -h 127.0.0.1 -U core -d core
+          docker exec core-e2e-postgres pg_isready -h 127.0.0.1 -U core -d "${POSTGRES_DB}"
           {
             echo "POSTGRES_USER=core"
             echo "POSTGRES_PASSWORD=${admin_pw}"

@@ -512,13 +512,14 @@ def test_migration_0011_uncertain_review_roundtrip(
     async def _check_constraint() -> str | None:
         conn = await _connect(db.migrator_url)
         try:
-            return await conn.fetchval(
+            definition: str | None = await conn.fetchval(
                 "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
                 "WHERE conrelid = 'core.human_review'::regclass "
                 "AND conname = 'human_review_decision_check'"
             )
         finally:
             await conn.close()
+        return definition
 
     cdef = asyncio.run(_check_constraint())
     assert cdef is not None

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import text
@@ -117,7 +118,7 @@ async def detections(rig: Rig, t: Tenant, photos: int = 4) -> Detections:
             result_index=0,
             type="instance",
             label_code="door",
-            confidence=0.91,
+            confidence=Decimal("0.91"),
             payload={"bbox": {"x": 0.1, "y": 0.2, "w": 0.2, "h": 0.5}},
         ),
         PredictionDraft(
@@ -126,7 +127,7 @@ async def detections(rig: Rig, t: Tenant, photos: int = 4) -> Detections:
             result_index=1,
             type="instance",
             label_code="window",
-            confidence=0.78,
+            confidence=Decimal("0.78"),
             payload={"bbox": {"x": 0.5, "y": 0.2, "w": 0.3, "h": 0.25}},
         ),
         PredictionDraft(
@@ -135,7 +136,7 @@ async def detections(rig: Rig, t: Tenant, photos: int = 4) -> Detections:
             result_index=0,
             type="instance",
             label_code="steel_beam",
-            confidence=0.86,
+            confidence=Decimal("0.86"),
             payload={"bbox": {"x": 0.05, "y": 0.1, "w": 0.8, "h": 0.1}},
         ),
         PredictionDraft(
@@ -144,7 +145,7 @@ async def detections(rig: Rig, t: Tenant, photos: int = 4) -> Detections:
             result_index=1,
             type="instance",
             label_code="timber_beam",
-            confidence=0.64,
+            confidence=Decimal("0.64"),
             payload={"bbox": {"x": 0.05, "y": 0.4, "w": 0.7, "h": 0.08}},
         ),
     ]
