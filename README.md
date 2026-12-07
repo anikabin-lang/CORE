@@ -2,7 +2,7 @@
 
 **Track: Smarter Cities & Civic Infrastructure (waste management)**
 
-**Live app: <LIVE_APP_URL>** (register to get your own organisation; the first load after a quiet spell can take a few seconds while the server wakes up)
+**Live app: https://core-app-omega-three.vercel.app** (register to get your own organisation; the first load after a quiet spell can take up to a minute while the free API server wakes up)
 
 Every day, demolition sites send loads of debris to recovery facilities. Each load is judged by eye, and the
 record is a weighbridge slip or a spreadsheet row. That record has to answer three questions:
