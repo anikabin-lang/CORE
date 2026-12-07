@@ -5,7 +5,7 @@
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://YOUR-CORE-API.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://core-api-6ubz.onrender.com/api/:path*" },
     { "source": "/((?!assets/|fonts/).*)", "destination": "/index.html" }
   ],
   "headers": [
